@@ -45,7 +45,7 @@ Pinceles con presión (activable), estabilizador, simetría, asistente de perspe
 | Sincronía labial automática (bocas en capas según el volumen de la voz) | ✅ t253 |
 | Partículas: 11 efectos, bucle sin salto, pixel art | ✅ t252 |
 | Piezas que se doblan (curvatura a lo largo del hueso, sin rendijas; las hijas siguen la curva) | ✅ t254 |
-| Mallas libres con puntos de control | ⬜ |
+| Mallas libres con puntos de control (3 × 3 a 5 × 5 por pieza; curva suave por los puntos, sin rendijas; se interpolan entre posturas y se combinan con huesos y doblado) | ✅ t261 |
 
 ## 4. Pixel art — ✅
 Píxel perfecto, cuadrícula, paletas (importar y exportar .gpl, .pal y .hex), tramas, sombreado con la paleta, rampas de color, ajustar a la paleta, contorno de 1 píxel, cambiar colores, Scale2x, rotación sin píxeles sueltos (RotSprite), degradado tramado, mosaico repetible y exportación nítida (t229–t246).
@@ -60,7 +60,7 @@ Píxel perfecto, cuadrícula, paletas (importar y exportar .gpl, .pal y .hex), t
 | Cortar hojas de sprites, atlas + JSON, potencia de 2 | ✅ t238 |
 | Pivote y cajas de colisión por fotograma, en el JSON | ✅ t247 |
 | Interfaz del juego: botones (4 estados), barras de vida, paneles, corazones | ✅ t247 |
-| Iconos para todas las tiendas | ✅ t243 |
+| Iconos para todas las tiendas, con vista previa (círculo de Android, iPhone, Google Play, favicon a tamaño real) | ✅ t243 |
 | Terrenos automáticos (bloque 3×3 + rincones 2×2) | ✅ t249 |
 | Exportación directa de escenas para Godot o Unity (.tscn, prefab) | ⬜ por ahora: JSON, .tmj y PNG, que los dos importan |
 
@@ -80,7 +80,7 @@ Estudio de sonido: abrir, grabar con el micrófono, onda con selección, cortar,
 | Plugins | ⬜ |
 
 ## Orden de trabajo restante
-1. Mallas libres con puntos de control (deformación arbitraria de una pieza).
-2. Nube y colaboración, solo si el producto lo pide.
+1. Nube y colaboración, solo si el producto lo pide.
+2. Exportación directa de escenas para Godot o Unity.
 
 Antes de cada fase: no romper lo que ya funciona (la batería completa de pruebas, más las pruebas al azar con ratón y con dedo) y medir en un móvil Android real con lienzos grandes.

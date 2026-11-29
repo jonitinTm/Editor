@@ -1321,3 +1321,10 @@ body.hide-side-only .side, body.hide-side-only .side-handle { display: none; }
 .snd-out { margin-top: 10px; }
 .btn.rec-on { background: #c0303a; border-color: #c0303a; color: #fff; }
 @media (max-width: 700px) { .snd-params .form-row { flex-wrap: wrap; } .snd-params .form-row .num-slider { flex: 1 1 100%; } }
+/* Vista previa de los iconos */
+.icon-pv { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 10px; padding: 12px; border-radius: 8px; background: var(--input); }
+.icon-pv-cell { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim, #9a9aa2); }
+.icon-pv-cell canvas { display: block; }
+.icon-pv-fav { display: flex; align-items: center; gap: 10px; height: 72px; }
+.icon-pv-fav canvas { image-rendering: auto; }
+.warn-hint { color: #ffb020; }

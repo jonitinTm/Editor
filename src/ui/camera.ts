@@ -63,7 +63,12 @@ export function cameraDialog() {
       x.lineWidth = key === which ? 3 : 1.5; x.strokeStyle = col; x.strokeRect(r.x * k, r.y * k, r.w * k, r.h * k);
       x.fillStyle = col; x.font = '600 12px system-ui, sans-serif'; x.fillText(key === 'a' ? t('Inicio') : t('Final'), r.x * k + 4, r.y * k + 14);
     }
+    // aviso si la cámara amplía la imagen (se vería borrosa); en pixel art ampliar es lo normal
+    const up = Math.max(...(['a', 'b'] as const).map(key => p.W / viewRect(src[0].canvas.width, src[0].canvas.height, p.W, p.H, p[key]).w));
+    warn.hidden = pix || up < 1.15;
+    warn.textContent = `${t('La imagen se amplía')} ×${(Math.round(up * 10) / 10).toLocaleString(document.documentElement.lang || undefined)}: ${t('puede verse borrosa. Elige un tamaño de salida menor o menos zoom')}`;
   };
+  const warn = h('div', { class: 'hint warn-hint', hidden: true });
   // vista previa del resultado en movimiento
   const anim1 = () => {
     clearTimeout(timer); if (!out.isConnected && tPrev > 0) return;
@@ -94,7 +99,7 @@ export function cameraDialog() {
     title: 'Cámara 2D', okLabel: 'Crear animación', width: 560,
     body: [h('div', { class: 'hint' }, anim ? 'La cámara recorre tu animación: arrastra los recuadros para colocar el encuadre de inicio (verde) y el final (naranja), y elige cuánto se acerca.' : 'Mueve la cámara sobre la imagen (efecto Ken Burns): arrastra los recuadros de inicio (verde) y final (naranja) y elige cuánto se acerca.'),
       h('div', { class: 'cam-wrap' }, h('div', { class: 'gd-pv-wrap' }, pv), h('div', { class: 'cam-side' }, h('div', { class: 'hint' }, 'Resultado'), out)),
-      row('Tamaño de salida', size), row('Mover', whichSel),
+      row('Tamaño de salida', size), warn, row('Mover', whichSel),
       row('Zoom de inicio', zA.el), row('Zoom final', zB.el), row('Movimiento', ease),
       row(anim ? 'Fotogramas' : 'Fotogramas', numberSlider({ min: 2, max: anim ? src.length * 8 : 240, value: p.frames, onInput: v => { p.frames = v; } }).el),
       ...(anim ? [] : [row('Velocidad', numberSlider({ min: 6, max: 60, value: p.fps, unit: ' fps', onInput: v => { p.fps = v; } }).el)]),

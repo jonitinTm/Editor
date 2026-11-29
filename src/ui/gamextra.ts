@@ -5,6 +5,7 @@ import { app } from './app';
 import { h, numberSlider } from './dom';
 import { showDialog } from './dialog';
 import { ctx2d, makeCanvas } from '../core/canvas';
+
 import { RasterLayer } from '../core/layers';
 import { EditorDocument } from '../core/document';
 import { maxCanvasPixels } from '../core/polyfills';
@@ -233,16 +234,19 @@ export function icoFile(pngs: { size: number; data: Uint8Array }[]) {
   pngs.forEach((p, i) => { const e = 6 + i * 16; b[e] = p.size >= 256 ? 0 : p.size; b[e + 1] = p.size >= 256 ? 0 : p.size; v.setUint16(e + 4, 1, true); v.setUint16(e + 6, 32, true); v.setUint32(e + 8, p.data.length, true); v.setUint32(e + 12, off, true); b.set(p.data, off); off += p.data.length; });
   return b;
 }
-export async function buildIconSet(src: HTMLCanvasElement, opts: { pixel: boolean; bg: string | null; margin: number; round: number }) {
-  const S = Math.max(src.width, src.height);
-  const make = (n: number, safe = 1) => {
+type IconOpts = { pixel: boolean; bg: string | null; margin: number; round: number };
+/** Un icono de n × n (safe < 1 deja el margen de la zona segura de los iconos adaptables de Android). */
+export function iconCanvas(src: HTMLCanvasElement, opts: IconOpts, n: number, safe = 1) {
+    const S = Math.max(src.width, src.height);
     const c = makeCanvas(n, n), x = ctx2d(c);
     if (opts.bg) { x.fillStyle = opts.bg; if (opts.round > 0) { x.beginPath(); (x as any).roundRect(0, 0, n, n, n * opts.round); x.fill(); } else x.fillRect(0, 0, n, n); }
     const inner = n * (1 - opts.margin) * safe, k = opts.pixel && inner >= S ? Math.floor(inner / S) : inner / S, w = src.width * k, hh = src.height * k;
     x.imageSmoothingEnabled = !opts.pixel || k < 1; x.imageSmoothingQuality = 'high';
     let dx = (n - w) / 2, dy = (n - hh) / 2; if (opts.pixel && k >= 1) { dx = Math.round(dx); dy = Math.round(dy); }
     x.drawImage(src, dx, dy, opts.pixel && k >= 1 ? Math.round(w) : w, opts.pixel && k >= 1 ? Math.round(hh) : hh); return c;
-  };
+}
+export async function buildIconSet(src: HTMLCanvasElement, opts: IconOpts) {
+  const make = (n: number, safe = 1) => iconCanvas(src, opts, n, safe);
   const files: { name: string; data: Uint8Array }[] = [];
   for (const [dir, n] of [['mipmap-mdpi', 48], ['mipmap-hdpi', 72], ['mipmap-xhdpi', 96], ['mipmap-xxhdpi', 144], ['mipmap-xxxhdpi', 192]] as [string, number][]) {
     files.push({ name: `android/${dir}/ic_launcher.png`, data: await pngBytes(make(n)) });
@@ -262,13 +266,28 @@ export function iconSetDialog() {
   const pix = h('input', { type: 'checkbox', checked: !!d.meta.pixelArt }) as HTMLInputElement;
   const useBg = h('input', { type: 'checkbox' }) as HTMLInputElement, bg = h('input', { type: 'color', value: '#ffffff', class: 'color-input' }) as HTMLInputElement;
   let margin = 8, round = 0;
+  const flat = d.flatten();
+  // vista previa: cómo se ve en cada sitio (Android recorta en círculo, iPhone en cuadrado redondeado, favicon a su tamaño real)
+  const pv = h('div', { class: 'icon-pv' });
+  const opts = (): IconOpts => ({ pixel: pix.checked, bg: useBg.checked ? bg.value : null, margin: margin / 100, round: round / 100 });
+  let tm = 0;
+  const redraw = () => { clearTimeout(tm); tm = window.setTimeout(() => {
+    const o = opts(), cell = (label: string, c: HTMLElement, cls = '') => h('figure', { class: 'icon-pv-cell ' + cls }, c, h('figcaption', {}, label));
+    const masked = (n: number, shape: 'circle' | 'squircle', fg: HTMLCanvasElement) => { const c = makeCanvas(n, n), x = ctx2d(c); x.beginPath(); if (shape === 'circle') x.arc(n / 2, n / 2, n / 2, 0, Math.PI * 2); else (x as any).roundRect(0, 0, n, n, n * 0.225); x.clip(); if (!o.bg) { x.fillStyle = '#ffffff'; x.fillRect(0, 0, n, n); } x.drawImage(fg, 0, 0, n, n); return c; };
+    const android = masked(72, 'circle', iconCanvas(flat, { ...o, round: 0 }, 72 * 2, 0.61 * 108 / 72)), ios = masked(72, 'squircle', iconCanvas(flat, { ...o, round: 0 }, 144));
+    const play = iconCanvas(flat, o, 72), f32 = iconCanvas(flat, o, 32), f16 = iconCanvas(flat, o, 16);
+    [android, ios, play].forEach(c => { c.style.width = c.style.height = '72px'; });
+    pv.replaceChildren(cell('Android', android), cell('iPhone', ios), cell('Google Play', play), cell('Favicon', h('div', { class: 'icon-pv-fav' }, f16, f32)));
+  }, 60); };
+  for (const el of [pix, useBg, bg]) { el.addEventListener('input', redraw); el.addEventListener('change', redraw); }
+  redraw();
   showDialog({
-    title: 'Iconos para el juego o la app', okLabel: 'Crear ZIP', width: 460,
+    title: 'Iconos para el juego o la app', okLabel: 'Crear ZIP', width: 460, onCancel: () => clearTimeout(tm),
     body: [h('div', { class: 'hint' }, 'Crea de una vez el icono en todos los tamaños: Android (todas las densidades y el de Google Play), iPhone, web (favicon), Windows (.ico), Steam e itch.io.'),
       h('label', { class: 'check' }, pix, ' Pixel art (ampliar sin suavizar)'), h('label', { class: 'check' }, useBg, ' Fondo de color '), row('Color de fondo', bg),
-      row('Margen', numberSlider({ min: 0, max: 30, value: margin, unit: '%', onInput: v => { margin = v; } }).el), row('Esquinas redondeadas', numberSlider({ min: 0, max: 50, value: round, unit: '%', onInput: v => { round = v; } }).el)],
+      row('Margen', numberSlider({ min: 0, max: 30, value: margin, unit: '%', onInput: v => { margin = v; redraw(); } }).el), row('Esquinas redondeadas', numberSlider({ min: 0, max: 50, value: round, unit: '%', onInput: v => { round = v; redraw(); } }).el), pv],
     onOk: async () => {
-      const files = await buildIconSet(d.flatten(), { pixel: pix.checked, bg: useBg.checked ? bg.value : null, margin: margin / 100, round: round / 100 });
+      const files = await buildIconSet(flat, opts());
       const { makeZip } = await import('../io/zip'), io = await import('../io/files');
       try { await io.saveBlob(makeZip(files), `${d.name}-iconos.zip`); app.toast(`${files.length} iconos creados`); } catch (e: any) { if (e?.name !== 'AbortError') app.toast(String(e?.message ?? e), 'warn'); }
     },

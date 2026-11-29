@@ -1,4 +1,4 @@
-// Animación por piezas con huesos (como Spine o el «recortable» de After Effects, sin mallas): cada capa es una pieza que
+// Animación por piezas con huesos (como Spine o el «recortable» de After Effects, con mallas opcionales): cada capa es una pieza que
 // cuelga de otra y gira alrededor de su articulación. Se ponen unas pocas posturas clave y se crean solos los fotogramas
 // intermedios. Las piezas se giran arrastrándolas en la vista previa; con «Alcanzar» se arrastra la punta de un brazo o una
 // pierna y se doblan solas las dos piezas (cinemática inversa de dos huesos). El original no se toca: el resultado es una
@@ -12,8 +12,11 @@ import { EditorDocument } from '../core/document';
 import { t } from '../i18n/i18n';
 
 export type Bone = { id: number; parent: number | null; px: number; py: number; tx: number; ty: number };
-export type Pose = { frame: number; rot: Record<number, number>; dx: number; dy: number; /** curvatura de cada pieza (grados entre la base y la punta) */ bend?: Record<number, number> };
-export type Rig = { bones: Bone[]; poses: Pose[]; frames: number; fps: number; loop: boolean };
+export type Pose = { frame: number; rot: Record<number, number>; dx: number; dy: number; /** curvatura de cada pieza (grados entre la base y la punta) */ bend?: Record<number, number>;
+  /** malla: desplazamiento (x, y, x, y…) de cada punto de control de la pieza, en sus coordenadas sin girar */ mesh?: Record<number, number[]> };
+/** Malla de una pieza: rejilla de n × n puntos de control sobre el recuadro de su dibujo. */
+export type Mesh = { n: number; x: number; y: number; w: number; h: number };
+export type Rig = { bones: Bone[]; poses: Pose[]; frames: number; fps: number; loop: boolean; meshes?: Record<number, Mesh> };
 type M = [number, number, number, number, number, number]; // a b c d e f (como DOMMatrix 2D)
 const mul = (p: M, q: M): M => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
 const rotAt = (deg: number, x: number, y: number): M => { const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [c, s, -s, c, x - c * x + s * y, y - s * x - c * y]; };
@@ -30,8 +33,13 @@ export function poseAt(rig: Rig, f: number): Pose {
     const a = ps[i], b = ps[i + 1]; if (f > b.frame) continue;
     const k = smooth((f - a.frame) / Math.max(1, b.frame - a.frame)), rot: Record<number, number> = {};
     const bend: Record<number, number> = {};
-    for (const bn of rig.bones) { const ra = a.rot[bn.id] ?? 0, rb = b.rot[bn.id] ?? 0; rot[bn.id] = ra + (rb - ra) * k; const ba = a.bend?.[bn.id] ?? 0, bb = b.bend?.[bn.id] ?? 0; if (ba || bb) bend[bn.id] = ba + (bb - ba) * k; }
-    return { frame: f, rot, dx: a.dx + (b.dx - a.dx) * k, dy: a.dy + (b.dy - a.dy) * k, bend };
+    const mesh: Record<number, number[]> = {};
+    for (const bn of rig.bones) {
+      const ra = a.rot[bn.id] ?? 0, rb = b.rot[bn.id] ?? 0; rot[bn.id] = ra + (rb - ra) * k; const ba = a.bend?.[bn.id] ?? 0, bb = b.bend?.[bn.id] ?? 0; if (ba || bb) bend[bn.id] = ba + (bb - ba) * k;
+      const ma = a.mesh?.[bn.id], mb = b.mesh?.[bn.id];
+      if (ma || mb) { const n = Math.max(ma?.length ?? 0, mb?.length ?? 0); mesh[bn.id] = Array.from({ length: n }, (_, i) => (ma?.[i] ?? 0) + ((mb?.[i] ?? 0) - (ma?.[i] ?? 0)) * k); }
+    }
+    return { frame: f, rot, dx: a.dx + (b.dx - a.dx) * k, dy: a.dy + (b.dy - a.dy) * k, bend, mesh };
   }
   return ps[ps.length - 1];
 }
@@ -70,11 +78,72 @@ export function renderPose(d: EditorDocument, rig: Rig, pose: Pose, W = d.width,
   for (const l of d.allLayers()) {
     if (!(l instanceof RasterLayer) || !l.visible && !ids.has(l.id)) continue;
     if (!ids.has(l.id)) { if (withRest) { x.globalAlpha = l.opacity; x.drawImage(l.canvas, 0, 0); x.globalAlpha = 1; } continue; }
-    const m = mats.get(l.id)!, b = rig.bones.find(q => q.id === l.id)!, deg = pose.bend?.[l.id] ?? 0;
+    const m = mats.get(l.id)!, b = rig.bones.find(q => q.id === l.id)!, deg = pose.bend?.[l.id] ?? 0, mesh = rig.meshes?.[l.id], off = pose.mesh?.[l.id];
+    if (mesh && off && off.some(v => v !== 0)) { drawMesh(x, l.canvas, b, mesh, off, deg, m, l.opacity); continue; }
     if (!deg) { x.save(); x.transform(...m); x.globalAlpha = l.opacity; x.drawImage(l.canvas, 0, 0); x.restore(); continue; }
     drawBent(x, l.canvas, b, deg, m, l.opacity);
   }
   return c;
+}
+// ---- mallas libres ----------------------------------------------------------------------------------------------------
+/** Peso de Catmull-Rom: curva suave que pasa por los puntos de control (sin aristas en las líneas de la rejilla). */
+function catmull(p0: number, p1: number, p2: number, p3: number, t: number) {
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+}
+/** Desplazamiento de la malla en el punto (u, v) de la rejilla (de 0 a n − 1), interpolado de forma suave. */
+export function meshOffset(n: number, off: number[], u: number, v: number): { x: number; y: number } {
+  const at = (i: number, j: number, c: number) => off[(Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))) * 2 + c] ?? 0;
+  const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), fu = u - i, fv = v - j, r = { x: 0, y: 0 };
+  for (const c of [0, 1] as const) {
+    const rows = [-1, 0, 1, 2].map(dj => catmull(at(i - 1, j + dj, c), at(i, j + dj, c), at(i + 1, j + dj, c), at(i + 2, j + dj, c), fu));
+    const val = catmull(rows[0], rows[1], rows[2], rows[3], fv); if (c === 0) r.x = val; else r.y = val;
+  }
+  return r;
+}
+/** Punto de la pieza (coordenadas de su capa) llevado a la imagen: malla, doblado y después la matriz de la pieza. */
+function meshPoint(b: Bone, mesh: Mesh, off: number[], deg: number, m: M, u: number, v: number) {
+  const o = meshOffset(mesh.n, off, u, v), lx = mesh.x + mesh.w * u / (mesh.n - 1) + o.x, ly = mesh.y + mesh.h * v / (mesh.n - 1) + o.y;
+  return apply(deg ? mul(m, bendMatrix(b, deg, along(b, lx, ly))) : m, lx, ly);
+}
+/** Posición en la imagen de cada punto de control de la malla (para dibujarlos y cogerlos en el editor). */
+export function meshControlPoints(b: Bone, mesh: Mesh, off: number[] | undefined, deg: number, m: M) {
+  const o = off ?? []; const out: { x: number; y: number }[] = [];
+  for (let j = 0; j < mesh.n; j++) for (let i = 0; i < mesh.n; i++) out.push(meshPoint(b, mesh, o, deg, m, i, j));
+  return out;
+}
+/** Pieza deformada con la malla: se parte en triángulos pequeños y cada uno se lleva a su sitio con una transformación afín
+ *  (un poco agrandados para que no queden rendijas entre ellos). */
+function drawMesh(x: CanvasRenderingContext2D, img: HTMLCanvasElement, b: Bone, mesh: Mesh, off: number[], deg: number, m: M, alpha: number) {
+  const R = (mesh.n - 1) * 4, du = (mesh.n - 1) / R, src: { x: number; y: number }[] = [], dst: { x: number; y: number }[] = [];
+  for (let j = 0; j <= R; j++) for (let i = 0; i <= R; i++) { const u = i * du, v = j * du; src.push({ x: mesh.x + mesh.w * u / (mesh.n - 1), y: mesh.y + mesh.h * v / (mesh.n - 1) }); dst.push(meshPoint(b, mesh, off, deg, m, u, v)); }
+  const tri = (a: number, c: number, e: number) => {
+    const s0 = src[a], s1 = src[c], s2 = src[e], d0 = dst[a], d1 = dst[c], d2 = dst[e];
+    const det = (s1.x - s0.x) * (s2.y - s0.y) - (s2.x - s0.x) * (s1.y - s0.y); if (Math.abs(det) < 1e-9) return;
+    // A·(s − s0) + d0 = d
+    const ia = (s2.y - s0.y) / det, ib = -(s1.y - s0.y) / det, ic = -(s2.x - s0.x) / det, id = (s1.x - s0.x) / det;
+    const A = (d1.x - d0.x) * ia + (d2.x - d0.x) * ib, C = (d1.x - d0.x) * ic + (d2.x - d0.x) * id, B = (d1.y - d0.y) * ia + (d2.y - d0.y) * ib, D = (d1.y - d0.y) * ic + (d2.y - d0.y) * id;
+    // cada lado se separa 0,7 px hacia fuera (por su normal, también en triángulos muy estirados); la punta no pasa de 3 veces eso
+    const P = [d0, d1, d2], sgn = Math.sign((d1.x - d0.x) * (d2.y - d0.y) - (d2.x - d0.x) * (d1.y - d0.y)) || 1, g = 0.7;
+    const nrm = (a: { x: number; y: number }, c: { x: number; y: number }) => { const dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1; return { x: sgn * dy / l, y: -sgn * dx / l }; };
+    const N = [nrm(d0, d1), nrm(d1, d2), nrm(d2, d0)];
+    const [g0, g1, g2] = P.map((p, i) => {
+      const a = N[(i + 2) % 3], c = N[i], dot = a.x * c.x + a.y * c.y, mx = a.x + c.x, my = a.y + c.y, ml = Math.hypot(mx, my) || 1;
+      const len = Math.min(3 * g, g / Math.max(0.2, Math.sqrt((1 + dot) / 2))); // inglete: g / cos(medio ángulo)
+      return { x: p.x + mx / ml * len, y: p.y + my / ml * len };
+    });
+    x.save(); x.beginPath(); x.moveTo(g0.x, g0.y); x.lineTo(g1.x, g1.y); x.lineTo(g2.x, g2.y); x.closePath(); x.clip();
+    x.transform(A, B, C, D, d0.x - A * s0.x - C * s0.y, d0.y - B * s0.x - D * s0.y);
+    // solo el trozo de la capa que cubre el triángulo (mucho más rápido que la capa entera)
+    const sx = Math.max(0, Math.floor(Math.min(s0.x, s1.x, s2.x)) - 2), sy = Math.max(0, Math.floor(Math.min(s0.y, s1.y, s2.y)) - 2), ex = Math.min(img.width, Math.ceil(Math.max(s0.x, s1.x, s2.x)) + 2), ey = Math.min(img.height, Math.ceil(Math.max(s0.y, s1.y, s2.y)) + 2);
+    if (ex > sx && ey > sy) { x.globalAlpha = alpha; x.drawImage(img, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy); }
+    x.restore();
+  };
+  for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) { const p = j * (R + 1) + i; tri(p, p + 1, p + R + 1); tri(p + 1, p + R + 2, p + R + 1); }
+}
+/** Crea la malla de una pieza sobre el recuadro de su dibujo. */
+export function makeMesh(l: RasterLayer, n: number): Mesh | null {
+  const bb = contentBounds(l.canvas, 2); if (!bb) return null;
+  return { n, x: bb.x, y: bb.y, w: Math.max(2, bb.w), h: Math.max(2, bb.h) };
 }
 /** Pieza doblada: se corta en tiras perpendiculares al hueso y cada tira se coloca en su punto del arco (un poco solapadas
  *  para que no queden rendijas). Lo que queda antes de la articulación o después de la punta va con la primera o la última. */
@@ -154,7 +223,17 @@ export function rigDialog() {
       x.fillStyle = on ? '#ffb020' : '#3d8bfd'; x.beginPath(); x.arc(p.x * k, p.y * k, on ? 5 : 4, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 1; x.stroke();
       x.fillStyle = '#ff4fd8'; x.beginPath(); x.arc(q.x * k, q.y * k, 3, 0, 7); x.fill();
     }
+    // malla de la pieza elegida: rejilla y puntos de control
+    const mesh = rig.meshes?.[sel], b = rig.bones.find(q => q.id === sel);
+    if (mesh && b && mode === 'mesh') {
+      const pts = meshControlPoints(b, mesh, pose().mesh?.[sel], pose().bend?.[sel] ?? 0, mats.get(sel)!), n = mesh.n;
+      x.strokeStyle = 'rgba(61,220,132,.8)'; x.lineWidth = 1; x.beginPath();
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = pts[j * n + i]; if (i < n - 1) { const q = pts[j * n + i + 1]; x.moveTo(p.x * k, p.y * k); x.lineTo(q.x * k, q.y * k); } if (j < n - 1) { const q = pts[(j + 1) * n + i]; x.moveTo(p.x * k, p.y * k); x.lineTo(q.x * k, q.y * k); } }
+      x.stroke();
+      pts.forEach((p, i) => { x.fillStyle = i === meshDrag?.i ? '#ffb020' : '#3ddc84'; x.beginPath(); x.arc(p.x * k, p.y * k, 4.5, 0, 7); x.fill(); x.strokeStyle = '#000'; x.stroke(); });
+    }
   };
+  let meshDrag: { i: number; ox: number; oy: number; px: number; py: number } | null = null;
   const pt = (e: PointerEvent) => { const r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * d.width, y: (e.clientY - r.top) / r.height * d.height }; };
   /** Pieza bajo el dedo: la de más arriba con pintura en ese punto. */
   const hit = (x: number, y: number) => {
@@ -165,24 +244,50 @@ export function rigDialog() {
   pv.onpointerdown = e => {
     pv.setPointerCapture(e.pointerId); const p = pt(e);
     if (mode === 'pivot' || mode === 'tip') { const b = rig.bones.find(q => q.id === sel)!, ip = apply(inv(worldMatrices(rig, pose()).get(sel)!), p.x, p.y); if (mode === 'pivot') { b.px = Math.round(ip.x); b.py = Math.round(ip.y); } else { b.tx = Math.round(ip.x); b.ty = Math.round(ip.y); } draw(); return; }
+    if (mode === 'mesh') {
+      const mesh = rig.meshes?.[sel], b = rig.bones.find(q => q.id === sel)!;
+      if (mesh) {
+        const pts = meshControlPoints(b, mesh, pose().mesh?.[sel], pose().bend?.[sel] ?? 0, worldMatrices(rig, pose()).get(sel)!);
+        let best = -1, bd = 14 / k; pts.forEach((q, i) => { const dd = Math.hypot(q.x - p.x, q.y - p.y); if (dd < bd) { bd = dd; best = i; } });
+        if (best >= 0) { const off = ((pose().mesh ??= {})[sel] ??= new Array(mesh.n * mesh.n * 2).fill(0)); meshDrag = { i: best, ox: off[best * 2], oy: off[best * 2 + 1], px: p.x, py: p.y }; draw(); return; }
+      }
+      const id = hit(p.x, p.y); if (id != null && id !== sel) { sel = id; renderList(); draw(); }
+      if (id != null && !rig.meshes?.[id]) app.toast('Elige primero el tamaño de la malla de esta pieza (3 × 3, 4 × 4 o 5 × 5)', 'warn');
+      return;
+    }
     const id = hit(p.x, p.y); if (id == null) return; sel = id; renderList();
     const b = rig.bones.find(q => q.id === id)!, w = apply(worldMatrices(rig, pose()).get(id)!, b.px, b.py);
     drag = { start: pose().rot[id] ?? 0, ang: Math.atan2(p.y - w.y, p.x - w.x) }; draw();
   };
   pv.onpointermove = e => {
+    if (meshDrag) {
+      // el desplazamiento se guarda sin el giro de la pieza: se pasa el movimiento del dedo a sus coordenadas
+      const p = pt(e), m = worldMatrices(rig, pose()).get(sel)!, im = inv(m), a = apply(im, meshDrag.px, meshDrag.py), c = apply(im, p.x, p.y), off = pose().mesh![sel];
+      off[meshDrag.i * 2] = meshDrag.ox + c.x - a.x; off[meshDrag.i * 2 + 1] = meshDrag.oy + c.y - a.y; draw(); return;
+    }
     if (!drag) return; const p = pt(e), b = rig.bones.find(q => q.id === sel)!;
     if (mode === 'ik' && b.parent != null) { solveTwoBone(rig, pose(), b.parent, b.id, p.x, p.y); renderList(); draw(); return; }
     const w = apply(worldMatrices(rig, pose()).get(sel)!, b.px, b.py), a = Math.atan2(p.y - w.y, p.x - w.x);
     if (mode === 'move' && b.parent == null) { pose().dx += e.movementX / k; pose().dy += e.movementY / k; draw(); return; }
     pose().rot[sel] = drag.start + (a - drag.ang) * 180 / Math.PI; renderList(); draw();
   };
-  pv.onpointerup = () => { drag = null; };
+  pv.onpointerup = () => { drag = null; if (meshDrag) { meshDrag = null; draw(); } };
   // lista de piezas: padre y giro en la postura actual
   // doblar la pieza elegida (cola, brazo, pelo…): curvatura en esta postura
   const bendSl = numberSlider({ min: -180, max: 180, value: 0, unit: '°', onInput: v => { const p = pose(); (p.bend ??= {})[sel] = v; draw(); } });
+  const meshSel = h('select', { title: 'Rejilla de puntos para deformar la pieza a mano (como una tela): en el modo «Deformar» arrastra sus puntos en cada postura' }, h('option', { value: '0' }, 'Sin malla'), h('option', { value: '3' }, '3 × 3 puntos'), h('option', { value: '4' }, '4 × 4 puntos'), h('option', { value: '5' }, '5 × 5 puntos')) as HTMLSelectElement;
+  meshSel.onchange = () => {
+    const n = +meshSel.value, l = d.findLayer(sel) as RasterLayer;
+    for (const p of rig.poses) if (p.mesh) delete p.mesh[sel];
+    if (!n) { if (rig.meshes) delete rig.meshes[sel]; draw(); return; }
+    const mesh = makeMesh(l, n); if (!mesh) { app.toast('Esta pieza está vacía', 'warn'); meshSel.value = '0'; return; }
+    (rig.meshes ??= {})[sel] = mesh; mode = 'mesh'; modeSel.value = 'mesh'; draw();
+  };
+  const meshReset = h('button', { type: 'button', class: 'btn', title: 'Deja la malla de la pieza elegida sin deformar en esta postura' }, 'Quitar la deformación');
+  meshReset.onclick = () => { if (pose().mesh) delete pose().mesh![sel]; draw(); };
   const list = h('div', { class: 'rig-list' });
   const renderList = () => {
-    bendSl.set(Math.round(pose().bend?.[sel] ?? 0));
+    bendSl.set(Math.round(pose().bend?.[sel] ?? 0)); meshSel.value = String(rig.meshes?.[sel]?.n ?? 0);
     list.replaceChildren(...rig.bones.map(b => {
       const par = h('select', { title: 'De qué pieza cuelga' }, h('option', { value: '' }, t('Ninguna')), ...rig.bones.filter(o => o.id !== b.id).map(o => h('option', { value: String(o.id) }, name(o.id)))) as HTMLSelectElement;
       par.value = b.parent == null ? '' : String(b.parent);
@@ -204,8 +309,8 @@ export function rigDialog() {
       (() => { const b = h('button', { type: 'button', class: 'btn', title: 'Quitar esta postura' }, '−'); b.onclick = () => { if (rig.poses.length < 2) return; rig.poses.splice(poseI, 1); poseI = Math.max(0, poseI - 1); renderPoses(); renderList(); draw(); }; return b; })());
   };
   const frameOf = numberSlider({ min: 1, max: 240, value: 1, onInput: v => { if (rig.poses.some((p, i) => i !== poseI && p.frame === v - 1)) return; pose().frame = Math.min(rig.frames - 1, v - 1); renderPoses(); } });
-  const modeSel = h('select', {}, h('option', { value: 'rotate' }, 'Girar la pieza que arrastres'), h('option', { value: 'ik' }, 'Alcanzar: arrastra la punta y se doblan dos piezas'), h('option', { value: 'move' }, 'Mover todo el personaje'), h('option', { value: 'pivot' }, 'Colocar la articulación de la pieza elegida'), h('option', { value: 'tip' }, 'Colocar la punta de la pieza elegida')) as HTMLSelectElement;
-  modeSel.onchange = () => { mode = modeSel.value; };
+  const modeSel = h('select', {}, h('option', { value: 'rotate' }, 'Girar la pieza que arrastres'), h('option', { value: 'ik' }, 'Alcanzar: arrastra la punta y se doblan dos piezas'), h('option', { value: 'mesh' }, 'Deformar la pieza elegida: arrastra los puntos de su malla'), h('option', { value: 'move' }, 'Mover todo el personaje'), h('option', { value: 'pivot' }, 'Colocar la articulación de la pieza elegida'), h('option', { value: 'tip' }, 'Colocar la punta de la pieza elegida')) as HTMLSelectElement;
+  modeSel.onchange = () => { mode = modeSel.value; draw(); };
   const loop = h('input', { type: 'checkbox', checked: rig.loop }) as HTMLInputElement; loop.onchange = () => { rig.loop = loop.checked; };
   // reproducir en la vista previa
   let timer = 0;
@@ -221,7 +326,8 @@ export function rigDialog() {
         h('div', { class: 'rig-side' }, h('div', { class: 'tm-sub' }, t('Posturas clave')), poses, row('Esta postura en el fotograma', frameOf.el),
           row('Fotogramas', numberSlider({ min: 2, max: 240, value: rig.frames, onInput: v => { rig.frames = v; } }).el), row('Velocidad', numberSlider({ min: 2, max: 30, value: rig.fps, unit: ' fps', onInput: v => { rig.fps = v; } }).el),
           h('label', { class: 'check' }, loop, ' En bucle (al final vuelve a la primera postura)'),
-          h('div', { class: 'tm-sub' }, t('Piezas')), list, h('div', { class: 'form-row' }, h('label', {}, 'Doblar la pieza elegida'), bendSl.el)))],
+          h('div', { class: 'tm-sub' }, t('Piezas')), list, h('div', { class: 'form-row' }, h('label', {}, 'Doblar la pieza elegida'), bendSl.el),
+          h('div', { class: 'form-row' }, h('label', {}, 'Malla de la pieza elegida'), meshSel, meshReset)))],
     onCancel: stop,
     onOk: () => {
       stop();
