@@ -1212,6 +1212,8 @@ body.hide-side-only .side, body.hide-side-only .side-handle { display: none; }
 .tm-ts { display: block; image-rendering: pixelated; cursor: pointer; touch-action: none; }
 .tm-map-wrap { overflow: auto; max-height: 58vh; border-radius: 6px; background: #1d1d21; }
 .tm-map { display: block; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+.tm-map-box { position: relative; width: max-content; }
+.tm-ov { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
 .tm-touch-hint { display: none; margin-top: 4px; }
 @media (pointer: coarse) { .tm-touch-hint { display: block; } }
 .tm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

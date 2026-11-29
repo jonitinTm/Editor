@@ -139,16 +139,43 @@ export function tileMapDialog() {
 
   // mapa
   const mc = h('canvas', { class: 'tm-map' }) as HTMLCanvasElement;
+  const ov = h('canvas', { class: 'tm-ov', 'aria-hidden': 'true' }) as HTMLCanvasElement; // vista previa encima del mapa
   let hover: { x: number; y: number } | null = null, rectFrom: { x: number; y: number } | null = null;
-  const draw = () => {
-    const t = m.tile * zoom; mc.width = m.cols * t; mc.height = m.rows * t;
-    const x = ctx2d(mc); x.imageSmoothingEnabled = false;
-    // cuadros de transparencia
-    x.fillStyle = '#2a2a2e'; x.fillRect(0, 0, mc.width, mc.height); x.fillStyle = '#323238';
-    for (let j = 0; j < m.rows; j++) for (let i = 0; i < m.cols; i++) if ((i + j) % 2) x.fillRect(i * t, j * t, t, t);
-    m.layers.forEach((l, li) => { if (l.visible === false) return; x.globalAlpha = li === layer || tool === 'pick' ? 1 : 0.85; x.drawImage(renderMap(m, ts, zoom, li), 0, 0); });
+  // Dibujo en dos capas: el mapa (solo cambia al editar, y al pintar solo se repintan las casillas tocadas) y encima una capa
+  // transparente con la vista previa bajo el puntero (lo único que cambia al mover el ratón o el dedo). Así un mapa grande
+  // (200 × 200) va igual de fluido que uno pequeño.
+  let checkerFor = 0, checker: CanvasPattern | null = null;
+  const checkerPat = (x: CanvasRenderingContext2D, t: number) => {
+    if (checker && checkerFor === t) return checker;
+    const p = makeCanvas(t * 2, t * 2), px = ctx2d(p); px.fillStyle = '#2a2a2e'; px.fillRect(0, 0, t * 2, t * 2); px.fillStyle = '#323238'; px.fillRect(t, 0, t, t); px.fillRect(0, t, t, t);
+    checker = x.createPattern(p, 'repeat'); checkerFor = t; return checker!;
+  };
+  /** Repinta las casillas del rectángulo [x0..x1] × [y0..y1] (o todo el mapa). */
+  const drawCells = (x0: number, y0: number, x1: number, y1: number) => {
+    const t = m.tile * zoom, x = ctx2d(mc); x.imageSmoothingEnabled = false;
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(m.cols - 1, x1); y1 = Math.min(m.rows - 1, y1); if (x1 < x0 || y1 < y0) return;
+    x.globalAlpha = 1; x.fillStyle = checkerPat(x, t); x.fillRect(x0 * t, y0 * t, (x1 - x0 + 1) * t, (y1 - y0 + 1) * t);
+    m.layers.forEach((l, li) => {
+      if (l.visible === false) return; x.globalAlpha = li === layer || tool === 'pick' ? 1 : 0.85;
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) { const k = cy * m.cols + cx, id = l.data[k]; if (id < 0 || id >= info.count) continue; drawTile(x, ts, (id % info.cols) * m.tile, Math.floor(id / info.cols) * m.tile, m.tile, cx * t, cy * t, t, l.flip?.[k] ?? 0); }
+    });
     x.globalAlpha = 1;
-    if (grid) { x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1; for (let i = 0; i <= m.cols; i++) { x.beginPath(); x.moveTo(i * t + 0.5, 0); x.lineTo(i * t + 0.5, mc.height); x.stroke(); } for (let j = 0; j <= m.rows; j++) { x.beginPath(); x.moveTo(0, j * t + 0.5); x.lineTo(mc.width, j * t + 0.5); x.stroke(); } }
+    if (grid) {
+      // cada casilla «tiene» su línea de la izquierda y la de arriba (las otras son de sus vecinas)
+      x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1; x.beginPath();
+      for (let cx = x0; cx <= x1; cx++) { x.moveTo(cx * t + 0.5, y0 * t); x.lineTo(cx * t + 0.5, (y1 + 1) * t); }
+      for (let cy = y0; cy <= y1; cy++) { x.moveTo(x0 * t, cy * t + 0.5); x.lineTo((x1 + 1) * t, cy * t + 0.5); }
+      x.stroke();
+    }
+  };
+  const drawBase = () => {
+    const t = m.tile * zoom, W = m.cols * t, Hh = m.rows * t;
+    if (mc.width !== W || mc.height !== Hh) { mc.width = W; mc.height = Hh; }
+    if (ov.width !== W || ov.height !== Hh) { ov.width = W; ov.height = Hh; }
+    drawCells(0, 0, m.cols - 1, m.rows - 1);
+  };
+  const drawOverlay = () => {
+    const t = m.tile * zoom, x = ctx2d(ov); x.imageSmoothingEnabled = false; x.clearRect(0, 0, ov.width, ov.height);
     if (hover) {
       const a = rectFrom ?? hover, x0 = Math.min(a.x, hover.x), y0 = Math.min(a.y, hover.y), w = rectFrom ? Math.abs(a.x - hover.x) + 1 : tool === 'paint' ? stamp.w : 1, hh = rectFrom ? Math.abs(a.y - hover.y) + 1 : tool === 'paint' ? stamp.h : 1;
       if (tool === 'paint' && !rectFrom) { x.globalAlpha = 0.6; for (let j = 0; j < stamp.h; j++) for (let i = 0; i < stamp.w; i++) { const id = stamp.ids[j * stamp.w + i]; drawTile(x, ts, (id % info.cols) * m.tile, Math.floor(id / info.cols) * m.tile, m.tile, (hover.x + i) * t, (hover.y + j) * t, t, stamp.flips?.[j * stamp.w + i] ?? 0); } x.globalAlpha = 1; }
@@ -156,6 +183,7 @@ export function tileMapDialog() {
     }
     status.textContent = `${m.cols} × ${m.rows} casillas de ${m.tile} px · ${info.count} tiles` + (hover ? ` · casilla ${hover.x}, ${hover.y}` : '');
   };
+  const draw = () => { drawBase(); drawOverlay(); };
   const cell = (e: PointerEvent) => { const r = mc.getBoundingClientRect(), t = (m.tile * zoom) * (r.width / mc.width); return { x: Math.floor((e.clientX - r.left) / t), y: Math.floor((e.clientY - r.top) / t) }; };
   const inside = (c: { x: number; y: number }) => c.x >= 0 && c.y >= 0 && c.x < m.cols && c.y < m.rows;
   let painting = false;
@@ -174,7 +202,7 @@ export function tileMapDialog() {
     if (tool === 'fill') { floodFill(m, layer, c.x, c.y, stamp, erase, random ? Math.random : undefined); draw(); return; }
     if (tool === 'rect') { rectFrom = c; draw(); return; }
     if (tool === 'terrain' && !m.terrains?.length) { app.toast('Primero crea un terreno: arrastra en el tileset sobre su bloque de 3 × 3 tiles y pulsa «Crear terreno»', 'warn'); return; }
-    painting = true; last = c; if (erase) eraseAt(c); else apply(c); draw();
+    painting = true; last = c; if (erase) eraseAt(c); else apply(c); touch(c); flushTouched(); drawOverlay();
   };
   // un trazo rápido (sobre todo con el dedo) salta casillas entre dos eventos: se rellenan las de en medio
   let last: { x: number; y: number } | null = null;
@@ -182,19 +210,23 @@ export function tileMapDialog() {
     const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
     for (let i = 1; i <= n; i++) f({ x: Math.round(a.x + (b.x - a.x) * i / n), y: Math.round(a.y + (b.y - a.y) * i / n) });
   };
+  const touched = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  const touch = (q: { x: number; y: number }) => { const w = tool === 'paint' && !random ? stamp.w : 1, hh = tool === 'paint' && !random ? stamp.h : 1; touched.x0 = Math.min(touched.x0, q.x - 1); touched.y0 = Math.min(touched.y0, q.y - 1); touched.x1 = Math.max(touched.x1, q.x + w); touched.y1 = Math.max(touched.y1, q.y + hh); };
+  const flushTouched = () => { if (touched.x1 < touched.x0) return; drawCells(touched.x0, touched.y0, touched.x1, touched.y1); touched.x0 = touched.y0 = Infinity; touched.x1 = touched.y1 = -Infinity; };
   const move = (e: PointerEvent) => {
     const c = cell(e); hover = inside(c) ? c : null;
     if (painting && hover) {
-      const f = (q: { x: number; y: number }) => { if (!inside(q)) return; if (e.buttons === 2) eraseAt(q); else apply(q); };
+      const f = (q: { x: number; y: number }) => { if (!inside(q)) return; if (e.buttons === 2) eraseAt(q); else apply(q); touch(q); };
       // con un sello de varios tiles se pinta solo donde está el dedo (si no, los sellos se pisarían)
       if (last && (last.x !== c.x || last.y !== c.y) && (e.buttons === 2 || tool !== 'paint' || stamp.w * stamp.h === 1 || random)) along(last, c, f); else f(c);
       last = c;
     }
-    draw();
+    flushTouched(); drawOverlay();
   };
   const up = (e: PointerEvent) => {
+    const wasRect = !!rectFrom;
     if (rectFrom) { const c = cell(e), a = rectFrom, x0 = Math.max(0, Math.min(a.x, c.x)), y0 = Math.max(0, Math.min(a.y, c.y)), x1 = Math.min(m.cols - 1, Math.max(a.x, c.x)), y1 = Math.min(m.rows - 1, Math.max(a.y, c.y)); const ly = m.layers[layer]; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = random && stamp.ids.length > 1 ? Math.floor(Math.random() * stamp.ids.length) : ((y - y0) % stamp.h) * stamp.w + (x - x0) % stamp.w; ly.data[y * m.cols + x] = stamp.ids[k]; setFlip(ly, y * m.cols + x, stamp.flips?.[k] ?? 0); } rectFrom = null; }
-    painting = false; strokeAt = 0; draw();
+    painting = false; strokeAt = 0; if (wasRect) draw(); else drawOverlay();
   };
   // con el dedo: dos dedos mueven el mapa (y al pellizcar cambia el zoom) sin pintar. Si el segundo dedo llega justo
   // después del primero, se deshace lo que el primero haya pintado.
@@ -219,7 +251,7 @@ export function tileMapDialog() {
     if (e.pointerType === 'touch' && fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (gesture) {
       if (fingers.size < 2) return;
-      const q = mid(), wrapEl = mc.parentElement as HTMLElement;
+      const q = mid(), wrapEl = mc.closest('.tm-map-wrap') as HTMLElement;
       wrapEl.scrollLeft -= q.x - gesture.x; wrapEl.scrollTop -= q.y - gesture.y;
       if (gesture.d > 20 && q.d / gesture.d > 1.35) { setZoom(zoom + 1); gesture.d = q.d; } else if (gesture.d > 20 && q.d / gesture.d < 0.74) { setZoom(zoom - 1); gesture.d = q.d; }
       gesture.x = q.x; gesture.y = q.y; return;
@@ -228,7 +260,7 @@ export function tileMapDialog() {
   };
   const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (gesture) { if (!fingers.size) gesture = null; return; } up(e); };
   mc.onpointerup = lift; mc.onpointercancel = lift;
-  mc.onpointerleave = () => { if (!painting) { hover = null; draw(); } };
+  mc.onpointerleave = () => { if (!painting) { hover = null; drawOverlay(); } };
   mc.oncontextmenu = e => e.preventDefault();
 
   // barra de herramientas
@@ -321,7 +353,7 @@ export function tileMapDialog() {
   };
   const wrap = h('div', { class: 'tm-wrap', tabindex: '0' },
     h('div', { class: 'tm-left' }, h('div', { class: 'form-row' }, h('label', {}, 'Tamaño del tile'), tileSel), h('div', { class: 'tm-ts-wrap' }, tsc), h('div', { class: 'hint' }, 'Toca un tile o arrastra para coger un bloque (un árbol, una casa…).'), layersEl, terrEl),
-    h('div', { class: 'tm-right' }, bar, h('div', { class: 'tm-map-wrap' }, mc), h('div', { class: 'hint tm-touch-hint' }, 'Con dos dedos mueves el mapa; al pellizcar, cambia el zoom'), h('div', { class: 'tm-size' }, h('label', {}, 'Columnas'), colsIn, h('label', {}, 'Filas'), rowsIn), status));
+    h('div', { class: 'tm-right' }, bar, h('div', { class: 'tm-map-wrap' }, h('div', { class: 'tm-map-box' }, mc, ov)), h('div', { class: 'hint tm-touch-hint' }, 'Con dos dedos mueves el mapa; al pellizcar, cambia el zoom'), h('div', { class: 'tm-size' }, h('label', {}, 'Columnas'), colsIn, h('label', {}, 'Filas'), rowsIn), status));
   wrap.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.stopPropagation(); e.shiftKey ? doRedo() : doUndo(); }
@@ -335,7 +367,7 @@ export function tileMapDialog() {
   requestAnimationFrame(() => {
     wrap.focus();
     // el mapa entra entero con el zoom más grande que quepa (en píxeles enteros, nítido)
-    const mw = mc.parentElement as HTMLElement, W = mw.clientWidth - 4, Hh = parseFloat(getComputedStyle(mw).maxHeight) || 400;
+    const mw = mc.closest('.tm-map-wrap') as HTMLElement, W = mw.clientWidth - 4, Hh = parseFloat(getComputedStyle(mw).maxHeight) || 400;
     let z = Math.floor(Math.min(W / (m.cols * m.tile), Hh / (m.rows * m.tile)));
     if (matchMedia('(pointer: coarse)').matches) z = Math.max(z, Math.ceil(30 / m.tile)); // con el dedo, casillas de al menos 30 px
     if (z > zoom) setZoom(z);
