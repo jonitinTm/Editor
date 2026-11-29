@@ -8,6 +8,7 @@
 // El resultado son capas vectoriales editables (una por color) y se puede guardar como SVG.
 
 import { app } from './app';
+import { t as tr } from '../i18n/i18n';
 import { h, numberSlider } from './dom';
 import { showDialog, row } from './dialog';
 import { ctx2d, makeCanvas } from '../core/canvas';
@@ -155,7 +156,7 @@ export function traceDialog() {
       const s = pv.width / src.width; c.setTransform(s, 0, 0, s, 0, 0);
       for (const col of result) { c.fillStyle = col.color; if (col.full) { c.fillRect(0, 0, src.width, src.height); continue; } c.beginPath(); for (const sp of col.subpaths) tracePath(c, sp.pts, true); c.fill('evenodd'); }
       const nodes = result.reduce((a, r) => a + r.subpaths.reduce((b, sp) => b + sp.pts.length, 0), 0);
-      info.textContent = `${result.length} colores · ${result.reduce((a, r) => a + r.subpaths.length, 0)} formas · ${nodes} puntos · ${Math.round(performance.now() - t0)} ms`;
+      info.textContent = `${tr('Colores')}: ${result.length} · ${tr('Formas')}: ${result.reduce((a, r) => a + r.subpaths.length, 0)} · ${tr('Puntos')}: ${nodes} · ${Math.round(performance.now() - t0)} ms`;
     }, 120);
   };
   preset.onchange = () => { o = { ...o, ...PRESETS[preset.value] } as TraceOpts; delete (o as any).label; sync(); run(); };

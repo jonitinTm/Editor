@@ -25,9 +25,11 @@ export function spriteFramesTres(image: string, frames: GdFrame[], anims: GdAnim
   return `[gd_resource type="SpriteFrames" load_steps=${frames.length + 2} format=3]\n\n[ext_resource type="Texture2D" path=${str(image)} id="1_img"]\n\n${subs.join('\n')}\n[resource]\nanimations = [${list.join(', ')}]\n`;
 }
 
-/** Escena con un AnimatedSprite2D que usa el SpriteFrames y empieza a reproducir la primera animación. */
-export function spriteSceneTscn(name: string, tres: string, firstAnim: string, pixel: boolean): string {
-  return `[gd_scene load_steps=2 format=3]\n\n[ext_resource type="SpriteFrames" path=${str(tres)} id="1_sf"]\n\n[node name=${str(nodeName(name))} type="AnimatedSprite2D"]\n${pixel ? 'texture_filter = 1\n' : ''}sprite_frames = ExtResource("1_sf")\nanimation = &${str(firstAnim)}\nautoplay = ${str(firstAnim)}\n`;
+/** Escena con un AnimatedSprite2D que usa el SpriteFrames y empieza a reproducir la primera animación. Con pivote (los pies,
+ *  por ejemplo), el origen del nodo queda en ese punto: el sprite se coloca y gira desde ahí. */
+export function spriteSceneTscn(name: string, tres: string, firstAnim: string, pixel: boolean, pivot?: { x: number; y: number }): string {
+  const piv = pivot ? `centered = false\noffset = Vector2(${num(-pivot.x)}, ${num(-pivot.y)})\n` : '';
+  return `[gd_scene load_steps=2 format=3]\n\n[ext_resource type="SpriteFrames" path=${str(tres)} id="1_sf"]\n\n[node name=${str(nodeName(name))} type="AnimatedSprite2D"]\n${pixel ? 'texture_filter = 1\n' : ''}sprite_frames = ExtResource("1_sf")\nanimation = &${str(firstAnim)}\nautoplay = ${str(firstAnim)}\n${piv}`;
 }
 
 export type GdMap = { cols: number; rows: number; tile: number; tsCols: number; /** tiles que hay en la imagen */ count: number; layers: { name: string; data: number[]; visible?: boolean }[] };

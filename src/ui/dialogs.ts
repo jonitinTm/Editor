@@ -1,5 +1,5 @@
 // Diálogos concretos: nuevo documento, exportar, tamaños, filtros, niveles, curvas…
-import { LANGS, lang, setLang } from '../i18n/i18n';
+import { LANGS, lang, setLang, t as tr } from '../i18n/i18n';
 
 import { app } from './app';
 import { h, numberSlider } from './dom';
@@ -799,12 +799,14 @@ export function contentAwareScaleDialog() {
 export function keysDialog() {
   const search = h('input', { type: 'search', class: 'wide', placeholder: 'Buscar orden…' });
   const list = h('div', { class: 'keys-list' });
-  const pretty = (k: string) => k.replace('Shift', 'Mayús').replace('Delete', 'Supr').replace('Backspace', 'Retroceso');
+  // nombres de las teclas como en el teclado español solo con la interfaz en español
+  const pretty = (k: string) => lang === 'es' ? k.replace('Shift', 'Mayús').replace('Delete', 'Supr').replace('Backspace', 'Retroceso') : k;
   const render = () => {
     list.innerHTML = '';
     const q = search.value.trim().toLowerCase();
     for (const a of ACTIONS) {
-      if (q && !a.label.toLowerCase().includes(q) && !(a.keys ?? []).some(k => k.toLowerCase().includes(q))) continue;
+      // se busca en el nombre en español y en el del idioma de la interfaz
+      if (q && !a.label.toLowerCase().includes(q) && !tr(a.label).toLowerCase().includes(q) && !(a.keys ?? []).some(k => k.toLowerCase().includes(q))) continue;
       const btn = h('button', { class: 'btn key-btn', type: 'button', title: 'Pulsa para cambiar (Retroceso: quitar)' }, a.keys?.length ? pretty(a.keys[0]) : '—');
       btn.onclick = () => {
         btn.textContent = 'Pulsa la combinación…'; btn.classList.add('wait');
@@ -820,7 +822,7 @@ export function keysDialog() {
         };
         window.addEventListener('keydown', onKey, true);
       };
-      list.append(h('div', { class: 'key-row' }, h('span', {}, a.label.replace('…', '')), btn));
+      list.append(h('div', { class: 'key-row' }, h('span', {}, a.label.replace(/…$/, '')), btn));
     }
   };
   search.addEventListener('input', render);

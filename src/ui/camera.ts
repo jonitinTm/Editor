@@ -81,8 +81,12 @@ export function cameraDialog() {
   const pt = (e: PointerEvent) => { const r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   pv.onpointerdown = e => {
     pv.setPointerCapture(e.pointerId); const q = pt(e);
-    // se coge el encuadre que esté más cerca del dedo
-    const dist = (s: Shot) => Math.hypot(s.cx - q.x, s.cy - q.y), other = which === 'a' ? 'b' : 'a'; if (dist(p[other]) + 0.05 < dist(p[which])) which = other; whichSel.value = which;
+    // se coge el encuadre más pequeño que tenga el dedo dentro (el de dentro se puede mover aunque los centros coincidan)
+    const W0 = src[0].canvas.width, H0 = src[0].canvas.height, rectOf = (s: Shot) => viewRect(W0, H0, p.W, p.H, s);
+    const inside = (['a', 'b'] as const).filter(key => { const r = rectOf(p[key]); return q.x * W0 >= r.x && q.x * W0 <= r.x + r.w && q.y * H0 >= r.y && q.y * H0 <= r.y + r.h; });
+    if (inside.length) which = inside.sort((m, n) => rectOf(p[m]).w * rectOf(p[m]).h - rectOf(p[n]).w * rectOf(p[n]).h)[0];
+    else { const dist = (s: Shot) => Math.hypot(s.cx - q.x, s.cy - q.y), other = which === 'a' ? 'b' : 'a'; if (dist(p[other]) + 0.05 < dist(p[which])) which = other; }
+    whichSel.value = which;
     drag = { x: q.x, y: q.y, s: { ...p[which] } }; draw();
   };
   pv.onpointermove = e => { if (!drag) return; const q = pt(e), s = p[which]; s.cx = Math.max(0, Math.min(1, drag.s.cx + q.x - drag.x)); s.cy = Math.max(0, Math.min(1, drag.s.cy + q.y - drag.y)); draw(); };
@@ -95,6 +99,7 @@ export function cameraDialog() {
   const row = (l: string, ...e: HTMLElement[]) => h('div', { class: 'form-row' }, h('label', {}, l), ...e);
   draw(); anim1();
   let dlg: { close: () => void } | null = null;
+  const shots0 = JSON.stringify([p.a, p.b]); // los encuadres colocados a mano son lo que no se quiere perder
   dlg = showDialog({
     title: 'Cámara 2D', okLabel: 'Crear animación', width: 560,
     body: [h('div', { class: 'hint' }, anim ? 'La cámara recorre tu animación: arrastra los recuadros para colocar el encuadre de inicio (verde) y el final (naranja), y elige cuánto se acerca.' : 'Mueve la cámara sobre la imagen (efecto Ken Burns): arrastra los recuadros de inicio (verde) y final (naranja) y elige cuánto se acerca.'),
@@ -105,7 +110,7 @@ export function cameraDialog() {
       ...(anim ? [] : [row('Velocidad', numberSlider({ min: 6, max: 60, value: p.fps, unit: ' fps', onInput: v => { p.fps = v; } }).el)]),
       row('Temblor', numberSlider({ min: 0, max: 100, value: p.shake, unit: '%', onInput: v => { p.shake = v; } }).el),
       presetBar({ key: 'camera', lastKey: 'editor.camera', current: () => ({ a: p.a, b: p.b, ease: p.ease, shake: p.shake, fps: p.fps, W: p.W, H: p.H, frames: p.frames, pixel: pix }), close: () => { clearTimeout(timer); dlg?.close(); }, reopen: cameraDialog })],
-    onCancel: () => clearTimeout(timer),
+    onCancel: () => clearTimeout(timer), dirty: () => JSON.stringify([p.a, p.b]) !== shots0,
     onOk: () => {
       // cada fotograma es una imagen entera: se limita para no agotar la memoria (sobre todo en el móvil)
       if (p.W * p.H * p.frames > 80e6) { app.toast(`${t('Demasiado grande')}: ${p.frames} × ${p.W} × ${p.H}. ${t('Usa menos fotogramas o un tamaño menor')}`, 'warn'); return false; }

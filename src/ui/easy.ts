@@ -140,17 +140,75 @@ export const TASKS: Task[] = [
   { label: 'Cambiar el tamaño', ic: 'resize', desc: 'Más pequeña o más grande', needDoc: true, run: act('imageSize') },
   { label: 'Guardar / descargar', ic: 'download', desc: 'JPG, PNG, PDF…', needDoc: true, run: act('export') },
 ];
+/** Tareas de cada espacio de trabajo: salen primero en «Tareas rápidas» cuando estás en ese espacio. */
+/** Pincel y el menú de simetría abierto (espejo, radial, mandala) junto a la barra de opciones. */
+const symmetry = () => () => {
+  app.setTool('brush');
+  const d = ((app.tool as any)?.options ?? []).find((o: any) => o.key === 'symmetry');
+  const anchor = document.querySelector<HTMLElement>('.options-bar, .optionsbar, .opts') ?? document.body;
+  if (d) import('./optionsbar').then(m => m.pinMenu(anchor, d, 'brush')); else app.toast('Elige la simetría en la barra de opciones del pincel');
+};
+export const WS_TASKS: Record<string, Task[]> = {
+  photo: [
+    { label: 'Todas las redes a la vez', ic: 'share', desc: 'Instagram, TikTok, YouTube… en un ZIP', needDoc: true, run: act('magicResize') },
+    { label: 'Pegatina', ic: 'marqueeEllipse', desc: 'Con borde blanco y sombra, en PNG', needDoc: true, run: act('sticker') },
+    { label: 'Antes y después', ic: 'swap', desc: 'Las dos versiones lado a lado', needDoc: true, run: act('beforeAfter') },
+    { label: 'Foto en movimiento', ic: 'film', desc: 'Que se mueva solo el agua o el cielo', needDoc: true, run: act('cinemagraph') },
+  ],
+  illustration: [
+    { label: 'Lienzo nuevo', ic: 'brush', desc: 'Para dibujar y pintar', run: act('wsNew') },
+    { label: 'Dibujar con simetría', ic: 'symmetry', desc: 'Espejo, radial o mandala', needDoc: true, run: symmetry() },
+    { label: 'Perspectiva', ic: 'persp', desc: 'Líneas de fuga para calles y edificios', needDoc: true, run: act('assist:p2') },
+    { label: 'Imagen de referencia', ic: 'reference', desc: 'Una foto flotante para copiar de ella', run: act('reference') },
+    { label: 'Rampa de color', ic: 'palette', desc: 'Sombras y luces que combinan', needDoc: true, run: act('colorRamp') },
+  ],
+  anim: [
+    { label: 'Animación nueva', ic: 'film', desc: 'Fotograma a fotograma', run: act('wsNew') },
+    { label: 'Animar con huesos', ic: 'puppet', desc: 'Un personaje por piezas que se mueve solo', needDoc: true, run: act('rig') },
+    { label: 'Animaciones rápidas', ic: 'play', desc: 'Rebotar, flotar, latir… en un toque', needDoc: true, run: act('animPresets') },
+    { label: 'Partículas y efectos', ic: 'magic', desc: 'Fuego, magia, nieve, explosiones…', run: act('particles') },
+    { label: 'Cámara 2D', ic: 'frame', desc: 'Acercar y recorrer la escena', needDoc: true, run: act('camera2d') },
+    { label: 'Sonido y voz', ic: 'music', desc: 'Música, efectos y bocas que hablan', needDoc: true, run: act('animSound') },
+    { label: 'Exportar GIF o vídeo', ic: 'download', desc: 'También hoja de sprites para juegos', needDoc: true, run: act('animExport') },
+  ],
+  pixel: [
+    { label: 'Pixel art nuevo', ic: 'pixel', desc: 'Con paletas listas', run: act('newPixelArt') },
+    { label: 'Contorno de 1 píxel', ic: 'marqueeRect', desc: 'El borde de los sprites', needDoc: true, run: act('outline1px') },
+    { label: 'Rotar sin píxeles sueltos', ic: 'rotateView', desc: 'Girar un sprite sin romperlo', needDoc: true, run: act('rotSprite') },
+    { label: 'Rampa de color', ic: 'palette', desc: 'Sombras y luces de la paleta', needDoc: true, run: act('colorRamp') },
+    { label: 'Animar el sprite', ic: 'film', desc: 'Fotogramas y papel cebolla', needDoc: true, run: act('animDock') },
+    { label: 'Exportar nítido', ic: 'download', desc: 'Ampliado sin bordes borrosos', needDoc: true, run: act('pixelExport') },
+  ],
+  game: [
+    { label: 'Texturas para juegos', ic: 'swatches', desc: 'Ladrillo, piedra, madera… repetibles', run: act('texGen') },
+    { label: 'Mapa de tiles', ic: 'terrain', desc: 'Niveles con tu tileset y terrenos automáticos', needDoc: true, run: act('tileMap') },
+    { label: 'Interfaz del juego', ic: 'gamepad', desc: 'Botones, barras de vida, paneles…', run: act('gameUi') },
+    { label: 'Partículas y efectos', ic: 'magic', desc: 'Fuego, magia, nieve, explosiones…', run: act('particles') },
+    { label: 'Iconos de la app', ic: 'image', desc: 'Android, iPhone, web y Steam de una vez', needDoc: true, run: act('iconSet') },
+    { label: 'Cortar hoja de sprites', ic: 'slice', desc: 'Separar los fotogramas de una imagen', needDoc: true, run: act('sliceSheet') },
+  ],
+  audio: [
+    { label: 'Estudio de sonido', ic: 'music', desc: 'Grabar, cortar y mejorar sonidos', run: act('audioStudio') },
+    { label: 'Efectos para juegos', ic: 'gamepad', desc: 'Monedas, saltos, láseres… al momento', run: act('audioStudio') },
+    { label: 'Sonido de la animación', ic: 'film', desc: 'Música o voz bajo los fotogramas', needDoc: true, run: act('animSound') },
+  ],
+};
 export function quickTasks() {
-  const grid = h('div', { class: 'qt-grid' });
   const overlay = h('div', { class: 'cmd-overlay' });
   const close = () => overlay.remove();
-  for (const t of TASKS) {
+  const item = (t: Task) => {
     const b = h('button', { class: 'qt-item', type: 'button' }, h('span', { class: 'qt-ico', html: icon(t.ic) || icon('magic') }), h('b', {}, t.label), h('span', { class: 'qt-desc' }, t.desc));
     if (t.needDoc && !app.doc) b.classList.add('off');
-    b.onclick = () => { if (t.needDoc && !app.doc) { app.toast('Abre antes una foto («Abrir una foto»)', 'warn'); return; } close(); setTimeout(() => t.run(), 0); };
-    grid.append(b);
-  }
-  const box = h('div', { class: 'cmd-box qt-box' }, h('div', { class: 'cmd-top' }, h('b', { class: 'qt-title' }, '¿Qué quieres hacer?'), h('button', { class: 'btn', type: 'button', onclick: () => { close(); openSearch(); } }, 'Buscar otra cosa…'), h('button', { class: 'btn icon-btn', type: 'button', title: 'Cerrar', html: icon('close'), onclick: close })), grid);
+    b.onclick = () => { if (t.needDoc && !app.doc) { app.toast('Abre o crea antes un documento', 'warn'); return; } close(); setTimeout(() => t.run(), 0); };
+    return b;
+  };
+  // primero lo del espacio de trabajo en el que estás; después, lo de siempre
+  let ws = 'photo'; try { ws = localStorage.getItem('editor.workspace') || 'photo'; } catch { /* */ }
+  const mine = WS_TASKS[ws] ?? [], names: Record<string, string> = { photo: 'Fotografía', illustration: 'Ilustración', anim: 'Animación 2D', pixel: 'Pixel art', game: 'Videojuegos', audio: 'Audio' };
+  const body = h('div', { class: 'qt-body' });
+  if (mine.length) body.append(h('div', { class: 'qt-sec' }, names[ws] ?? ''), h('div', { class: 'qt-grid' }, ...mine.map(item)), h('div', { class: 'qt-sec' }, 'Más tareas'));
+  body.append(h('div', { class: 'qt-grid' }, ...TASKS.map(item)));
+  const box = h('div', { class: 'cmd-box qt-box' }, h('div', { class: 'cmd-top' }, h('b', { class: 'qt-title' }, '¿Qué quieres hacer?'), h('button', { class: 'btn', type: 'button', onclick: () => { close(); openSearch(); } }, 'Buscar otra cosa…'), h('button', { class: 'btn icon-btn', type: 'button', title: 'Cerrar', html: icon('close'), onclick: close })), body);
   overlay.append(box); overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
   overlay.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   document.body.append(overlay);

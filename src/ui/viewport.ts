@@ -307,7 +307,9 @@ export class Viewport {
     const m = 40;
     // pixel art: deja sitio abajo para la barra de paleta y usa un zoom entero (todos los píxeles del mismo tamaño)
     const px = !!d.meta?.pixelArt;
-    const below = px ? (d.frames.some(f => f.own != null) ? 230 : 150) : d.frames.some(f => f.own != null) || document.querySelector('.anim-dock') ? 120 : 0;
+    // lo que tapa la barra de abajo (paleta de pixel art o animación): su alto real si ya está, si no, una estimación
+    const bar = document.querySelector<HTMLElement>('.px-bar'), barH = bar && bar.offsetParent ? bar.getBoundingClientRect().height + 16 : 0;
+    const below = barH || (px ? (d.frames.some(f => f.own != null) ? 230 : 150) : d.frames.some(f => f.own != null) || document.querySelector('.anim-dock') ? 150 : 0);
     let z = Math.min((this.width - m) / d.width, (this.height - m - below) / d.height);
     if (onlyShrink) z = Math.min(z, 1);
     if (px && z > 1) z = Math.floor(z);

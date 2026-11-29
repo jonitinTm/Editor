@@ -6,7 +6,7 @@ Photocap es un estudio creativo 2D: fotografía (el núcleo), ilustración, anim
 
 Estados: ✅ hecho y con prueba automática · 🟡 hecho en parte · ⬜ pendiente.
 
-## 0. Pantalla de inicio y espacios de trabajo — ✅ (t247, t255)
+## 0. Pantalla de inicio y espacios de trabajo — ✅ (t247, t255, t263)
 
 Cada tarjeta lleva directa a su parte (crea su proyecto) y cada espacio tiene su propio menú detrás de Archivo; los demás menús siguen ahí.
 
@@ -18,6 +18,8 @@ Cada tarjeta lleva directa a su parte (crea su proyecto) y cada espacio tiene su
 | Al cambiar de espacio, si la herramienta actual no está, se pasa a una que sí esté | t247: de píxeles a ilustración pasa al pincel |
 | El espacio se recuerda entre sesiones y se cambia con el botón de arriba | t247 |
 | Cabe en el móvil | captura en un Pixel 7 simulado |
+| «Tareas rápidas» enseña primero las del espacio (Animación: huesos, partículas, cámara, sonido…; Videojuegos: texturas, mapas, interfaz, iconos…) | t263 |
+| Todas las ventanas caben en el móvil y sus botones miden al menos 44 px con el dedo | recorrido de las 520 funciones en un Pixel 7 simulado; t263 |
 
 ## 1. Fotografía — ✅ (núcleo)
 Capas, máscaras, capas de ajuste, objetos inteligentes, curvas y niveles, revelado RAW de 16 bits, separación de frecuencias, quitar objetos, relleno y ampliación según el contenido, IA en el dispositivo (fondo, cielo, sujeto, ampliar), procesamiento por lotes, acciones y macros, y exportación a PSD, TIFF, WebP, PNG y JPG. Para redes: pegatinas, tamaños para todas las redes, carrusel, antes y después y foto en movimiento (t246).
@@ -45,6 +47,7 @@ Pinceles con presión (activable), estabilizador, simetría, asistente de perspe
 | Sincronía labial automática (bocas en capas según el volumen de la voz) | ✅ t253 |
 | Partículas: 11 efectos, bucle sin salto, pixel art | ✅ t252 |
 | Piezas que se doblan (curvatura a lo largo del hueso, sin rendijas; las hijas siguen la curva) | ✅ t254 |
+| Deshacer y rehacer dentro del editor de huesos (botones y Ctrl+Z), papel cebolla con la postura anterior, y aviso antes de salir sin guardar | ✅ t263 |
 | Mallas libres con puntos de control (3 × 3 a 5 × 5 por pieza; curva suave por los puntos, sin rendijas; se interpolan entre posturas y se combinan con huesos y doblado) | ✅ t261 |
 
 ## 4. Pixel art — ✅
@@ -62,7 +65,8 @@ Píxel perfecto, cuadrícula, paletas (importar y exportar .gpl, .pal y .hex), t
 | Interfaz del juego: botones (4 estados), barras de vida, paneles, corazones | ✅ t247 |
 | Iconos para todas las tiendas, con vista previa (círculo de Android, iPhone, Google Play, favicon a tamaño real) | ✅ t243 |
 | Terrenos automáticos (bloque 3×3 + rincones 2×2) | ✅ t249 |
-| Exportación directa para Godot 4: escena del mapa (TileSet + TileMap con sus capas) y SpriteFrames con una animación por etiqueta + escena con AnimatedSprite2D | ✅ t262 (comprobado con un lector del formato; falta abrirlo en el propio Godot) |
+| Pintura aleatoria (varios tiles elegidos: uno al azar en cada casilla, también con rectángulo y relleno) y, con el dedo, dos dedos para mover y acercar el mapa | ✅ t263 |
+| Exportación directa para Godot 4: escena del mapa (TileSet + TileMap con sus capas) y SpriteFrames con una animación por etiqueta + escena con AnimatedSprite2D (con el pivote como origen) | ✅ t262, t263 (comprobado con un lector del formato; falta abrirlo en el propio Godot) |
 | Exportación directa para Unity (.meta con la hoja cortada) | ⬜ por ahora JSON y PNG |
 
 ## 6. Audio — ✅ (t258)

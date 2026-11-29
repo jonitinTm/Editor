@@ -328,7 +328,7 @@ export async function exportAnimation(d: EditorDocument, fmt: string, k: number,
   const anims = tags.map(t => ({ name: t.name, from: t.from, to: t.to, loop: true }));
   const gfr = frames.map(f => { const q = f.frame as { x: number; y: number; w: number; h: number }; return { ...q, delay: f.duration as number }; });
   const tres = gd.spriteFramesTres(base + '.png', gfr, anims), first = anims[0]?.name ?? 'default';
-  await save(makeZip([{ name: base + '.png', data: await png(sheet) }, { name: base + '.json', data: enc.encode(json) }, { name: base + '.tres', data: enc.encode(tres) }, { name: base + '_godot.tscn', data: enc.encode(gd.spriteSceneTscn(d.name, base + '.tres', first, !!d.meta.pixelArt || nearest)) }]), base + '_hoja.zip');
+  await save(makeZip([{ name: base + '.png', data: await png(sheet) }, { name: base + '.json', data: enc.encode(json) }, { name: base + '.tres', data: enc.encode(tres) }, { name: base + '_godot.tscn', data: enc.encode(gd.spriteSceneTscn(d.name, base + '.tres', first, !!d.meta.pixelArt || nearest, (frames[0] as any)?.pivotPx)) }]), base + '_hoja.zip');
 }
 /** Las cajas y el pivote en píxeles se escalan con el tamaño de exportación. */
 function scaleInfo(o: Record<string, any>, k: number) {

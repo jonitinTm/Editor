@@ -1,6 +1,7 @@
 // Ventanas modales sencillas y arrastrables.
 
 import { h } from './dom';
+import { t } from '../i18n/i18n';
 
 export interface DialogOptions {
   title: string;
@@ -13,6 +14,8 @@ export interface DialogOptions {
   extraButtons?: HTMLElement[];
   /** Ventana a un lado y sin oscurecer la imagen (para ajustes con vista previa). */
   side?: boolean;
+  /** Si devuelve true (hay cambios sin guardar), cancelar o pulsar Esc pregunta antes de cerrar. */
+  dirty?: () => boolean;
 }
 
 let open = 0;
@@ -34,8 +37,16 @@ export function showDialog(o: DialogOptions) {
   nameControls(form);
   const mo = new MutationObserver(() => nameControls(form)); mo.observe(form, { childList: true, subtree: true });
   const close = () => { mo.disconnect(); overlay.remove(); open--; document.removeEventListener('keydown', onKey, true); };
-  const cancel = () => { o.onCancel?.(); close(); };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } };
+  let asking = false;
+  const cancel = () => {
+    if (asking) return;
+    // editores con trabajo hecho (huesos, mapas…): no se pierde por un Esc o un toque sin querer
+    if (o.dirty?.()) { asking = true; confirmDialog(t('¿Salir sin guardar?'), t('Se perderán los cambios que has hecho en esta ventana.'), t('Salir sin guardar')).then(ok => { asking = false; if (ok) { o.onCancel?.(); close(); } }); return; }
+    o.onCancel?.(); close();
+  };
+  // solo la ventana de más arriba responde a Esc (si hay otra encima, es la suya)
+  const onTop = () => { const all = document.querySelectorAll('.modal-overlay'); return all[all.length - 1] === overlay; };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && onTop()) { e.preventDefault(); e.stopPropagation(); cancel(); } };
   document.addEventListener('keydown', onKey, true);
   cancelBtn?.addEventListener('click', cancel);
   let working = false;

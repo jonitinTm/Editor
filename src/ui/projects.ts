@@ -79,6 +79,23 @@ export function projectsStrip(): HTMLElement {
   return box;
 }
 
+/** «Continuar»: el último proyecto, arriba en la pantalla de inicio (en el móvil, sin bajar hasta «Mis proyectos»). */
+export function continueCard(): HTMLElement {
+  const box = h('div', { class: 'pj-continue-box' });
+  const fill = async () => {
+    const p = (await P.listProjects())[0];
+    box.innerHTML = ''; if (!p) return;
+    const b = h('button', { class: 'pj-continue', type: 'button', title: p.name },
+      p.thumb ? h('img', { src: p.thumb, alt: '' }) : h('span', { class: 'pj-noimg' }),
+      h('span', { class: 'pj-continue-txt' }, h('b', {}, 'Continuar donde lo dejaste'), h('span', { class: 'pj-name no-i18n' }, p.name), h('span', { class: 'pj-sub' }, fmtDate(p.modified))),
+      h('span', { class: 'pj-continue-go', html: icon('chevronRight') }));
+    b.onclick = () => openFromLibrary(p.id);
+    box.append(b);
+  };
+  fill(); window.addEventListener('editor-projects', fill);
+  return box;
+}
+
 /** Ventana «Mis proyectos». */
 export function projectsDialog() {
   let folder: string | null = null; // null = todos, '' = sin carpeta

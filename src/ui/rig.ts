@@ -5,6 +5,7 @@
 // animación nueva.
 import { app } from './app';
 import { h, numberSlider } from './dom';
+import { icon } from './icons';
 import { showDialog } from './dialog';
 import { ctx2d, makeCanvas, contentBounds } from '../core/canvas';
 import { RasterLayer } from '../core/layers';
@@ -72,12 +73,13 @@ export function worldMatrices(rig: Rig, pose: Pose): Map<number, M> {
   return out;
 }
 /** Dibuja la postura: las piezas en el orden de las capas (las de arriba encima), sobre lo que no es del esqueleto. */
-export function renderPose(d: EditorDocument, rig: Rig, pose: Pose, W = d.width, H = d.height, withRest = true): HTMLCanvasElement {
+export function renderPose(d: EditorDocument, rig: Rig, pose: Pose, W = d.width, H = d.height, withRest = true, withPieces = true): HTMLCanvasElement {
   const c = makeCanvas(W, H), x = ctx2d(c), k = W / d.width, ids = new Set(rig.bones.map(b => b.id)), mats = worldMatrices(rig, pose);
   x.scale(k, H / d.height); x.imageSmoothingEnabled = !d.meta.pixelArt;
   for (const l of d.allLayers()) {
     if (!(l instanceof RasterLayer) || !l.visible && !ids.has(l.id)) continue;
     if (!ids.has(l.id)) { if (withRest) { x.globalAlpha = l.opacity; x.drawImage(l.canvas, 0, 0); x.globalAlpha = 1; } continue; }
+    if (!withPieces) continue;
     const m = mats.get(l.id)!, b = rig.bones.find(q => q.id === l.id)!, deg = pose.bend?.[l.id] ?? 0, mesh = rig.meshes?.[l.id], off = pose.mesh?.[l.id];
     if (mesh && off && off.some(v => v !== 0)) { drawMesh(x, l.canvas, b, mesh, off, deg, m, l.opacity); continue; }
     if (!deg) { x.save(); x.transform(...m); x.globalAlpha = l.opacity; x.drawImage(l.canvas, 0, 0); x.restore(); continue; }
@@ -210,12 +212,30 @@ export function rigDialog() {
   rig.bones = rig.bones.filter(b => d.findLayer(b.id) instanceof RasterLayer);
   if (rig.bones.length < 1) { app.toast('Pon cada pieza del personaje (cabeza, brazos, piernas…) en su propia capa', 'warn'); return; }
   const name = (id: number | null) => id == null ? t('Ninguna') : d.findLayer(id)?.name ?? '?';
+  // deshacer y rehacer dentro del editor (cada arrastre o cambio es un paso; los deslizadores, uno por gesto)
+  const initial = JSON.stringify(rig), undoSt: string[] = [], redoSt: string[] = [];
+  let lastMark = 0;
+  const mark = (force = false) => { const now = performance.now(); if (!force && now - lastMark < 600) { lastMark = now; return; } lastMark = now; const j = JSON.stringify(rig); if (undoSt[undoSt.length - 1] === j) return; undoSt.push(j); if (undoSt.length > 100) undoSt.shift(); redoSt.length = 0; syncUndo(); };
+  const restore = (j: string) => { const r = JSON.parse(j) as Rig; rig.bones = r.bones; rig.poses = r.poses; rig.frames = r.frames; rig.fps = r.fps; rig.loop = r.loop; rig.meshes = r.meshes; poseI = Math.min(poseI, rig.poses.length - 1); if (!rig.bones.some(b => b.id === sel)) sel = rig.bones[0].id; loop.checked = rig.loop; renderPoses(); renderList(); draw(); syncUndo(); };
+  const doUndo = () => { const j = undoSt.pop(); if (!j) return; redoSt.push(JSON.stringify(rig)); restore(j); };
+  const doRedo = () => { const j = redoSt.pop(); if (!j) return; undoSt.push(JSON.stringify(rig)); restore(j); };
+  const undoBtn = h('button', { type: 'button', class: 'btn icon-btn', title: 'Deshacer (Ctrl+Z)', 'aria-label': 'Deshacer', html: icon('undo') }) as HTMLButtonElement, redoBtn = h('button', { type: 'button', class: 'btn icon-btn', title: 'Rehacer (Ctrl+Y)', 'aria-label': 'Rehacer', html: icon('redo') }) as HTMLButtonElement;
+  undoBtn.onclick = doUndo; redoBtn.onclick = doRedo;
+  const syncUndo = () => { undoBtn.disabled = !undoSt.length; redoBtn.disabled = !redoSt.length; };
+  syncUndo();
   let sel = rig.bones[0].id, poseI = 0, mode = 'rotate', drag: { start: number; ang: number; tip?: boolean } | null = null, playT = 0;
   const PVW = 380, k = Math.min(PVW / d.width, 320 / d.height), pw = Math.round(d.width * k), ph = Math.round(d.height * k);
   const pv = h('canvas', { class: 'gd-pv rig-pv', width: pw, height: ph }) as HTMLCanvasElement;
   const pose = () => rig.poses[poseI];
   const draw = () => {
-    const x = ctx2d(pv); x.clearRect(0, 0, pw, ph); x.drawImage(renderPose(d, rig, pose(), pw, ph), 0, 0);
+    const x = ctx2d(pv); x.clearRect(0, 0, pw, ph);
+    // papel cebolla: la postura clave anterior, en transparencia, entre el fondo y la postura actual
+    if (onion.checked && rig.poses.length > 1) {
+      const prev = rig.poses[(poseI - 1 + rig.poses.length) % rig.poses.length];
+      x.drawImage(renderPose(d, rig, pose(), pw, ph, true, false), 0, 0);
+      x.globalAlpha = 0.3; x.drawImage(renderPose(d, rig, prev, pw, ph, false, true), 0, 0); x.globalAlpha = 1;
+      x.drawImage(renderPose(d, rig, pose(), pw, ph, false, true), 0, 0);
+    } else x.drawImage(renderPose(d, rig, pose(), pw, ph), 0, 0);
     const mats = worldMatrices(rig, pose());
     for (const b of rig.bones) {
       const m = mats.get(b.id)!, bd = pose().bend?.[b.id] ?? 0, p = apply(m, b.px, b.py), q = apply(bd ? mul(m, bendMatrix(b, bd, Math.hypot(b.tx - b.px, b.ty - b.py))) : m, b.tx, b.ty), on = b.id === sel;
@@ -242,7 +262,7 @@ export function rigDialog() {
     return null;
   };
   pv.onpointerdown = e => {
-    pv.setPointerCapture(e.pointerId); const p = pt(e);
+    pv.setPointerCapture(e.pointerId); const p = pt(e); mark(true);
     if (mode === 'pivot' || mode === 'tip') { const b = rig.bones.find(q => q.id === sel)!, ip = apply(inv(worldMatrices(rig, pose()).get(sel)!), p.x, p.y); if (mode === 'pivot') { b.px = Math.round(ip.x); b.py = Math.round(ip.y); } else { b.tx = Math.round(ip.x); b.ty = Math.round(ip.y); } draw(); return; }
     if (mode === 'mesh') {
       const mesh = rig.meshes?.[sel], b = rig.bones.find(q => q.id === sel)!;
@@ -274,9 +294,10 @@ export function rigDialog() {
   pv.onpointerup = () => { drag = null; if (meshDrag) { meshDrag = null; draw(); } };
   // lista de piezas: padre y giro en la postura actual
   // doblar la pieza elegida (cola, brazo, pelo…): curvatura en esta postura
-  const bendSl = numberSlider({ min: -180, max: 180, value: 0, unit: '°', onInput: v => { const p = pose(); (p.bend ??= {})[sel] = v; draw(); } });
+  const bendSl = numberSlider({ min: -180, max: 180, value: 0, unit: '°', onInput: v => { mark(); const p = pose(); (p.bend ??= {})[sel] = v; draw(); } });
   const meshSel = h('select', { title: 'Rejilla de puntos para deformar la pieza a mano (como una tela): en el modo «Deformar» arrastra sus puntos en cada postura' }, h('option', { value: '0' }, 'Sin malla'), h('option', { value: '3' }, '3 × 3 puntos'), h('option', { value: '4' }, '4 × 4 puntos'), h('option', { value: '5' }, '5 × 5 puntos')) as HTMLSelectElement;
   meshSel.onchange = () => {
+    mark(true);
     const n = +meshSel.value, l = d.findLayer(sel) as RasterLayer;
     for (const p of rig.poses) if (p.mesh) delete p.mesh[sel];
     if (!n) { if (rig.meshes) delete rig.meshes[sel]; draw(); return; }
@@ -284,14 +305,14 @@ export function rigDialog() {
     (rig.meshes ??= {})[sel] = mesh; mode = 'mesh'; modeSel.value = 'mesh'; draw();
   };
   const meshReset = h('button', { type: 'button', class: 'btn', title: 'Deja la malla de la pieza elegida sin deformar en esta postura' }, 'Quitar la deformación');
-  meshReset.onclick = () => { if (pose().mesh) delete pose().mesh![sel]; draw(); };
+  meshReset.onclick = () => { mark(true); if (pose().mesh) delete pose().mesh![sel]; draw(); };
   const list = h('div', { class: 'rig-list' });
   const renderList = () => {
     bendSl.set(Math.round(pose().bend?.[sel] ?? 0)); meshSel.value = String(rig.meshes?.[sel]?.n ?? 0);
     list.replaceChildren(...rig.bones.map(b => {
       const par = h('select', { title: 'De qué pieza cuelga' }, h('option', { value: '' }, t('Ninguna')), ...rig.bones.filter(o => o.id !== b.id).map(o => h('option', { value: String(o.id) }, name(o.id)))) as HTMLSelectElement;
       par.value = b.parent == null ? '' : String(b.parent);
-      par.onchange = () => { const v = par.value ? +par.value : null; // no se permiten ciclos
+      par.onchange = () => { mark(true); const v = par.value ? +par.value : null; // no se permiten ciclos
         let c = v, ok = true; while (c != null) { if (c === b.id) { ok = false; break; } c = rig.bones.find(o => o.id === c)?.parent ?? null; }
         if (!ok) { app.toast('Una pieza no puede colgar de sí misma ni de sus hijas', 'warn'); par.value = b.parent == null ? '' : String(b.parent); return; } b.parent = v; draw(); };
       const r = Math.round(pose().rot[b.id] ?? 0);
@@ -305,13 +326,14 @@ export function rigDialog() {
   const renderPoses = () => {
     rig.poses.sort((a, b) => a.frame - b.frame); poseI = Math.min(poseI, rig.poses.length - 1);
     poses.replaceChildren(...rig.poses.map((p, i) => { const b = h('button', { type: 'button', class: 'btn' + (i === poseI ? ' primary' : '') }, `${i + 1} · ${t('fotograma')} ${p.frame + 1}`); b.onclick = () => { poseI = i; renderPoses(); renderList(); draw(); }; return b; }),
-      (() => { const b = h('button', { type: 'button', class: 'btn', title: 'Copia la postura actual unos fotogramas más adelante' }, '+'); b.onclick = () => { const last = rig.poses[rig.poses.length - 1], f = Math.min(rig.frames - 1, last.frame + Math.max(2, Math.round(rig.frames / 4))); if (rig.poses.some(p => p.frame === f)) { app.toast('Ya hay una postura en ese fotograma: alarga la animación', 'warn'); return; } rig.poses.push({ ...JSON.parse(JSON.stringify(pose())), frame: f }); poseI = rig.poses.findIndex(p => p.frame === f); renderPoses(); renderList(); draw(); }; return b; })(),
-      (() => { const b = h('button', { type: 'button', class: 'btn', title: 'Quitar esta postura' }, '−'); b.onclick = () => { if (rig.poses.length < 2) return; rig.poses.splice(poseI, 1); poseI = Math.max(0, poseI - 1); renderPoses(); renderList(); draw(); }; return b; })());
+      (() => { const b = h('button', { type: 'button', class: 'btn', title: 'Copia la postura actual unos fotogramas más adelante' }, '+'); b.onclick = () => { mark(true); const last = rig.poses[rig.poses.length - 1], f = Math.min(rig.frames - 1, last.frame + Math.max(2, Math.round(rig.frames / 4))); if (rig.poses.some(p => p.frame === f)) { app.toast('Ya hay una postura en ese fotograma: alarga la animación', 'warn'); return; } rig.poses.push({ ...JSON.parse(JSON.stringify(pose())), frame: f }); poseI = rig.poses.findIndex(p => p.frame === f); renderPoses(); renderList(); draw(); }; return b; })(),
+      (() => { const b = h('button', { type: 'button', class: 'btn', title: 'Quitar esta postura' }, '−'); b.onclick = () => { mark(true); if (rig.poses.length < 2) return; rig.poses.splice(poseI, 1); poseI = Math.max(0, poseI - 1); renderPoses(); renderList(); draw(); }; return b; })());
   };
-  const frameOf = numberSlider({ min: 1, max: 240, value: 1, onInput: v => { if (rig.poses.some((p, i) => i !== poseI && p.frame === v - 1)) return; pose().frame = Math.min(rig.frames - 1, v - 1); renderPoses(); } });
+  const frameOf = numberSlider({ min: 1, max: 240, value: 1, onInput: v => { mark(); if (rig.poses.some((p, i) => i !== poseI && p.frame === v - 1)) return; pose().frame = Math.min(rig.frames - 1, v - 1); renderPoses(); } });
   const modeSel = h('select', {}, h('option', { value: 'rotate' }, 'Girar la pieza que arrastres'), h('option', { value: 'ik' }, 'Alcanzar: arrastra la punta y se doblan dos piezas'), h('option', { value: 'mesh' }, 'Deformar la pieza elegida: arrastra los puntos de su malla'), h('option', { value: 'move' }, 'Mover todo el personaje'), h('option', { value: 'pivot' }, 'Colocar la articulación de la pieza elegida'), h('option', { value: 'tip' }, 'Colocar la punta de la pieza elegida')) as HTMLSelectElement;
   modeSel.onchange = () => { mode = modeSel.value; draw(); };
-  const loop = h('input', { type: 'checkbox', checked: rig.loop }) as HTMLInputElement; loop.onchange = () => { rig.loop = loop.checked; };
+  const onion = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement; onion.onchange = () => draw();
+  const loop = h('input', { type: 'checkbox', checked: rig.loop }) as HTMLInputElement; loop.onchange = () => { mark(true); rig.loop = loop.checked; };
   // reproducir en la vista previa
   let timer = 0;
   const playBtn = h('button', { type: 'button', class: 'btn' }, 'Reproducir');
@@ -319,16 +341,16 @@ export function rigDialog() {
   const row = (l: string, ...e: HTMLElement[]) => h('div', { class: 'form-row' }, h('label', {}, l), ...e);
   renderList(); renderPoses(); draw();
   const stop = () => { clearTimeout(timer); timer = 0; };
-  showDialog({
+  const dlg = showDialog({
     title: 'Animar con huesos', okLabel: 'Crear animación', width: 720,
     body: [h('div', { class: 'hint' }, 'Cada capa es una pieza. Elige de qué pieza cuelga cada una (el antebrazo del brazo, la mano del antebrazo…), arrastra las piezas en la vista para ponerlas en postura y añade más posturas con «+»: los fotogramas de en medio se crean solos.'),
-      h('div', { class: 'rig-wrap' }, h('div', {}, h('div', { class: 'gd-pv-wrap' }, pv), row('Al arrastrar', modeSel), h('div', { class: 'pv-nav' }, playBtn)),
+      h('div', { class: 'rig-wrap' }, h('div', {}, h('div', { class: 'gd-pv-wrap' }, pv), row('Al arrastrar', modeSel), h('div', { class: 'pv-nav' }, playBtn, undoBtn, redoBtn, h('label', { class: 'check', title: 'Muestra en transparencia la postura clave anterior para ver cuánto se mueve' }, onion, ' Papel cebolla'))),
         h('div', { class: 'rig-side' }, h('div', { class: 'tm-sub' }, t('Posturas clave')), poses, row('Esta postura en el fotograma', frameOf.el),
-          row('Fotogramas', numberSlider({ min: 2, max: 240, value: rig.frames, onInput: v => { rig.frames = v; } }).el), row('Velocidad', numberSlider({ min: 2, max: 30, value: rig.fps, unit: ' fps', onInput: v => { rig.fps = v; } }).el),
+          row('Fotogramas', numberSlider({ min: 2, max: 240, value: rig.frames, onInput: v => { mark(); rig.frames = v; } }).el), row('Velocidad', numberSlider({ min: 2, max: 30, value: rig.fps, unit: ' fps', onInput: v => { mark(); rig.fps = v; } }).el),
           h('label', { class: 'check' }, loop, ' En bucle (al final vuelve a la primera postura)'),
           h('div', { class: 'tm-sub' }, t('Piezas')), list, h('div', { class: 'form-row' }, h('label', {}, 'Doblar la pieza elegida'), bendSl.el),
           h('div', { class: 'form-row' }, h('label', {}, 'Malla de la pieza elegida'), meshSel, meshReset)))],
-    onCancel: stop,
+    onCancel: stop, dirty: () => JSON.stringify(rig) !== initial,
     onOk: () => {
       stop();
       (d.meta as any).rig = JSON.parse(JSON.stringify(rig)); d.modified = true;
@@ -348,6 +370,15 @@ export function rigDialog() {
       app.toast(`${rig.frames} fotogramas creados: pulsa reproducir para verlo`);
     },
   });
+  // Ctrl+Z / Ctrl+Y mientras el editor está abierto y es la ventana de arriba (también después de tocar la vista previa,
+  // que no se queda con el foco); al cerrarse se quita solo
+  const onKeys = (e: KeyboardEvent) => {
+    if (!dlg.form.isConnected) { document.removeEventListener('keydown', onKeys, true); return; }
+    const overlays = document.querySelectorAll('.modal-overlay'); if (overlays[overlays.length - 1] !== dlg.form.parentElement) return;
+    if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).matches?.('input[type=text], input[type=number], textarea')) return;
+    const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); e.stopPropagation(); e.shiftKey ? doRedo() : doUndo(); } else if (k === 'y') { e.preventDefault(); e.stopPropagation(); doRedo(); }
+  };
+  document.addEventListener('keydown', onKeys, true);
   // la postura elegida se refleja en el número de fotograma
   const syncFrame = () => frameOf.set(pose().frame + 1); syncFrame();
   poses.addEventListener('click', () => requestAnimationFrame(syncFrame));

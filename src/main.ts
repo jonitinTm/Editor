@@ -13,7 +13,7 @@ import { icon } from './ui/icons';
 import { Viewport, isTyping } from './ui/viewport';
 import { buildSideSliders, buildPenChip } from './ui/drawing';
 import { buildQuickButton } from './ui/quickbtn';
-import { projectsStrip } from './ui/projects';
+import { projectsStrip, continueCard } from './ui/projects';
 import { installTouchTips } from './ui/touchtips';
 import { History } from './core/history';
 import { buildMenuBar } from './ui/menus';
@@ -370,6 +370,7 @@ function buildWelcome() {
       h('div', { class: 'welcome-logo', html: icon('logo') }),
       h('h1', {}, 'Photocap'),
       h('div', { class: 'studio-sub no-i18n' }, 'CREATIVE STUDIO'),
+      continueCard(),
       h('p', { class: 'studio-q' }, '¿Qué quieres crear hoy?'),
       studioCards(),
       h('p', {}, 'Todo se procesa en tu equipo: tus imágenes no salen de él.'),

@@ -33,9 +33,9 @@ export function stampAt(m: TileMapData, li: number, cx: number, cy: number, s: S
   for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { const X = cx + i, Y = cy + j; if (X < 0 || Y < 0 || X >= m.cols || Y >= m.rows) continue; L[Y * m.cols + X] = erase ? EMPTY : s.ids[j * s.w + i]; }
 }
 /** Rellena las casillas conectadas que tienen el mismo tile (el bloque se repite en mosaico). */
-export function floodFill(m: TileMapData, li: number, cx: number, cy: number, s: Stamp, erase = false) {
+export function floodFill(m: TileMapData, li: number, cx: number, cy: number, s: Stamp, erase = false, rand?: () => number) {
   const L = m.layers[li].data, from = L[cy * m.cols + cx], seen = new Uint8Array(L.length), st = [cy * m.cols + cx];
-  const val = (i: number) => { if (erase) return EMPTY; const X = i % m.cols, Y = Math.floor(i / m.cols), a = ((X - cx) % s.w + s.w) % s.w, b = ((Y - cy) % s.h + s.h) % s.h; return s.ids[b * s.w + a]; };
+  const val = (i: number) => { if (erase) return EMPTY; if (rand && s.ids.length > 1) return s.ids[Math.floor(rand() * s.ids.length)]; const X = i % m.cols, Y = Math.floor(i / m.cols), a = ((X - cx) % s.w + s.w) % s.w, b = ((Y - cy) % s.h + s.h) % s.h; return s.ids[b * s.w + a]; };
   while (st.length) { const i = st.pop()!; if (seen[i] || L[i] !== from) continue; seen[i] = 1; L[i] = val(i); const X = i % m.cols; if (X > 0) st.push(i - 1); if (X < m.cols - 1) st.push(i + 1); if (i >= m.cols) st.push(i - m.cols); if (i < L.length - m.cols) st.push(i + m.cols); }
 }
 export function resizeMap(m: TileMapData, cols: number, rows: number) {
@@ -129,17 +129,17 @@ export function tileMapDialog() {
   let painting = false;
   const apply = (c: { x: number; y: number }) => {
     if (!inside(c)) return;
-    if (tool === 'paint') stampAt(m, layer, c.x, c.y, stamp);
+    if (tool === 'paint') stampAt(m, layer, c.x, c.y, random && stamp.ids.length > 1 ? { w: 1, h: 1, ids: [stamp.ids[Math.floor(Math.random() * stamp.ids.length)]] } : stamp);
     else if (tool === 'erase') stampAt(m, layer, c.x, c.y, { w: 1, h: 1, ids: [EMPTY] }, true);
     else if (tool === 'terrain' && m.terrains?.[terr]) paintTerrain(m, layer, c.x, c.y, terr);
   };
   const eraseAt = (c: { x: number; y: number }) => { if (tool === 'terrain') paintTerrain(m, layer, c.x, c.y, -1); else stampAt(m, layer, c.x, c.y, { w: 1, h: 1, ids: [EMPTY] }, true); };
-  mc.onpointerdown = e => {
+  const down = (e: PointerEvent) => {
     const c = cell(e); if (!inside(c)) return; mc.setPointerCapture(e.pointerId);
     const erase = tool === 'erase' || e.button === 2;
     if (tool === 'pick' || e.altKey) { for (let li = m.layers.length - 1; li >= 0; li--) { const id = m.layers[li].data[c.y * m.cols + c.x]; if (id >= 0 && m.layers[li].visible !== false) { stamp = { w: 1, h: 1, ids: [id] }; layer = li; renderLayers(); setTool('paint'); drawTs(); break; } } draw(); return; }
-    snap();
-    if (tool === 'fill') { floodFill(m, layer, c.x, c.y, stamp, erase); draw(); return; }
+    snap(); strokeAt = performance.now();
+    if (tool === 'fill') { floodFill(m, layer, c.x, c.y, stamp, erase, random ? Math.random : undefined); draw(); return; }
     if (tool === 'rect') { rectFrom = c; draw(); return; }
     if (tool === 'terrain' && !m.terrains?.length) { app.toast('Primero crea un terreno: arrastra en el tileset sobre su bloque de 3 × 3 tiles y pulsa «Crear terreno»', 'warn'); return; }
     painting = true; last = c; if (erase) eraseAt(c); else apply(c); draw();
@@ -150,20 +150,52 @@ export function tileMapDialog() {
     const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
     for (let i = 1; i <= n; i++) f({ x: Math.round(a.x + (b.x - a.x) * i / n), y: Math.round(a.y + (b.y - a.y) * i / n) });
   };
-  mc.onpointermove = e => {
+  const move = (e: PointerEvent) => {
     const c = cell(e); hover = inside(c) ? c : null;
     if (painting && hover) {
       const f = (q: { x: number; y: number }) => { if (!inside(q)) return; if (e.buttons === 2) eraseAt(q); else apply(q); };
       // con un sello de varios tiles se pinta solo donde está el dedo (si no, los sellos se pisarían)
-      if (last && (last.x !== c.x || last.y !== c.y) && (e.buttons === 2 || tool !== 'paint' || stamp.w * stamp.h === 1)) along(last, c, f); else f(c);
+      if (last && (last.x !== c.x || last.y !== c.y) && (e.buttons === 2 || tool !== 'paint' || stamp.w * stamp.h === 1 || random)) along(last, c, f); else f(c);
       last = c;
     }
     draw();
   };
-  mc.onpointerup = e => {
-    if (rectFrom) { const c = cell(e), a = rectFrom, x0 = Math.max(0, Math.min(a.x, c.x)), y0 = Math.max(0, Math.min(a.y, c.y)), x1 = Math.min(m.cols - 1, Math.max(a.x, c.x)), y1 = Math.min(m.rows - 1, Math.max(a.y, c.y)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m.layers[layer].data[y * m.cols + x] = stamp.ids[((y - y0) % stamp.h) * stamp.w + (x - x0) % stamp.w]; rectFrom = null; }
-    painting = false; draw();
+  const up = (e: PointerEvent) => {
+    if (rectFrom) { const c = cell(e), a = rectFrom, x0 = Math.max(0, Math.min(a.x, c.x)), y0 = Math.max(0, Math.min(a.y, c.y)), x1 = Math.min(m.cols - 1, Math.max(a.x, c.x)), y1 = Math.min(m.rows - 1, Math.max(a.y, c.y)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m.layers[layer].data[y * m.cols + x] = random && stamp.ids.length > 1 ? stamp.ids[Math.floor(Math.random() * stamp.ids.length)] : stamp.ids[((y - y0) % stamp.h) * stamp.w + (x - x0) % stamp.w]; rectFrom = null; }
+    painting = false; strokeAt = 0; draw();
   };
+  // con el dedo: dos dedos mueven el mapa (y al pellizcar cambia el zoom) sin pintar. Si el segundo dedo llega justo
+  // después del primero, se deshace lo que el primero haya pintado.
+  let strokeAt = 0, gesture: { x: number; y: number; d: number } | null = null;
+  const fingers = new Map<number, { x: number; y: number }>();
+  const mid = () => { const v = [...fingers.values()]; return { x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2, d: Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) }; };
+  mc.onpointerdown = e => {
+    if (e.pointerType === 'touch') {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size >= 2) {
+        if (!gesture) {
+          if (strokeAt && performance.now() - strokeAt < 350 && undo.length) { m = JSON.parse(undo.pop()!); }
+          painting = false; rectFrom = null; strokeAt = 0; const q = mid(); gesture = { x: q.x, y: q.y, d: q.d }; mc.setPointerCapture(e.pointerId); draw();
+        }
+        return;
+      }
+    }
+    if (gesture) return;
+    down(e);
+  };
+  mc.onpointermove = e => {
+    if (e.pointerType === 'touch' && fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture) {
+      if (fingers.size < 2) return;
+      const q = mid(), wrapEl = mc.parentElement as HTMLElement;
+      wrapEl.scrollLeft -= q.x - gesture.x; wrapEl.scrollTop -= q.y - gesture.y;
+      if (gesture.d > 20 && q.d / gesture.d > 1.35) { setZoom(zoom + 1); gesture.d = q.d; } else if (gesture.d > 20 && q.d / gesture.d < 0.74) { setZoom(zoom - 1); gesture.d = q.d; }
+      gesture.x = q.x; gesture.y = q.y; return;
+    }
+    move(e);
+  };
+  const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); if (gesture) { if (!fingers.size) gesture = null; return; } up(e); };
+  mc.onpointerup = lift; mc.onpointercancel = lift;
   mc.onpointerleave = () => { if (!painting) { hover = null; draw(); } };
   mc.oncontextmenu = e => e.preventDefault();
 
@@ -174,6 +206,9 @@ export function tileMapDialog() {
   const act = (ic: string, title: string, fn: () => void) => { const b = h('button', { type: 'button', class: 'btn icon-btn', title, 'aria-label': title, html: icon(ic) }); b.onclick = fn; return b; };
   const doUndo = () => { const s = undo.pop(); if (!s) return; redo.push(JSON.stringify(m)); m = JSON.parse(s); renderLayers(); renderTerr(); draw(); };
   const doRedo = () => { const s = redo.pop(); if (!s) return; undo.push(JSON.stringify(m)); m = JSON.parse(s); renderLayers(); renderTerr(); draw(); };
+  // aleatorio: con varios tiles elegidos (tres hierbas, por ejemplo) cada casilla lleva uno al azar
+  let random = false;
+  const rndBtn = act('dice', 'Aleatorio: con varios tiles elegidos, cada casilla lleva uno al azar (suelos variados)', () => { random = !random; rndBtn.classList.toggle('on', random); });
   const gridBtn = act('marqueeRow', 'Mostrar u ocultar la cuadrícula', () => { grid = !grid; gridBtn.classList.toggle('on', grid); draw(); }); gridBtn.classList.add('on');
   const zoomLbl = h('span', { class: 'tm-zlbl no-i18n' }, `×${zoom}`);
   const setZoom = (z: number) => { zoom = Math.max(1, Math.min(8, z)); zoomLbl.textContent = `×${zoom}`; draw(); };
@@ -181,7 +216,7 @@ export function tileMapDialog() {
   const zoomBox = h('span', { class: 'tm-zoom' }, zb('−', 'Alejar', -1), zoomLbl, zb('+', 'Acercar', 1));
   const bar = h('div', { class: 'tm-bar' },
     tb('paint', 'brush', 'Pintar tiles'), tb('erase', 'eraser', 'Borrar tiles (también con el botón derecho)'), tb('fill', 'bucket', 'Rellenar zona'), tb('rect', 'marqueeRect', 'Rectángulo de tiles'), tb('terrain', 'terrain', 'Pintar terreno (los bordes y esquinas se ponen solos)'), tb('pick', 'eyedropper', 'Coger un tile del mapa (también con Alt)'),
-    h('span', { class: 'tm-sep' }), act('undo', 'Deshacer', doUndo), act('redo', 'Rehacer', doRedo), gridBtn,
+    h('span', { class: 'tm-sep' }), act('undo', 'Deshacer', doUndo), act('redo', 'Rehacer', doRedo), rndBtn, gridBtn,
     zoomBox);
   toolBtns.paint.classList.add('on');
 
@@ -227,7 +262,8 @@ export function tileMapDialog() {
   colsIn.onchange = resize; rowsIn.onchange = resize;
   const status = h('div', { class: 'hint tm-status' });
 
-  const save = () => { d.meta.tilemap = JSON.parse(JSON.stringify(m)); d.modified = true; };
+  let savedJson = JSON.stringify(m);
+  const save = () => { d.meta.tilemap = JSON.parse(JSON.stringify(m)); d.modified = true; savedJson = JSON.stringify(m); };
   const exportZip = async () => {
     const png = async (c: HTMLCanvasElement) => new Uint8Array(await (await new Promise<Blob>(r => c.toBlob(b => r(b!), 'image/png'))).arrayBuffer());
     const enc = new TextEncoder(), files = [
@@ -250,7 +286,7 @@ export function tileMapDialog() {
   };
   const wrap = h('div', { class: 'tm-wrap', tabindex: '0' },
     h('div', { class: 'tm-left' }, h('div', { class: 'form-row' }, h('label', {}, 'Tamaño del tile'), tileSel), h('div', { class: 'tm-ts-wrap' }, tsc), h('div', { class: 'hint' }, 'Toca un tile o arrastra para coger un bloque (un árbol, una casa…).'), layersEl, terrEl),
-    h('div', { class: 'tm-right' }, bar, h('div', { class: 'tm-map-wrap' }, mc), h('div', { class: 'tm-size' }, h('label', {}, 'Columnas'), colsIn, h('label', {}, 'Filas'), rowsIn), status));
+    h('div', { class: 'tm-right' }, bar, h('div', { class: 'tm-map-wrap' }, mc), h('div', { class: 'hint tm-touch-hint' }, 'Con dos dedos mueves el mapa; al pellizcar, cambia el zoom'), h('div', { class: 'tm-size' }, h('label', {}, 'Columnas'), colsIn, h('label', {}, 'Filas'), rowsIn), status));
   wrap.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.stopPropagation(); e.shiftKey ? doRedo() : doUndo(); }
@@ -260,12 +296,13 @@ export function tileMapDialog() {
   const exp = h('button', { type: 'button', class: 'btn' }, 'Exportar mapa…'); exp.onclick = () => { save(); exportZip(); };
   const img = h('button', { type: 'button', class: 'btn' }, 'Crear imagen del mapa'); img.onclick = toImage;
   drawTs(); draw();
-  showDialog({ title: 'Editor de mapas de tiles', okLabel: 'Guardar mapa', width: 980, body: wrap, extraButtons: [exp, img], onOk: () => { save(); app.toast('Mapa guardado con el documento (se guarda en el proyecto)'); } });
+  showDialog({ title: 'Editor de mapas de tiles', okLabel: 'Guardar mapa', width: 980, body: wrap, extraButtons: [exp, img], dirty: () => JSON.stringify(m) !== savedJson, onOk: () => { save(); app.toast('Mapa guardado con el documento (se guarda en el proyecto)'); } });
   requestAnimationFrame(() => {
     wrap.focus();
     // el mapa entra entero con el zoom más grande que quepa (en píxeles enteros, nítido)
     const mw = mc.parentElement as HTMLElement, W = mw.clientWidth - 4, Hh = parseFloat(getComputedStyle(mw).maxHeight) || 400;
-    const z = Math.floor(Math.min(W / (m.cols * m.tile), Hh / (m.rows * m.tile)));
+    let z = Math.floor(Math.min(W / (m.cols * m.tile), Hh / (m.rows * m.tile)));
+    if (matchMedia('(pointer: coarse)').matches) z = Math.max(z, Math.ceil(30 / m.tile)); // con el dedo, casillas de al menos 30 px
     if (z > zoom) setZoom(z);
   });
 }
