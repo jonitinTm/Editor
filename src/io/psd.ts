@@ -13,6 +13,8 @@ import type { VectorMask, PathPoint } from '../core/layers';
 import { ShapeLayer, GroupLayer, Layer, LayerMask, LayerStyles, RasterLayer, TextLayer, TextProps, SmartLayer, Matrix, AdjustmentLayer, BlendMode, isRaster, hasStyles } from '../core/layers';
 import { cloneCanvas, contentBounds, ctx2d, makeCanvas, getPixels } from '../core/canvas';
 import { srgbIcc } from './icc';
+import { compositeGroup } from '../core/compositor';
+import { FILTERS } from '../filters/registry';
 
 const BLEND_KEYS: [string, BlendMode][] = [
   ['pass', 'pass-through'], ['norm', 'source-over'], ['dark', 'darken'], ['mul ', 'multiply'], ['idiv', 'color-burn'], ['lite', 'lighten'],
@@ -1017,8 +1019,13 @@ function adjustmentBlock(l: AdjustmentLayer): { key: string; bytes: Uint8Array }
         else { w.u16(0); w.u16(255); w.u16(0); w.u16(255); w.u16(100); }
       }
       return done('levl');
-    case 'huesat': case 'desaturate': {
-      const q = l.filterId === 'desaturate' ? { hue: 0, sat: -100, light: 0, colorize: false } : p;
+    case 'desaturate':
+      // la app pasa a gris por luminancia (30 % rojo, 59 % verde, 11 % azul): en Photoshop es el mezclador de canales
+      // monocromo con esos valores (con «Tono/saturación −100» saldría otro gris, el de la media del más claro y el más oscuro)
+      w.u16(1); w.u16(1); i16(30); i16(59); i16(11); i16(0); i16(0); for (let k = 0; k < 10; k++) i16(0);
+      return done('mixr');
+    case 'huesat': {
+      const q = p;
       w.u16(2); w.u8(q.colorize ? 1 : 0); w.u8(0);
       if (q.colorize) { i16((q.hue + 360) % 360); i16((q.sat + 100) / 2); i16(q.light); i16(0); i16(0); i16(0); }
       else { i16(0); i16(25); i16(0); i16(q.hue); i16(q.sat); i16(q.light); }
@@ -1108,7 +1115,7 @@ function shapeBlocks(l: ShapeLayer, W: number, H: number): { soco: Uint8Array; v
   return { soco: s.flat(), vmsk: v.flat() };
 }
 
-interface OutRec { extra?: [string, Uint8Array][]; name: string; layer: Layer | null; section: number; rect: { x: number; y: number; w: number; h: number }; chans: { id: number; bytes: Uint8Array }[]; hasMask: boolean; }
+interface OutRec { extra?: [string, Uint8Array][]; name: string; layer: Layer | null; section: number; rect: { x: number; y: number; w: number; h: number }; chans: { id: number; bytes: Uint8Array }[]; hasMask: boolean; /** se guarda oculta aunque en el editor se vea */ hidden?: boolean }
 
 /** Identificador de un motivo del editor para guardarlo en el PSD. */
 function psdPatternId(id: string) {
@@ -1148,7 +1155,9 @@ export function writePsd(doc: EditorDocument): { blob: Blob; warnings: string[] 
   const W = doc.width, H = doc.height;
   const warnings: string[] = [];
   const recs: OutRec[] = [];
-  let skipped = 0, vectors = 0, asPixels = 0;
+  let skipped = 0, vectors = 0, asPixels = 0, baked = 0, bakedFlat = 0;
+  // registro de cada capa del nivel principal (para poder ocultar las de debajo de un ajuste guardado como píxeles)
+  const rootRec = new Map<Layer, number>();
   const maskChan = (l: Layer): { id: number; bytes: Uint8Array } | null => {
     if (!l.mask) return null;
     const d = getPixels(l.mask.canvas).data, plane = new Uint8Array(W * H);
@@ -1157,6 +1166,13 @@ export function writePsd(doc: EditorDocument): { blob: Blob; warnings: string[] 
   };
   const visit = (g: GroupLayer) => {
     for (const l of g.children) {
+      const n0 = recs.length;
+      visitOne(g, l);
+      if (g === doc.root && recs.length > n0) rootRec.set(l, recs.length - 1);
+    }
+  };
+  const visitOne = (g: GroupLayer, l: Layer) => {
+    {
       if (l instanceof GroupLayer) {
         recs.push({ name: '</Layer group>', layer: null, section: 3, rect: { x: 0, y: 0, w: 0, h: 0 }, chans: [], hasMask: false });
         visit(l);
@@ -1172,6 +1188,8 @@ export function writePsd(doc: EditorDocument): { blob: Blob; warnings: string[] 
           const parts = w.parts(), out = new Uint8Array(w.size); let o = 0; for (const c of parts) { out.set(c, o); o += c.length; }
           gx.push(['artb', out]);
         }
+        // máscara vectorial del grupo (la forma de los marcos: sin ella, lo de dentro se saldría del marco)
+        if (l.vmask?.subpaths.length) gx.push(['vmsk', vectorMaskBlock(l.vmask, W, H)]);
         recs.push({ extra: gx, name: l.name, layer: l, section: l.expanded ? 1 : 2, rect: { x: 0, y: 0, w: 0, h: 0 }, chans: m ? [m] : [], hasMask: !!m });
       } else if (isRaster(l)) {
         const extra: [string, Uint8Array][] = [];
@@ -1198,10 +1216,47 @@ export function writePsd(doc: EditorDocument): { blob: Blob; warnings: string[] 
         const m = maskChan(l);
         const ex: [string, Uint8Array][] = l.vmask?.subpaths.length ? [['vmsk', vectorMaskBlock(l.vmask, W, H)]] : [];
         recs.push({ extra: ex, name: l.name, layer: l, section: -1, rect: { x: 0, y: 0, w: 0, h: 0 }, chans: [...[-1, 0, 1, 2].map(id => ({ id, bytes: new Uint8Array([0, 0]) })), ...(m ? [m] : [])], hasMask: !!m });
-      } else skipped++;
+      } else if (l instanceof AdjustmentLayer && g === doc.root && bakeAdjustment(g, l)) baked++;
+      else skipped++;
     }
   };
+  /** Ajustes que Photoshop no tiene (sombras/iluminaciones…): se guardan como píxeles con el efecto ya aplicado sobre lo
+   *  de debajo, con la misma máscara, opacidad y modo de fusión, para que el PSD se vea igual (solo en el nivel principal). */
+  const bakeAdjustment = (g: GroupLayer, l: AdjustmentLayer): boolean => {
+    const def = FILTERS.find(f => f.id === l.filterId); if (!def || def.fill || typeof def.apply !== 'function') return false;
+    const idx = g.children.indexOf(l); if (idx < 0) return false;
+    const c = makeCanvas(W, H), x = ctx2d(c);
+    compositeGroup({ children: g.children.slice(0, idx) } as unknown as GroupLayer, x, W, H, {});
+    const img = x.getImageData(0, 0, W, H);
+    // con transparencia debajo, una capa encima no puede cambiar los colores «en su sitio» (siempre añade opacidad): entonces
+    // se guarda el resultado completo hasta aquí (lo de debajo con el ajuste ya mezclado) y las capas de debajo, ocultas
+    let opaque = true; for (let i = 3; i < img.data.length; i += 4) if (img.data[i] < 255) { opaque = false; break; }
+    if (!opaque && l.visible) {
+      x.clearRect(0, 0, W, H); compositeGroup({ children: g.children.slice(0, idx + 1) } as unknown as GroupLayer, x, W, H, {});
+      const flat = new RasterLayer(l.name, W, H); flat.canvas = c;
+      const b = contentBounds(c) ?? { x: 0, y: 0, w: 0, h: 0 }, chans: OutRec['chans'] = [];
+      if (b.w > 0) {
+        const d = getPixels(c, b).data, n = b.w * b.h;
+        for (const [id, off] of [[-1, 3], [0, 0], [1, 1], [2, 2]]) { const plane = new Uint8Array(n); for (let i = 0; i < n; i++) plane[i] = d[i * 4 + off]; chans.push({ id, bytes: encodeChannel(plane, b.w, b.h).bytes }); }
+      } else for (const id of [-1, 0, 1, 2]) chans.push({ id, bytes: new Uint8Array([0, 0]) });
+      for (const below of g.children.slice(0, idx)) { const ri = rootRec.get(below); if (ri !== undefined) recs[ri].hidden = true; }
+      recs.push({ extra: [], name: l.name, layer: flat, section: 0, rect: b, chans, hasMask: false });
+      bakedFlat++; return true;
+    }
+    try { def.apply(img, l.params); } catch { return false; }
+    x.putImageData(img, 0, 0);
+    const b = contentBounds(c) ?? { x: 0, y: 0, w: 0, h: 0 }, chans: OutRec['chans'] = [];
+    if (b.w > 0) {
+      const d = getPixels(c, b).data, n = b.w * b.h;
+      for (const [id, off] of [[-1, 3], [0, 0], [1, 1], [2, 2]]) { const plane = new Uint8Array(n); for (let i = 0; i < n; i++) plane[i] = d[i * 4 + off]; chans.push({ id, bytes: encodeChannel(plane, b.w, b.h).bytes }); }
+    } else for (const id of [-1, 0, 1, 2]) chans.push({ id, bytes: new Uint8Array([0, 0]) });
+    const m = maskChan(l); if (m) chans.push(m);
+    recs.push({ extra: [], name: l.name, layer: l, section: 0, rect: b, chans, hasMask: !!m });
+    return true;
+  };
   visit(doc.root);
+  if (baked) warnings.push(`${baked} capa(s) de ajuste que Photoshop no tiene se guardan como píxeles con el efecto aplicado (se ve igual, pero ya no se puede cambiar el ajuste)`);
+  if (bakedFlat) warnings.push(`${bakedFlat} de ellas, sobre zonas transparentes, se guardan junto con lo de debajo; las capas de debajo quedan ocultas en el PSD`);
   if (skipped) warnings.push(`${skipped} capa(s) no se pueden guardar en PSD y se han omitido`);
   if (asPixels) warnings.push(`${asPixels} capa(s) se guardan como píxeles: texto creado o editado en Photocap, objetos inteligentes y formas con trazo`);
   void vectors;
@@ -1216,7 +1271,7 @@ export function writePsd(doc: EditorDocument): { blob: Blob; warnings: string[] 
     li.str('8BIM');
     li.str(rc.section === 3 ? 'norm' : blendToKey.get(l!.blendMode) ?? 'norm');
     li.u8(l ? Math.round(l.opacity * 255) : 255); li.u8(l?.clip ? 1 : 0);
-    li.u8((l && !l.visible ? 2 : 0) | (rc.section !== 0 ? 0x18 : 0)); li.u8(0);
+    li.u8((l && (!l.visible || rc.hidden) ? 2 : 0) | (rc.section !== 0 ? 0x18 : 0)); li.u8(0);
     const ex = new Writer();
     if (rc.hasMask) { ex.u32(20); ex.i32(0); ex.i32(0); ex.i32(H); ex.i32(W); ex.u8(255); ex.u8(l!.mask!.enabled ? 0 : 2); ex.u16(0); }
     else ex.u32(0);

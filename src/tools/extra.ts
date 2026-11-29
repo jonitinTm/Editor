@@ -359,7 +359,7 @@ export class NoteTool implements Tool {
     const ta = h('textarea', { placeholder: 'Escribe la nota…' }) as HTMLTextAreaElement; ta.value = n.text;
     ta.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Escape') this.close(); });
     ta.oninput = () => { n.text = ta.value; };
-    const meta = `${n.author || 'Sin autor'} · ${new Date(n.date).toLocaleString()}`;
+    const meta = `${n.author || 'Sin autor'} · ${new Date(n.date).toLocaleString(document.documentElement.lang || undefined)}`;
     const pop = h('div', { class: 'note-pop' },
       h('div', { class: 'note-head' }, h('span', {}, meta),
         h('button', { class: 'btn', title: 'Borrar esta nota', onclick: () => { notesOf().splice(i, 1); this.close(); app.doc!.changed(); } }, 'Borrar'),

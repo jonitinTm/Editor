@@ -43,7 +43,7 @@ export async function openFromLibrary(id: string, versionKey?: string) {
   if (!meta || !blob) { app.toast('No se encuentra el proyecto', 'warn'); return; }
   try {
     const d = await io.openProject(blob);
-    d.name = versionKey ? `${meta.name} (${new Date(+versionKey.split(':')[1]).toLocaleString()})` : meta.name;
+    d.name = versionKey ? `${meta.name} (${new Date(+versionKey.split(':')[1]).toLocaleString(document.documentElement.lang || undefined)})` : meta.name;
     // una versión anterior se abre como copia aparte: guardarla crea un proyecto nuevo y no pisa el actual
     d.projectId = versionKey ? null : id;
     app.addDocument(d);
@@ -51,7 +51,8 @@ export async function openFromLibrary(id: string, versionKey?: string) {
 }
 
 const fmtSize = (b: number) => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
-const fmtDate = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+// fecha en el idioma de la interfaz (no en el del navegador, que puede ser otro)
+const fmtDate = (t: number) => new Date(t).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Tarjeta de un proyecto (también se usa en la pantalla de inicio). */
 function card(p: P.ProjectMeta, onOpen: () => void, onMenu?: (anchor: HTMLElement) => void) {

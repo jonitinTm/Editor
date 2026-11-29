@@ -18,6 +18,7 @@ Cada tarjeta lleva directa a su parte (crea su proyecto) y cada espacio tiene su
 | Al cambiar de espacio, si la herramienta actual no está, se pasa a una que sí esté | t247: de píxeles a ilustración pasa al pincel |
 | El espacio se recuerda entre sesiones y se cambia con el botón de arriba | t247 |
 | Cabe en el móvil | captura en un Pixel 7 simulado |
+| «Continuar donde lo dejaste» arriba en la pantalla de inicio (miniatura y nombre del último proyecto; en el móvil, sin bajar) | t264 |
 | «Tareas rápidas» enseña primero las del espacio (Animación: huesos, partículas, cámara, sonido…; Videojuegos: texturas, mapas, interfaz, iconos…) | t263 |
 | Todas las ventanas caben en el móvil y sus botones miden al menos 44 px con el dedo | recorrido de las 520 funciones en un Pixel 7 simulado; t263 |
 
@@ -34,6 +35,7 @@ Pinceles con presión (activable), estabilizador, simetría, asistente de perspe
 |---|---|
 | Lienzo y FPS configurables, línea de tiempo, fotograma a fotograma | ✅ t233, t237 |
 | Papel cebolla (anterior, 2 anteriores, anterior y siguiente, en color) | ✅ t233 |
+| Barra de animación con los fotogramas en una fila entera (se ven 18 o más a la vez) y la imagen siempre por encima de la barra | ✅ t264 |
 | Duplicar, mover, borrar y alargar fotogramas (×2, ×3…) | ✅ t237 |
 | Interpolación con suavizado, estirar y aplastar, y punto de giro | ✅ t242 |
 | 12 animaciones rápidas (rebotar, flotar, latido…) | ✅ t242 |

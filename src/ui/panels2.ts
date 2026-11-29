@@ -96,7 +96,7 @@ export function buildHistogramPanel(parent: HTMLElement) {
     for (let i = 0; i < 256; i++) { acc += L[i]; if (acc >= n / 2) { med = i; break; } }
     const mean = n ? sum / n : 0, dev = n ? Math.sqrt(Math.max(0, sq / n - mean * mean)) : 0;
     stats.innerHTML = '';
-    stats.append(...[['Media', mean.toFixed(2)], ['Desv. típica', dev.toFixed(2)], ['Mediana', String(med)], ['Píxeles', (d.width * d.height).toLocaleString('es')]].map(([a, b]) => h('div', {}, h('span', {}, a), h('b', {}, b))));
+    stats.append(...[['Media', mean.toFixed(2)], ['Desv. típica', dev.toFixed(2)], ['Mediana', String(med)], ['Píxeles', (d.width * d.height).toLocaleString(document.documentElement.lang || undefined)]].map(([a, b]) => h('div', {}, h('span', {}, a), h('b', {}, b))));
   };
   chSel.onchange = render;
   let t = 0;

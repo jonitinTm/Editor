@@ -1695,7 +1695,7 @@ export async function defineBrush() {
   const img = x.getImageData(0, 0, w, hh), p = img.data;
   for (let i = 0; i < p.length; i += 4) { const lum = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; p[i + 3] = (255 - lum) * p[i + 3] / 255; p[i] = p[i + 1] = p[i + 2] = 255; }
   x.globalCompositeOperation = 'copy'; x.putImageData(img, 0, 0);
-  const name = await promptDialog('Definir pincel', 'Nombre de la punta', `Punta ${new Date().toLocaleDateString()}`);
+  const name = await promptDialog('Definir pincel', 'Nombre de la punta', `Punta ${new Date().toLocaleDateString(document.documentElement.lang || undefined)}`);
   if (name === null) return;
   const { addUserTip, loadUserTips } = await import('../core/brushtips');
   await loadUserTips();

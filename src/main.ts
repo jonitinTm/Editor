@@ -521,7 +521,7 @@ import('./io/autosave').then(async ({ autosave, listSaved, restoreSaved, removeS
   if (!saved.length) return;
   const box = h('div', { class: 'recover' }, h('b', {}, 'Trabajo sin guardar de una sesión anterior'));
   for (const s of saved) {
-    const row = h('div', { class: 'recover-row' }, h('span', {}, `${s.name} · ${s.size} px · ${new Date(s.date).toLocaleString('es')}`));
+    const row = h('div', { class: 'recover-row' }, h('span', {}, `${s.name} · ${s.size} px · ${new Date(s.date).toLocaleString(document.documentElement.lang || undefined)}`));
     const open = h('button', { class: 'btn primary' }, 'Recuperar'), del = h('button', { class: 'btn' }, 'Descartar');
     open.onclick = async () => { try { const d = await restoreSaved(s); app.addDocument(d, 'Recuperado'); d.modified = true; app.emit('docs'); row.remove(); } catch { app.toast('No se pudo recuperar', 'warn'); } };
     del.onclick = async () => { await removeSaved(s.key); row.remove(); if (!box.querySelector('.recover-row')) box.remove(); };

@@ -111,7 +111,7 @@ export const ACTIONS: Action[] = [
   { id: 'findReplace', label: 'Buscar y reemplazar texto…', enabled: () => !!app.doc?.allLayers().some(l => l.kind === 'text'), run: () => dlg.findReplaceDialog() },
   { id: 'importPresets', label: 'Importar pinceles o motivos (.abr, .pat)…', run: async () => { for (const f of await io.pickFiles('.abr,.pat')) await ops.importPresets(f); } },
   { id: 'defineBrush', label: 'Definir pincel…', enabled: hasDoc, run: ops.defineBrush },
-  { id: 'definePattern', label: 'Definir motivo…', enabled: hasDoc, run: async () => { const n = await promptDialog('Definir motivo', 'Nombre', 'Motivo ' + new Date().toLocaleTimeString('es')); if (n !== null) ops.definePattern(n || 'Motivo'); } },
+  { id: 'definePattern', label: 'Definir motivo…', enabled: hasDoc, run: async () => { const n = await promptDialog('Definir motivo', 'Nombre', 'Motivo ' + new Date().toLocaleTimeString(document.documentElement.lang || undefined)); if (n !== null) ops.definePattern(n || 'Motivo'); } },
   { id: 'stroke', label: 'Contornear…', enabled: hasSel, run: dlg.strokeDialog },
   { id: 'fill', label: 'Rellenar…', keys: ['Shift+F5'], enabled: hasLayer, run: dlg.fillDialog },
   { id: 'fillFg', label: 'Rellenar con color frontal', keys: ['Alt+Backspace', 'Alt+Delete'], enabled: hasLayer, run: () => ops.fill(app.fg) },

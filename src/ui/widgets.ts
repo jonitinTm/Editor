@@ -204,7 +204,7 @@ export function recentGrid(list: import('../io/recent').Recent[], after?: () => 
   const grid = h('div', { class: 'recent-grid' });
   for (const r of list) {
     const del = h('button', { class: 'recent-del', type: 'button', title: 'Quitar de la lista' }, '×');
-    const it = h('button', { class: 'recent-item', type: 'button', title: `${r.name}\n${r.dims} px · ${(r.bytes / 1024 / 1024).toFixed(1)} MB · ${new Date(r.date).toLocaleString('es')}` },
+    const it = h('button', { class: 'recent-item', type: 'button', title: `${r.name}\n${r.dims} px · ${(r.bytes / 1024 / 1024).toFixed(1)} MB · ${new Date(r.date).toLocaleString(document.documentElement.lang || undefined)}` },
       r.thumb ? h('img', { src: r.thumb, alt: '' }) : h('div', { class: 'recent-noimg' }, r.name.split('.').pop()!.toUpperCase()),
       h('span', {}, r.name), del);
     it.onclick = async () => { const { recentFile } = await import('../io/recent'); after?.(); await ops.openFiles([recentFile(r)]); };
