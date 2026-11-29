@@ -235,8 +235,11 @@ export function tileMapDialog() {
       { name: 'mapa.tmj', data: enc.encode(JSON.stringify(toTiled(m, ts), null, 1)) },
       ...m.layers.map((l, i) => ({ name: `mapa_${i + 1}_${l.name.replace(/[^\w-]+/g, '_')}.csv`, data: enc.encode(toCSV(m, i)) })),
     ];
+    // escena de Godot 4 lista para abrir (TileSet + TileMap con sus capas)
+    const gd = await import('../io/godot');
+    files.push({ name: 'mapa_godot.tscn', data: enc.encode(gd.tileMapTscn(d.name, 'tileset.png', { cols: m.cols, rows: m.rows, tile: m.tile, tsCols: info.cols, count: info.count, layers: m.layers }, !!d.meta.pixelArt)) });
     const { makeZip } = await import('../io/zip'), io = await import('../io/files');
-    try { await io.saveBlob(makeZip(files), `${d.name}-mapa.zip`); app.toast('Mapa exportado: .tmj para Tiled, Godot, Phaser…, CSV y PNG'); } catch (e: any) { if (e?.name !== 'AbortError') app.toast(String(e?.message ?? e), 'warn'); }
+    try { await io.saveBlob(makeZip(files), `${d.name}-mapa.zip`); app.toast('Mapa exportado: escena de Godot, .tmj para Tiled y Phaser, CSV y PNG'); } catch (e: any) { if (e?.name !== 'AbortError') app.toast(String(e?.message ?? e), 'warn'); }
   };
   const toImage = () => {
     save();

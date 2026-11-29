@@ -62,7 +62,8 @@ Píxel perfecto, cuadrícula, paletas (importar y exportar .gpl, .pal y .hex), t
 | Interfaz del juego: botones (4 estados), barras de vida, paneles, corazones | ✅ t247 |
 | Iconos para todas las tiendas, con vista previa (círculo de Android, iPhone, Google Play, favicon a tamaño real) | ✅ t243 |
 | Terrenos automáticos (bloque 3×3 + rincones 2×2) | ✅ t249 |
-| Exportación directa de escenas para Godot o Unity (.tscn, prefab) | ⬜ por ahora: JSON, .tmj y PNG, que los dos importan |
+| Exportación directa para Godot 4: escena del mapa (TileSet + TileMap con sus capas) y SpriteFrames con una animación por etiqueta + escena con AnimatedSprite2D | ✅ t262 (comprobado con un lector del formato; falta abrirlo en el propio Godot) |
+| Exportación directa para Unity (.meta con la hoja cortada) | ⬜ por ahora JSON y PNG |
 
 ## 6. Audio — ✅ (t258)
 Estudio de sonido: abrir, grabar con el micrófono, onda con selección, cortar, recortar, silencio, fundidos, volumen, normalizar, invertir, velocidad, eco y quitar ruido, con deshacer; generador de efectos retro para juegos (9 tipos, con variantes); WAV; usar como sonido de la animación.
@@ -81,6 +82,6 @@ Estudio de sonido: abrir, grabar con el micrófono, onda con selección, cortar,
 
 ## Orden de trabajo restante
 1. Nube y colaboración, solo si el producto lo pide.
-2. Exportación directa de escenas para Godot o Unity.
+2. Unity: hoja de sprites ya cortada (.meta). Abrir las escenas exportadas en el propio Godot para confirmarlas.
 
 Antes de cada fase: no romper lo que ya funciona (la batería completa de pruebas, más las pruebas al azar con ratón y con dedo) y medir en un móvil Android real con lienzos grandes.

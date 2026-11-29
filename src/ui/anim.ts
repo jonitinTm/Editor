@@ -323,7 +323,12 @@ export async function exportAnimation(d: EditorDocument, fmt: string, k: number,
   const { spriteJson } = await import('./gameui'), n = Math.max(1, d.frames.length), sj = (j: number) => spriteJson(d, Math.max(0, Math.min(n - 1, j)));
   fr.forEach((f, i) => { const x = (i % cols) * W, y = Math.floor(i / cols) * H; sx.drawImage(f.canvas, x, y); frames.push({ filename: `${d.name} ${i}.png`, frame: { x, y, w: W, h: H }, rotated: false, trimmed: false, spriteSourceSize: { x: 0, y: 0, w: W, h: H }, sourceSize: { w: W, h: H }, duration: f.delay, ...scaleInfo(sj(i < n ? i : 2 * n - 2 - i), k) }); });
   const json = JSON.stringify({ frames, meta: { app: 'Photocap', version: '1.0', image: base + '.png', format: 'RGBA8888', size: { w: sheet.width, h: sheet.height }, scale: '1', frameTags: frameTags(d, pingpong ? fr.length : 0), frameSize: { w: W, h: H }, columns: cols, rows, frameCount: fr.length } }, null, 2);
-  await save(makeZip([{ name: base + '.png', data: await png(sheet) }, { name: base + '.json', data: new TextEncoder().encode(json) }]), base + '_hoja.zip');
+  // Godot 4: SpriteFrames con una animación por etiqueta y una escena con el AnimatedSprite2D (se abren directamente)
+  const gd = await import('../io/godot'), tags = frameTags(d, pingpong ? fr.length : 0), enc = new TextEncoder();
+  const anims = tags.map(t => ({ name: t.name, from: t.from, to: t.to, loop: true }));
+  const gfr = frames.map(f => { const q = f.frame as { x: number; y: number; w: number; h: number }; return { ...q, delay: f.duration as number }; });
+  const tres = gd.spriteFramesTres(base + '.png', gfr, anims), first = anims[0]?.name ?? 'default';
+  await save(makeZip([{ name: base + '.png', data: await png(sheet) }, { name: base + '.json', data: enc.encode(json) }, { name: base + '.tres', data: enc.encode(tres) }, { name: base + '_godot.tscn', data: enc.encode(gd.spriteSceneTscn(d.name, base + '.tres', first, !!d.meta.pixelArt || nearest)) }]), base + '_hoja.zip');
 }
 /** Las cajas y el pivote en píxeles se escalan con el tamaño de exportación. */
 function scaleInfo(o: Record<string, any>, k: number) {
