@@ -35,6 +35,7 @@ Pinceles con presión (activable), estabilizador, simetría, asistente de perspe
 |---|---|
 | Lienzo y FPS configurables, línea de tiempo, fotograma a fotograma | ✅ t233, t237 |
 | Papel cebolla (anterior, 2 anteriores, anterior y siguiente, en color) | ✅ t233 |
+| Papel cebolla encendido de entrada (y se recuerda si se apaga); miniaturas de los fotogramas también en imágenes grandes; el botón de reproducir pasa a «Detener» mientras suena; el espacio Animación empieza con el pincel | ✅ t233, t235 |
 | Barra de animación con los fotogramas en una fila entera (se ven 18 o más a la vez) y la imagen siempre por encima de la barra | ✅ t264 |
 | Duplicar, mover, borrar y alargar fotogramas (×2, ×3…) | ✅ t237 |
 | Interpolación con suavizado, estirar y aplastar, y punto de giro | ✅ t242 |
@@ -67,6 +68,7 @@ Píxel perfecto, cuadrícula, paletas (importar y exportar .gpl, .pal y .hex), t
 | Interfaz del juego: botones (4 estados), barras de vida, paneles, corazones | ✅ t247 |
 | Iconos para todas las tiendas, con vista previa (círculo de Android, iPhone, Google Play, favicon a tamaño real) | ✅ t243 |
 | Terrenos automáticos (bloque 3×3 + rincones 2×2) | ✅ t249 |
+| Voltear y girar tiles (X, Y, R y botones; el bloque entero con la posición de cada tile), con el cuentagotas que copia el volteo, y exportado a Tiled (bits del GID) y Godot 4.2+ (marcas de la alternativa) | ✅ t266 |
 | Pintura aleatoria (varios tiles elegidos: uno al azar en cada casilla, también con rectángulo y relleno) y, con el dedo, dos dedos para mover y acercar el mapa | ✅ t263 |
 | Exportación directa para Godot 4: escena del mapa (TileSet + TileMap con sus capas) y SpriteFrames con una animación por etiqueta + escena con AnimatedSprite2D (con el pivote como origen) | ✅ t262, t263 (comprobado con un lector del formato; falta abrirlo en el propio Godot) |
 | Exportación directa para Unity (.meta con la hoja cortada) | ⬜ por ahora JSON y PNG |

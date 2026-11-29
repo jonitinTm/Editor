@@ -24,6 +24,14 @@ const refresh = () => listeners.forEach(f => f());
 // ---- reproducción -----------------------------------------------------------------------------
 let playTimer = 0;
 export const isPlaying = () => !!playTimer;
+/** Mientras se reproduce, la barra no se vuelve a construir (solo se marca el fotograma): el botón de reproducir se pone
+ *  aquí en «Detener» (■) y vuelve a «Reproducir» al parar, para que se vea que está sonando y cómo pararlo. */
+export function syncPlayButton(root: ParentNode | null) {
+  const b = root?.querySelector<HTMLElement>('.px-play'); if (!b) return;
+  const on = !!playTimer; if (b.classList.contains('on') === on) return;
+  b.classList.toggle('on', on); b.innerHTML = icon(on ? 'stop' : 'play');
+  const tt = t(on ? 'Detener' : 'Reproducir'); b.title = tt; b.setAttribute('aria-label', tt);
+}
 export function stopAnim() { if (playTimer) { clearTimeout(playTimer); playTimer = 0; import('./animaudio').then(m => m.stopAudio()); refresh(); } }
 export type PlayMode = 'loop' | 'pingpong' | 'reverse' | 'once' | 'tag';
 const PLAY_KEY = 'editor.playMode';
@@ -370,15 +378,23 @@ export function animRow(d: EditorDocument): HTMLElement {
   import('./animaudio').then(m => { const st = m.audioStrip(d, i => { stopAnim(); applyFrame(d, i); }); if (st) wrap.append(st); });
   return wrap;
 }
+/** Miniatura de un fotograma (también en imágenes grandes): se guarda y solo se vuelve a hacer cuando el fotograma cambia. */
+const thumbs = new WeakMap<RasterLayer, { v: number; c: HTMLCanvasElement }>();
+function frameThumb(l: RasterLayer, W: number, H: number, pix: boolean): HTMLCanvasElement {
+  const hit = thumbs.get(l); if (hit && hit.v === l.version && hit.c.width === Math.max(1, Math.round(W * Math.min(36 / W, 36 / H)))) return hit.c;
+  const k = Math.min(36 / W, 36 / H), c = makeCanvas(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))), x = ctx2d(c);
+  x.imageSmoothingEnabled = !pix; x.imageSmoothingQuality = 'medium'; x.drawImage(l.canvas, 0, 0, c.width, c.height);
+  thumbs.set(l, { v: l.version, c }); return c;
+}
 function animRowInner(d: EditorDocument): HTMLElement {
   const b = (cls: string, title: string, ic: string, fn: () => void, on = false) => { const x = h('button', { type: 'button', class: 'btn icon-btn ' + cls + (on ? ' on' : ''), title, 'aria-label': title, html: icon(ic) }); x.onclick = fn; return x; };
   const play = b('px-play', playTimer ? 'Detener' : 'Reproducir', playTimer ? 'stop' : 'play', () => playAnim(), !!playTimer);
   const strip = h('div', { class: 'px-frames' });
-  const small = d.width * d.height <= 1024 * 1024, pix = !!d.meta.pixelArt;
+  const pix = !!d.meta.pixelArt;
   d.frames.forEach((f, i) => {
     const cell = h('button', { type: 'button', class: 'px-frame' + (i === d.frameIndex ? ' on' : ''), title: `Fotograma ${i + 1}`, 'aria-label': `Fotograma ${i + 1}` });
     const l = layerById(d, f.own);
-    if (small && l instanceof RasterLayer) { const k = Math.min(36 / d.width, 36 / d.height), c = makeCanvas(Math.max(1, Math.round(d.width * k)), Math.max(1, Math.round(d.height * k))), x = ctx2d(c); x.imageSmoothingEnabled = !pix; x.drawImage(l.canvas, 0, 0, c.width, c.height); cell.append(c); }
+    if (l instanceof RasterLayer) cell.append(frameThumb(l, d.width, d.height, pix));
     cell.append(h('span', { class: 'px-fn' }, String(i + 1) + (hold(f) > 1 ? ` ×${hold(f)}` : '')));
     cell.onclick = () => { stopAnim(); applyFrame(d, i); };
     strip.append(cell);
@@ -418,7 +434,7 @@ function renderDock() {
   if (!show) { dock?.remove(); dock = null; return; }
   const host = app.viewport.canvas.parentElement; if (!host) return;
   if (!dock || dock.parentElement !== host) { dock?.remove(); dock = h('div', { class: 'px-bar anim-dock', role: 'toolbar', 'aria-label': 'Animación' }); host.append(dock); }
-  if (playTimer && dock.querySelectorAll('.px-frame').length === d!.frames.length) { const i = d!.frameIndex; dock.querySelectorAll('.px-frame').forEach((c, j) => c.classList.toggle('on', j === i)); return; }
+  if (playTimer && dock.querySelectorAll('.px-frame').length === d!.frames.length) { const i = d!.frameIndex; dock.querySelectorAll('.px-frame').forEach((c, j) => c.classList.toggle('on', j === i)); syncPlayButton(dock); return; }
   if (!isAnim(d)) { const st = h('button', { type: 'button', class: 'btn primary' }, 'Empezar animación'); st.onclick = () => startAnim(); dock.replaceChildren(h('div', { class: 'px-row' }, h('span', { class: 'hint' }, 'Cada fotograma es un dibujo en su capa; el fondo se ve en todos.'), st)); return; }
   dock.replaceChildren(animRow(d!));
   // el botón rápido flotante no debe tapar la barra

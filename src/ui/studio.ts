@@ -23,6 +23,8 @@ const openThen = async (accept: string, then?: () => void) => {
 const animDoc = async (name: string, w: number, h0: number) => {
   await blank(name, w, h0);
   const m = await import('./anim'); m.startAnim(); if (!m.dockShown()) m.toggleAnimDock();
+  // se dibuja fotograma a fotograma: se empieza con el pincel (con «Mover», el primer trazo movería la capa)
+  app.setTool('brush');
 };
 const ALL_ACCEPT = () => import('../io/files').then(m => m.OPEN_ACCEPT);
 

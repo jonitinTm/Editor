@@ -21,8 +21,9 @@ export function applyFrame(d: EditorDocument, i: number) {
   d.invalidate(); d.changed();
 }
 /** Papel cebolla: imagen del cuadro anterior (se guarda mientras no cambie nada). */
-let onionOn = false;
-export const onion = { get on() { return onionOn; }, set on(v: boolean) { onionOn = v; onionCache = null; app.viewport?.requestRender(); } };
+// papel cebolla: encendido de entrada (es lo que más ayuda al dibujar fotograma a fotograma) y se recuerda lo que elija cada uno
+let onionOn = (() => { try { return localStorage.getItem('editor.onion') !== '0'; } catch { return true; } })();
+export const onion = { get on() { return onionOn; }, set on(v: boolean) { onionOn = v; onionCache = null; try { localStorage.setItem('editor.onion', v ? '1' : '0'); } catch { /* */ } app.viewport?.requestRender(); } };
 let onionCache: { key: string; c: HTMLCanvasElement } | null = null;
 (app as any).onionCanvas = (d: EditorDocument) => {
   if (!onionOn || d.frames.length < 2) return null;

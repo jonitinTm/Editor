@@ -6,7 +6,7 @@ import { showDialog } from './dialog';
 import { icon } from './icons';
 import * as more from './more';
 import { renderFrames } from './timeline';
-import { isAnim, isPlaying, startAnim, stopAnim, animRow, onAnimChange } from './anim';
+import { isAnim, isPlaying, startAnim, stopAnim, animRow, onAnimChange, syncPlayButton } from './anim';
 import { RasterLayer } from '../core/layers';
 import { ctx2d, makeCanvas } from '../core/canvas';
 import { EditorDocument } from '../core/document';
@@ -129,7 +129,7 @@ const wanted = () => !!app.doc && (app.doc.meta.pixelArt || app.tool?.id === 'pi
 export function renderBar() {
   if (!wanted()) { bar?.remove(); bar = null; return; }
   if (isPlaying() && bar?.querySelector('.px-anim') && app.doc && bar.querySelectorAll('.px-frame').length === app.doc.frames.length) {
-    const i = app.doc.frameIndex; bar.querySelectorAll('.px-frame').forEach((c, j) => c.classList.toggle('on', j === i)); return;
+    const i = app.doc.frameIndex; bar.querySelectorAll('.px-frame').forEach((c, j) => c.classList.toggle('on', j === i)); syncPlayButton(bar); return;
   }
   const host = app.viewport.canvas.parentElement; if (!host) return;
   if (!bar || bar.parentElement !== host) { bar?.remove(); bar = h('div', { class: 'px-bar', role: 'toolbar', 'aria-label': 'Paleta de pixel art' }); host.append(bar); }

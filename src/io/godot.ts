@@ -32,14 +32,16 @@ export function spriteSceneTscn(name: string, tres: string, firstAnim: string, p
   return `[gd_scene load_steps=2 format=3]\n\n[ext_resource type="SpriteFrames" path=${str(tres)} id="1_sf"]\n\n[node name=${str(nodeName(name))} type="AnimatedSprite2D"]\n${pixel ? 'texture_filter = 1\n' : ''}sprite_frames = ExtResource("1_sf")\nanimation = &${str(firstAnim)}\nautoplay = ${str(firstAnim)}\n${piv}`;
 }
 
-export type GdMap = { cols: number; rows: number; tile: number; tsCols: number; /** tiles que hay en la imagen */ count: number; layers: { name: string; data: number[]; visible?: boolean }[] };
+export type GdMap = { cols: number; rows: number; tile: number; tsCols: number; /** tiles que hay en la imagen */ count: number; layers: { name: string; data: number[]; visible?: boolean; /** volteo de cada casilla: 1 horizontal, 2 vertical, 4 diagonal (como Tiled) */ flip?: number[] }[] };
 
-/** Celdas de una capa en el formato 2 del TileMap: (y << 16 | x), (origen | columna << 16), (fila | alternativa << 16). */
+/** Celdas de una capa en el formato 2 del TileMap: (y << 16 | x), (origen | columna << 16), (fila | alternativa << 16).
+ *  Los volteos van en la alternativa con las marcas de Godot 4.2+ (4096 horizontal, 8192 vertical, 16384 trasponer). */
 export function tileData(m: GdMap, li: number): number[] {
   const out: number[] = [], data = m.layers[li].data;
   for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) {
     const id = data[y * m.cols + x]; if (id == null || id < 0 || id >= m.count) continue;
-    out.push(((y << 16) | (x & 0xffff)) | 0, (0 | ((id % m.tsCols) << 16)) | 0, Math.floor(id / m.tsCols));
+    const f = m.layers[li].flip?.[y * m.cols + x] ?? 0, alt = (f & 1 ? 4096 : 0) | (f & 2 ? 8192 : 0) | (f & 4 ? 16384 : 0);
+    out.push(((y << 16) | (x & 0xffff)) | 0, (0 | ((id % m.tsCols) << 16)) | 0, Math.floor(id / m.tsCols) | (alt << 16));
   }
   return out;
 }

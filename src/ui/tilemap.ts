@@ -10,8 +10,39 @@ import { RasterLayer } from '../core/layers';
 import { EditorDocument, TileMapData } from '../core/document';
 import { t, tName } from '../i18n/i18n';
 
-export type Stamp = { w: number; h: number; ids: number[] };
+export type Stamp = { w: number; h: number; ids: number[]; /** volteo de cada tile del bloque (ver FLIP_*) */ flips?: number[] };
 const EMPTY = -1;
+// ---- volteos y giros (los mismos bits que Tiled: horizontal, vertical y diagonal; la diagonal cambia los ejes) ----
+export const FLIP_H = 1, FLIP_V = 2, FLIP_D = 4;
+type M2 = [number, number, number, number]; // m00 m01 m10 m11 (x' = m00·x + m01·y; y' = m10·x + m11·y)
+/** Matriz del volteo: primero la diagonal (cambiar ejes), luego horizontal y vertical. */
+export function flipMatrix(f: number): M2 {
+  let m: M2 = f & FLIP_D ? [0, 1, 1, 0] : [1, 0, 0, 1];
+  if (f & FLIP_H) m = [-m[0], -m[1], m[2], m[3]];
+  if (f & FLIP_V) m = [m[0], m[1], -m[2], -m[3]];
+  return m;
+}
+/** Bits a partir de la matriz (es siempre una de las 8 simetrías del cuadrado). */
+function flagsOf(m: M2): number { const D = m[0] === 0, H = (D ? m[1] : m[0]) < 0, V = (D ? m[2] : m[3]) < 0; return (H ? FLIP_H : 0) | (V ? FLIP_V : 0) | (D ? FLIP_D : 0); }
+const mul2 = (a: M2, b: M2): M2 => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3]];
+/** Volteo de un tile tras voltear en horizontal, en vertical o girar 90° a la derecha lo que ya tenía. */
+export function turnFlags(f: number, op: 'h' | 'v' | 'r'): number { const o: M2 = op === 'h' ? [-1, 0, 0, 1] : op === 'v' ? [1, 0, 0, -1] : [0, -1, 1, 0]; return flagsOf(mul2(o, flipMatrix(f))); }
+/** El bloque entero volteado o girado (las posiciones de sus tiles y el volteo de cada uno). */
+export function turnStamp(s: Stamp, op: 'h' | 'v' | 'r'): Stamp {
+  const w2 = op === 'r' ? s.h : s.w, h2 = op === 'r' ? s.w : s.h, ids = new Array(w2 * h2), flips = new Array(w2 * h2);
+  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) {
+    const [i2, j2] = op === 'h' ? [s.w - 1 - i, j] : op === 'v' ? [i, s.h - 1 - j] : [s.h - 1 - j, i];
+    ids[j2 * w2 + i2] = s.ids[j * s.w + i]; flips[j2 * w2 + i2] = turnFlags(s.flips?.[j * s.w + i] ?? 0, op);
+  }
+  return { w: w2, h: h2, ids, flips };
+}
+/** Dibuja un tile (con su volteo) en el rectángulo (dx, dy, tk, tk). */
+export function drawTile(x: CanvasRenderingContext2D, ts: CanvasImageSource, sx: number, sy: number, t: number, dx: number, dy: number, tk: number, f = 0) {
+  if (!f) { x.drawImage(ts, sx, sy, t, t, dx, dy, tk, tk); return; }
+  const m = flipMatrix(f); x.save(); x.translate(dx + tk / 2, dy + tk / 2); x.transform(m[0], m[2], m[1], m[3], 0, 0); x.drawImage(ts, sx, sy, t, t, -tk / 2, -tk / 2, tk, tk); x.restore();
+}
+/** Pone el volteo de una casilla (la lista solo se crea si hace falta). */
+function setFlip(l: TileMapData['layers'][number], i: number, f: number) { if (!f && !l.flip) return; (l.flip ??= new Array(l.data.length).fill(0))[i] = f; }
 
 export function newMap(tile: number, cols: number, rows: number): TileMapData {
   return { tile, cols, rows, layers: [{ name: t('Suelo'), data: new Array(cols * rows).fill(EMPTY) }, { name: t('Objetos'), data: new Array(cols * rows).fill(EMPTY) }] };
@@ -23,24 +54,25 @@ export function renderMap(m: TileMapData, ts: HTMLCanvasElement, k = 1, only?: n
   x.imageSmoothingEnabled = false;
   m.layers.forEach((l, li) => {
     if (only != null ? li !== only : l.visible === false) return;
-    for (let i = 0; i < l.data.length; i++) { const id = l.data[i]; if (id < 0 || id >= info.count) continue; const sx = (id % info.cols) * t, sy = Math.floor(id / info.cols) * t; x.drawImage(ts, sx, sy, t, t, (i % m.cols) * t * k, Math.floor(i / m.cols) * t * k, t * k, t * k); }
+    for (let i = 0; i < l.data.length; i++) { const id = l.data[i]; if (id < 0 || id >= info.count) continue; drawTile(x, ts, (id % info.cols) * t, Math.floor(id / info.cols) * t, t, (i % m.cols) * t * k, Math.floor(i / m.cols) * t * k, t * k, l.flip?.[i] ?? 0); }
   });
   return c;
 }
 /** Pone el bloque en (cx, cy) de la capa. */
 export function stampAt(m: TileMapData, li: number, cx: number, cy: number, s: Stamp, erase = false) {
-  const L = m.layers[li].data;
-  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { const X = cx + i, Y = cy + j; if (X < 0 || Y < 0 || X >= m.cols || Y >= m.rows) continue; L[Y * m.cols + X] = erase ? EMPTY : s.ids[j * s.w + i]; }
+  const ly = m.layers[li], L = ly.data;
+  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { const X = cx + i, Y = cy + j; if (X < 0 || Y < 0 || X >= m.cols || Y >= m.rows) continue; L[Y * m.cols + X] = erase ? EMPTY : s.ids[j * s.w + i]; setFlip(ly, Y * m.cols + X, erase ? 0 : s.flips?.[j * s.w + i] ?? 0); }
 }
 /** Rellena las casillas conectadas que tienen el mismo tile (el bloque se repite en mosaico). */
 export function floodFill(m: TileMapData, li: number, cx: number, cy: number, s: Stamp, erase = false, rand?: () => number) {
-  const L = m.layers[li].data, from = L[cy * m.cols + cx], seen = new Uint8Array(L.length), st = [cy * m.cols + cx];
-  const val = (i: number) => { if (erase) return EMPTY; if (rand && s.ids.length > 1) return s.ids[Math.floor(rand() * s.ids.length)]; const X = i % m.cols, Y = Math.floor(i / m.cols), a = ((X - cx) % s.w + s.w) % s.w, b = ((Y - cy) % s.h + s.h) % s.h; return s.ids[b * s.w + a]; };
-  while (st.length) { const i = st.pop()!; if (seen[i] || L[i] !== from) continue; seen[i] = 1; L[i] = val(i); const X = i % m.cols; if (X > 0) st.push(i - 1); if (X < m.cols - 1) st.push(i + 1); if (i >= m.cols) st.push(i - m.cols); if (i < L.length - m.cols) st.push(i + m.cols); }
+  const ly = m.layers[li], L = ly.data, from = L[cy * m.cols + cx], seen = new Uint8Array(L.length), st = [cy * m.cols + cx];
+  // índice del tile del bloque que va en cada casilla (en mosaico, o al azar)
+  const pick = (i: number) => { if (rand && s.ids.length > 1) return Math.floor(rand() * s.ids.length); const X = i % m.cols, Y = Math.floor(i / m.cols), a = ((X - cx) % s.w + s.w) % s.w, b = ((Y - cy) % s.h + s.h) % s.h; return b * s.w + a; };
+  while (st.length) { const i = st.pop()!; if (seen[i] || L[i] !== from) continue; seen[i] = 1; if (erase) { L[i] = EMPTY; setFlip(ly, i, 0); } else { const k = pick(i); L[i] = s.ids[k]; setFlip(ly, i, s.flips?.[k] ?? 0); } const X = i % m.cols; if (X > 0) st.push(i - 1); if (X < m.cols - 1) st.push(i + 1); if (i >= m.cols) st.push(i - m.cols); if (i < L.length - m.cols) st.push(i + m.cols); }
 }
 export function resizeMap(m: TileMapData, cols: number, rows: number) {
   const re = (a: number[]) => { const n = new Array(cols * rows).fill(EMPTY); for (let y = 0; y < Math.min(rows, m.rows); y++) for (let x = 0; x < Math.min(cols, m.cols); x++) n[y * cols + x] = a[y * m.cols + x]; return n; };
-  for (const l of m.layers) { l.data = re(l.data); if (l.terr) l.terr = re(l.terr); }
+  for (const l of m.layers) { l.data = re(l.data); if (l.terr) l.terr = re(l.terr); if (l.flip) l.flip = re(l.flip).map(v => Math.max(0, v)); }
   m.cols = cols; m.rows = rows;
 }
 /** Tile de terreno para la casilla (x, y): mira qué vecinos son del mismo terreno y elige esquina, borde, centro o
@@ -63,8 +95,8 @@ export function terrainTile(m: TileMapData, li: number, x: number, y: number): n
 export function paintTerrain(m: TileMapData, li: number, x: number, y: number, ti: number) {
   const L = m.layers[li]; L.terr ??= new Array(m.cols * m.rows).fill(-1);
   if (x < 0 || y < 0 || x >= m.cols || y >= m.rows) return;
-  L.terr[y * m.cols + x] = ti; if (ti < 0) L.data[y * m.cols + x] = EMPTY;
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= m.cols || Y >= m.rows) continue; if (L.terr[Y * m.cols + X] >= 0) L.data[Y * m.cols + X] = terrainTile(m, li, X, Y); }
+  L.terr[y * m.cols + x] = ti; if (ti < 0) L.data[y * m.cols + x] = EMPTY; setFlip(L, y * m.cols + x, 0);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= m.cols || Y >= m.rows) continue; if (L.terr[Y * m.cols + X] >= 0) { L.data[Y * m.cols + X] = terrainTile(m, li, X, Y); setFlip(L, Y * m.cols + X, 0); } }
 }
 /** Mapa en formato Tiled JSON (.tmj). */
 export function toTiled(m: TileMapData, ts: HTMLCanvasElement, image = 'tileset.png') {
@@ -72,7 +104,7 @@ export function toTiled(m: TileMapData, ts: HTMLCanvasElement, image = 'tileset.
   return {
     compressionlevel: -1, type: 'map', version: '1.10', tiledversion: '1.10.2', orientation: 'orthogonal', renderorder: 'right-down', infinite: false,
     width: m.cols, height: m.rows, tilewidth: m.tile, tileheight: m.tile, nextlayerid: m.layers.length + 1, nextobjectid: 1,
-    layers: m.layers.map((l, i) => ({ id: i + 1, name: l.name, type: 'tilelayer', x: 0, y: 0, width: m.cols, height: m.rows, opacity: 1, visible: l.visible !== false, data: l.data.map(v => v < 0 ? 0 : v + 1) })),
+    layers: m.layers.map((l, i) => ({ id: i + 1, name: l.name, type: 'tilelayer', x: 0, y: 0, width: m.cols, height: m.rows, opacity: 1, visible: l.visible !== false, data: l.data.map((v, i) => { if (v < 0) return 0; const f = l.flip?.[i] ?? 0; return v + 1 + (f & FLIP_H ? 2 ** 31 : 0) + (f & FLIP_V ? 2 ** 30 : 0) + (f & FLIP_D ? 2 ** 29 : 0); }) })),
     tilesets: [{ firstgid: 1, name: 'tileset', image, imagewidth: ts.width, imageheight: ts.height, tilewidth: m.tile, tileheight: m.tile, columns: info.cols, tilecount: info.count, margin: 0, spacing: 0 }],
   };
 }
@@ -119,7 +151,7 @@ export function tileMapDialog() {
     if (grid) { x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1; for (let i = 0; i <= m.cols; i++) { x.beginPath(); x.moveTo(i * t + 0.5, 0); x.lineTo(i * t + 0.5, mc.height); x.stroke(); } for (let j = 0; j <= m.rows; j++) { x.beginPath(); x.moveTo(0, j * t + 0.5); x.lineTo(mc.width, j * t + 0.5); x.stroke(); } }
     if (hover) {
       const a = rectFrom ?? hover, x0 = Math.min(a.x, hover.x), y0 = Math.min(a.y, hover.y), w = rectFrom ? Math.abs(a.x - hover.x) + 1 : tool === 'paint' ? stamp.w : 1, hh = rectFrom ? Math.abs(a.y - hover.y) + 1 : tool === 'paint' ? stamp.h : 1;
-      if (tool === 'paint' && !rectFrom) { x.globalAlpha = 0.6; for (let j = 0; j < stamp.h; j++) for (let i = 0; i < stamp.w; i++) { const id = stamp.ids[j * stamp.w + i]; x.drawImage(ts, (id % info.cols) * m.tile, Math.floor(id / info.cols) * m.tile, m.tile, m.tile, (hover.x + i) * t, (hover.y + j) * t, t, t); } x.globalAlpha = 1; }
+      if (tool === 'paint' && !rectFrom) { x.globalAlpha = 0.6; for (let j = 0; j < stamp.h; j++) for (let i = 0; i < stamp.w; i++) { const id = stamp.ids[j * stamp.w + i]; drawTile(x, ts, (id % info.cols) * m.tile, Math.floor(id / info.cols) * m.tile, m.tile, (hover.x + i) * t, (hover.y + j) * t, t, stamp.flips?.[j * stamp.w + i] ?? 0); } x.globalAlpha = 1; }
       x.strokeStyle = tool === 'erase' ? '#ff5050' : '#ffcc00'; x.lineWidth = 2; x.strokeRect(x0 * t + 1, y0 * t + 1, w * t - 2, hh * t - 2);
     }
     status.textContent = `${m.cols} × ${m.rows} casillas de ${m.tile} px · ${info.count} tiles` + (hover ? ` · casilla ${hover.x}, ${hover.y}` : '');
@@ -129,7 +161,7 @@ export function tileMapDialog() {
   let painting = false;
   const apply = (c: { x: number; y: number }) => {
     if (!inside(c)) return;
-    if (tool === 'paint') stampAt(m, layer, c.x, c.y, random && stamp.ids.length > 1 ? { w: 1, h: 1, ids: [stamp.ids[Math.floor(Math.random() * stamp.ids.length)]] } : stamp);
+    if (tool === 'paint') stampAt(m, layer, c.x, c.y, random && stamp.ids.length > 1 ? (k => ({ w: 1, h: 1, ids: [stamp.ids[k]], flips: [stamp.flips?.[k] ?? 0] }))(Math.floor(Math.random() * stamp.ids.length)) : stamp);
     else if (tool === 'erase') stampAt(m, layer, c.x, c.y, { w: 1, h: 1, ids: [EMPTY] }, true);
     else if (tool === 'terrain' && m.terrains?.[terr]) paintTerrain(m, layer, c.x, c.y, terr);
   };
@@ -137,7 +169,7 @@ export function tileMapDialog() {
   const down = (e: PointerEvent) => {
     const c = cell(e); if (!inside(c)) return; mc.setPointerCapture(e.pointerId);
     const erase = tool === 'erase' || e.button === 2;
-    if (tool === 'pick' || e.altKey) { for (let li = m.layers.length - 1; li >= 0; li--) { const id = m.layers[li].data[c.y * m.cols + c.x]; if (id >= 0 && m.layers[li].visible !== false) { stamp = { w: 1, h: 1, ids: [id] }; layer = li; renderLayers(); setTool('paint'); drawTs(); break; } } draw(); return; }
+    if (tool === 'pick' || e.altKey) { for (let li = m.layers.length - 1; li >= 0; li--) { const id = m.layers[li].data[c.y * m.cols + c.x]; if (id >= 0 && m.layers[li].visible !== false) { stamp = { w: 1, h: 1, ids: [id], flips: [m.layers[li].flip?.[c.y * m.cols + c.x] ?? 0] }; layer = li; renderLayers(); setTool('paint'); drawTs(); break; } } draw(); return; }
     snap(); strokeAt = performance.now();
     if (tool === 'fill') { floodFill(m, layer, c.x, c.y, stamp, erase, random ? Math.random : undefined); draw(); return; }
     if (tool === 'rect') { rectFrom = c; draw(); return; }
@@ -161,7 +193,7 @@ export function tileMapDialog() {
     draw();
   };
   const up = (e: PointerEvent) => {
-    if (rectFrom) { const c = cell(e), a = rectFrom, x0 = Math.max(0, Math.min(a.x, c.x)), y0 = Math.max(0, Math.min(a.y, c.y)), x1 = Math.min(m.cols - 1, Math.max(a.x, c.x)), y1 = Math.min(m.rows - 1, Math.max(a.y, c.y)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m.layers[layer].data[y * m.cols + x] = random && stamp.ids.length > 1 ? stamp.ids[Math.floor(Math.random() * stamp.ids.length)] : stamp.ids[((y - y0) % stamp.h) * stamp.w + (x - x0) % stamp.w]; rectFrom = null; }
+    if (rectFrom) { const c = cell(e), a = rectFrom, x0 = Math.max(0, Math.min(a.x, c.x)), y0 = Math.max(0, Math.min(a.y, c.y)), x1 = Math.min(m.cols - 1, Math.max(a.x, c.x)), y1 = Math.min(m.rows - 1, Math.max(a.y, c.y)); const ly = m.layers[layer]; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = random && stamp.ids.length > 1 ? Math.floor(Math.random() * stamp.ids.length) : ((y - y0) % stamp.h) * stamp.w + (x - x0) % stamp.w; ly.data[y * m.cols + x] = stamp.ids[k]; setFlip(ly, y * m.cols + x, stamp.flips?.[k] ?? 0); } rectFrom = null; }
     painting = false; strokeAt = 0; draw();
   };
   // con el dedo: dos dedos mueven el mapa (y al pellizcar cambia el zoom) sin pintar. Si el segundo dedo llega justo
@@ -208,6 +240,9 @@ export function tileMapDialog() {
   const doRedo = () => { const s = redo.pop(); if (!s) return; undo.push(JSON.stringify(m)); m = JSON.parse(s); renderLayers(); renderTerr(); draw(); };
   // aleatorio: con varios tiles elegidos (tres hierbas, por ejemplo) cada casilla lleva uno al azar
   let random = false;
+  // voltear y girar lo que se va a pintar (el bloque entero, con la posición de cada tile)
+  const turn = (op: 'h' | 'v' | 'r') => { if (tool !== 'paint' && tool !== 'rect' && tool !== 'fill') setTool('paint'); stamp = turnStamp(stamp, op); draw(); };
+  const flipHBtn = act('flipH', 'Voltear en horizontal lo que pintas (X)', () => turn('h')), flipVBtn = act('flipV', 'Voltear en vertical lo que pintas (Y)', () => turn('v')), rotBtn = act('rotateView', 'Girar 90° lo que pintas (R)', () => turn('r'));
   const rndBtn = act('dice', 'Aleatorio: con varios tiles elegidos, cada casilla lleva uno al azar (suelos variados)', () => { random = !random; rndBtn.classList.toggle('on', random); });
   const gridBtn = act('marqueeRow', 'Mostrar u ocultar la cuadrícula', () => { grid = !grid; gridBtn.classList.toggle('on', grid); draw(); }); gridBtn.classList.add('on');
   const zoomLbl = h('span', { class: 'tm-zlbl no-i18n' }, `×${zoom}`);
@@ -216,7 +251,7 @@ export function tileMapDialog() {
   const zoomBox = h('span', { class: 'tm-zoom' }, zb('−', 'Alejar', -1), zoomLbl, zb('+', 'Acercar', 1));
   const bar = h('div', { class: 'tm-bar' },
     tb('paint', 'brush', 'Pintar tiles'), tb('erase', 'eraser', 'Borrar tiles (también con el botón derecho)'), tb('fill', 'bucket', 'Rellenar zona'), tb('rect', 'marqueeRect', 'Rectángulo de tiles'), tb('terrain', 'terrain', 'Pintar terreno (los bordes y esquinas se ponen solos)'), tb('pick', 'eyedropper', 'Coger un tile del mapa (también con Alt)'),
-    h('span', { class: 'tm-sep' }), act('undo', 'Deshacer', doUndo), act('redo', 'Rehacer', doRedo), rndBtn, gridBtn,
+    h('span', { class: 'tm-sep' }), act('undo', 'Deshacer', doUndo), act('redo', 'Rehacer', doRedo), flipHBtn, flipVBtn, rotBtn, rndBtn, gridBtn,
     zoomBox);
   toolBtns.paint.classList.add('on');
 
@@ -291,7 +326,7 @@ export function tileMapDialog() {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.stopPropagation(); e.shiftKey ? doRedo() : doUndo(); }
     else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); e.stopPropagation(); doRedo(); }
-    else if (!e.ctrlKey && !e.metaKey && !e.altKey) { const map: Record<string, string> = { b: 'paint', e: 'erase', g: 'fill', u: 'rect', i: 'pick', t: 'terrain' }; if (map[k]) { e.preventDefault(); e.stopPropagation(); setTool(map[k]); } }
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey) { const map: Record<string, string> = { b: 'paint', e: 'erase', g: 'fill', u: 'rect', i: 'pick', t: 'terrain' }; if (map[k]) { e.preventDefault(); e.stopPropagation(); setTool(map[k]); } else if (k === 'x' || k === 'y' || k === 'r') { e.preventDefault(); e.stopPropagation(); turn(k === 'x' ? 'h' : k === 'y' ? 'v' : 'r'); } }
   });
   const exp = h('button', { type: 'button', class: 'btn' }, 'Exportar mapa…'); exp.onclick = () => { save(); exportZip(); };
   const img = h('button', { type: 'button', class: 'btn' }, 'Crear imagen del mapa'); img.onclick = toImage;
