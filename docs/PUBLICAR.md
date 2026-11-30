@@ -125,3 +125,38 @@ Responde el cuestionario (cómo reclutaste a los probadores, qué te dijeron, qu
 **Paso 16 [TÚ]. Después de publicar**
 - En AdMob › Apps › Photocap › **Vincular a tienda** (buscar Photocap en Google Play).
 - Opcional: `app-ads.txt` en tu web de desarrollador (AdMob te da el texto) para mejorar lo que pagan los anuncios.
+
+## Anexo: notas de la guía anterior (siguen valiendo)
+
+- **Licencia.** Si vas a vender la app o una suscripción, lo normal es no publicar el código con una licencia
+   libre. Al menos añade un archivo `LICENSE` con «Todos los derechos reservados». Si el repositorio de GitHub es
+   público, cualquiera puede ver el código; puedes hacerlo privado (GitHub Pages en repositorios privados requiere
+   un plan de pago de GitHub).
+- **Nombre.** Elegido: **Photocap** (en la ficha de Google Play se puede titular «Photocap – Editor de fotos»).
+   Antes de publicar, comprobar que no hay otra app o marca registrada con ese nombre o uno muy parecido
+   (buscar en Google Play y en el registro de marcas de la EUIPO); se cree que existió un programa de Windows
+   llamado «PhotoCap», pero no se ha podido confirmar.
+
+### La web
+
+La versión web se publica con GitHub Pages desde la rama principal (`main`). La web ya pasa la comprobación de Chrome
+de «aplicación instalable» (manifiesto, iconos y service worker).
+
+Para publicar:
+
+1. Fusiona esta rama de trabajo en `main`.
+2. En GitHub: *Settings › Pages › Build and deployment › Deploy from a branch › `main` / (root)*.
+3. La dirección será `https://<usuario>.github.io/Editor/`.
+
+#### Dominio propio (recomendado para la Play Store)
+
+Para que la app de Android abra la web a pantalla completa, sin barra del navegador, Google comprueba un archivo
+`/.well-known/assetlinks.json` en la **raíz del dominio**. En `https://<usuario>.github.io/Editor/` ese archivo
+tendría que estar en `https://<usuario>.github.io/.well-known/`, que pertenece a otro repositorio.
+
+Hay dos soluciones:
+
+- **Un dominio propio** (unos 10–15 € al año), configurado en *Settings › Pages › Custom domain*. Es lo más
+  sencillo y además da una dirección con tu marca.
+- Publicar la web en un repositorio llamado `<usuario>.github.io`, de modo que la app quede en la raíz.
+
