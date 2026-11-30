@@ -124,6 +124,9 @@ jobs:
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
             sleep 30
             adb install -r app-debug.apk
+            # tras instalar, los servicios de Google del emulador se reinician y cierran las apps que dependen de ellos
+            # (la app usa su proveedor de fuentes a través del WebView): se espera a que terminen antes de abrirla
+            sleep 45
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
             adb logcat -c
             adb shell am start -W -n io.github.jonitintm.photocap/.MainActivity
