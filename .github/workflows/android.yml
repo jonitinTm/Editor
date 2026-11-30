@@ -126,22 +126,25 @@ jobs:
             echo "--- proceso vivo:"; adb shell pidof io.github.jonitintm.photocap || echo "NO ESTA EN MARCHA"
             adb shell input keyevent 4; sleep 4
             echo "--- 1.er Atrás (con el selector de idioma abierto: debe cerrarlo y seguir en la app):"; adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"
-            sleep 20
+            adb shell screencap -p /sdcard/atras1.png && adb pull /sdcard/atras1.png atras1.png
+            for i in 1 2 3 4; do sleep 5; echo "+$((i*5))s: $(adb shell pidof io.github.jonitintm.photocap || echo sin-proceso) $(adb shell dumpsys activity activities | grep -m1 topResumedActivity | grep -oE '[a-z.]+/[.A-Za-z]+')"; done
             adb shell screencap -p /sdcard/inicio.png && adb pull /sdcard/inicio.png inicio.png
             adb shell input keyevent 4; sleep 4
             echo "--- 2.º Atrás (sin nada abierto: la app pasa a segundo plano, sin cerrarse):"; adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"; adb shell pidof io.github.jonitintm.photocap || echo "cerrada"
             echo "--- cierres:"; adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime" | head -30 || true
+            echo "--- qué le pasó al proceso:"; adb logcat -d -b all | grep -iE "photocap|lowmemorykiller|lmkd|am_kill|am_proc_died|renderer.*(crash|gone|died)|RenderProcessGone|chromium.*(crash|terminat)" | grep -viE "dex2oat|PackageManager|installd" | tail -40 || true
             echo "--- anuncios:"; adb logcat -d | grep -iE "Ads\s*:|admob" | grep -viE "dynamite|chimera" | tail -15 || true
       - name: Leer la pantalla (OCR de las capturas)
         if: always()
         run: |
           sudo apt-get install -y -qq tesseract-ocr >/dev/null 2>&1 || true
-          for f in arranque.png inicio.png; do echo "=== $f"; [ -f "$f" ] && tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -40; done
+          for f in arranque.png atras1.png inicio.png; do echo "=== $f"; [ -f "$f" ] && tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -40; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: photocap-emulador-captura
           path: |
             arranque.png
+            atras1.png
             inicio.png
           retention-days: 14
