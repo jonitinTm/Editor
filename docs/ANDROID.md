@@ -18,7 +18,7 @@ Consecuencias: el rendimiento depende del WebView de Chrome del dispositivo (And
 | `android/` | Proyecto Android (Gradle). `minSdk 24` (Android 7.0), `targetSdk`/`compileSdk 36` (Android 16, el que exige Google Play desde el 31-08-2026). |
 | `android/app/src/main/AndroidManifest.xml` | Permisos: `INTERNET`, `RECORD_AUDIO` y `MODIFY_AUDIO_SETTINGS` (solo al pulsar «Grabar» en el estudio de sonido). Las bibliotecas de Google añaden `BILLING` y `AD_ID`. **Sin permisos de almacenamiento.** |
 | `.../SaveFilePlugin.java` | Guardar con el «Guardar como» del sistema (Storage Access Framework), escribiendo por trozos. |
-| `.../res/` | Iconos (normal, redondo y adaptable) y tema con la pantalla de inicio (API SplashScreen). Se generan con `npm run android:icons` a partir de `public/icon.svg`. |
+| `.../res/` | Iconos (normal, redondo y adaptable) y tema con la pantalla de inicio (API SplashScreen). Se generan con `npm run android:icons` (`scripts/brand.cjs`) a partir del logo `docs/logo/photocap-logo.png`. |
 | `src/platform/` | Parte web de Android: `native.ts` (guardar, Atrás, ciclo de vida, enlaces), `pro.ts` + `license.ts` (Photocap Pro), `ads.ts` (anuncios), `play.ts` (conexión real con Play y AdMob), `store-config.json` (identificadores). |
 
 En la web (GitHub Pages y `app/Editor.html`) nada de esto se activa: no hay anuncios ni compras.

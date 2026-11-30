@@ -50,7 +50,7 @@ siempre.
 - `grafico-destacado.png`: gráfico destacado, 1024×500 (español); `feature-graphic-en.png`: el mismo en inglés.
 - `movil-1-cartel.png`, `movil-2-capas.png`, `movil-3-tareas.png`: capturas de móvil, 1082×1922.
 - `tableta-1-cartel.png`, `tableta-2-tareas.png`: capturas de tableta, 2560×1600.
-- El icono de la ficha es `icono-512.png` (512×512, generado con `npm run android:icons`).
+- El icono de la ficha es `icono-512.png` (512×512, generado con `npm run android:icons` a partir de `docs/logo/photocap-logo.png`).
 - Respuestas del formulario de seguridad de los datos: `seguridad-datos.md`.
 - Ficha en inglés (idioma por defecto recomendado para la publicación internacional): `listing-en.md`.
 
