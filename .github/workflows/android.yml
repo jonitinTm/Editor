@@ -116,9 +116,15 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+            sleep 30
             adb install -r app-debug.apk
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
             adb logcat -c
             adb shell am start -W -n io.github.jonitintm.photocap/.MainActivity
             sleep 25
@@ -133,6 +139,7 @@ jobs:
             echo "--- 2.º Atrás (sin nada abierto: la app pasa a segundo plano, sin cerrarse):"; adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"; adb shell pidof io.github.jonitintm.photocap || echo "cerrada"
             echo "--- cierres:"; adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime" | head -30 || true
             echo "--- qué le pasó al proceso:"; adb logcat -d -b all | grep -iE "photocap|lowmemorykiller|lmkd|am_kill|am_proc_died|renderer.*(crash|gone|died)|RenderProcessGone|chromium.*(crash|terminat)" | grep -viE "dex2oat|PackageManager|installd" | tail -40 || true
+            echo "--- banner (llamadas al plugin):"; adb logcat -d | grep -oE "methodName: (showBanner|resumeBanner|hideBanner|removeBanner)[^,]*" | head || true
             echo "--- anuncios:"; adb logcat -d | grep -iE "Ads\s*:|admob|banner" | grep -viE "dynamite|chimera|Phenotype" | tail -15 || true
             echo "--- consola de la web (errores y avisos):"; adb logcat -d -s Capacitor/Console:* Capacitor:* | grep -iE " E | W |error|warn|fail" | tail -25 || true
       - name: Leer la pantalla (OCR de las capturas)
