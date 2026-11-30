@@ -163,10 +163,10 @@ Leyenda de la misión: **Terminado y probado** · **Terminado, pendiente de prue
 |---|---|---|
 | Editor de fotos, capas, ajustes, retoque, selección, texto, formatos (§2) | Terminado y probado | Con las limitaciones 🟡 de §2 (RAW no universal, PSD sin compatibilidad total, 16 bits etapa 1). |
 | Ilustración, pixel art, animación 2D, huesos y mallas, videojuegos (§2) | Terminado y probado | Exportación a Godot validada con un lector propio, no con Godot real. |
-| Proyecto Android (Capacitor 8, API 36) | Terminado, pendiente de pruebas | No hay Android SDK en este entorno (la descarga de `dl.google.com` está bloqueada): no se ha compilado ni instalado. Ver `docs/ANDROID.md`. |
-| Guardar archivos en Android (plugin propio) | Terminado, pendiente de pruebas | Lógica web probada con el plugin simulado (t271); el código Java no se ha compilado. |
+| Proyecto Android (Capacitor 8, API 36) | Terminado y probado en emulador | Compila en GitHub Actions; instalado y abierto en un emulador de Android 14 sin cierres (pantalla de inicio, Atrás, anuncio de prueba). Falta un móvil físico. Ver `docs/ANDROID.md`. |
+| Guardar archivos en Android (plugin propio) | Terminado, pendiente de pruebas | Compila; lógica probada con el plugin simulado (t271); falta guardar de verdad en un móvil. |
 | Photocap Pro (Google Play Billing) | Terminado, pendiente de pruebas | Lógica probada con Play simulado y firmas RSA reales (t270); falta la compra real en una pista de prueba. |
-| Anuncios AdMob + consentimiento | Terminado, pendiente de pruebas | Reglas de colocación probadas con AdMob simulado (t270); faltan los identificadores reales y verlo en un dispositivo. |
+| Anuncios AdMob + consentimiento | Terminado y probado con anuncios de prueba | Reglas probadas con AdMob simulado (t270) y el anuncio de prueba real visto en el emulador; faltan los identificadores reales. |
 | Copia de recuperación de documentos grandes | Terminado y probado | Antes se saltaba sin avisar por encima de 120 M píxeles × capas (t272). |
 | Política de privacidad (es/en) y seguridad de los datos | Terminado | Falta el correo de contacto del propietario. |
 | Coreano y neerlandés | Parcial | Traducidos y validados automáticamente; falta revisión nativa. |
@@ -174,7 +174,8 @@ Leyenda de la misión: **Terminado y probado** · **Terminado, pendiente de prue
 
 ## 5. Plan priorizado (siguientes fases)
 
-1. **Compilar e instalar la app** en un móvil y una tableta reales (`npm run android:apk`) y probar: abrir/guardar, gestos, Atrás, micrófono, anuncio y compra en pista de prueba.
+1. **Instalar el APK de prueba** (GitHub › Actions › Artifacts) en un móvil y una tableta reales y probar: abrir/guardar, gestos, micrófono; compra en una pista de prueba interna.
+- 🔧 Encontrado en el emulador y corregido: con el selector de idioma abierto, Atrás minimizaba la app; y si Google Play tardaba en responder (o no había Play Store), no salían ni el anuncio ni «Quitar anuncios».
 2. Revisión nativa de coreano y neerlandés; capturas de la ficha en esos idiomas.
 3. **16 bits por canal**: guardarlo en el proyecto, ajustes en 16 bits y PNG de 16 bits.
 

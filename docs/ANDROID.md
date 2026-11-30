@@ -49,6 +49,26 @@ Si falta cualquiera de estos datos, `./gradlew bundleRelease` **se niega a compi
 
 ## 4. Compilar
 
+### En GitHub (sin instalar nada)
+
+Cada cambio en la rama compila la app en GitHub Actions (`.github/workflows/android.yml`):
+
+- **APK de prueba**: en GitHub › *Actions* › la última ejecución de «Android» › *Artifacts* › `photocap-debug-apk`
+  (un ZIP con `app-debug.apk`). Pásalo al móvil y ábrelo para instalarlo (Android pedirá permitir «instalar apps
+  desconocidas»).
+- **Prueba en un emulador de Android 14**: la misma ejecución instala el APK, abre la app, pulsa Atrás y comprueba que
+  no hay cierres y que el anuncio de prueba sale en la pantalla de inicio. Las capturas están en
+  `photocap-emulador-captura`.
+- **AAB de publicación firmado**: se genera solo cuando existen estos secretos en *Settings › Secrets and variables ›
+  Actions* (nunca en el código):
+  - `ANDROID_KEYSTORE_BASE64`: la clave de subida en Base64 (`base64 -w0 photocap-upload.jks`).
+  - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+  - `ADMOB_APP_ID`: el ID de la app de AdMob (`ca-app-pub-…~…`).
+  Además, `src/platform/store-config.json` debe tener `playLicenseKey` y `admobBannerAndroid` reales. El AAB aparece
+  en *Artifacts* como `photocap-release-aab`; el `versionCode` es el número de la ejecución, así siempre sube.
+
+### En tu ordenador
+
 Necesitas Node.js 18+, JDK 21 y el Android SDK (Android Studio lo instala; o `ANDROID_HOME` apuntando a él con *platforms;android-36* y *build-tools*).
 
 ```bash
@@ -73,16 +93,19 @@ Número de versión: `versionName` sale de `package.json` (`version`); `versionC
 
 ## 6. Qué se ha comprobado y qué no
 
-| Comprobado aquí | Cómo |
+| Comprobado | Cómo |
 |---|---|
-| Lógica de Pro: comprar, cancelar, pendiente, error, sin conexión, reembolso, restaurar, guardado manipulado | `t270` con Play simulado y firmas RSA reales |
-| Anuncios solo en la pantalla de inicio, nunca con documento o ventana, nunca para Pro, sin consentimiento no se piden | `t270` con AdMob simulado |
-| Guardar por trozos, cancelar, fallo a medias borra el archivo | `t271` con el plugin simulado |
-| Proyecto Android generado con Capacitor 8 y configurado | Revisión de archivos |
+| El proyecto compila (web, plugins y el código Java propio) | GitHub Actions, `assembleDebug` correcto |
+| APK: paquete `io.github.jonitintm.photocap`, versión 1.0.0, `targetSdk 36`, permisos, la web y los 11 idiomas dentro | `aapt2 dump badging` y lista del contenido en GitHub Actions |
+| Se instala y arranca en Android 14 (emulador Pixel 6), sin cierres | Emulador en GitHub Actions: `adb install`, `am start`, registro del sistema |
+| Pantalla de inicio y selector de idioma visibles; Atrás cierra el selector y luego deja la app en segundo plano sin cerrarla | Capturas leídas con OCR y estado de la actividad tras cada pulsación |
+| Anuncio de prueba de AdMob en la pantalla de inicio («Test Ad»); se oculta al salir | OCR de la captura y llamadas `showBanner`/`hideBanner` en el registro |
+| Lógica de Pro (comprar, cancelar, pendiente, sin conexión, reembolso, restaurar, guardado manipulado) | `t270` con Play simulado y firmas RSA reales |
+| Guardar por trozos, cancelar, fallo a medias | `t271` con el plugin simulado |
 
-| **No comprobado** (no hay Android SDK ni dispositivo en este entorno) | Qué hacer |
+| **Sin comprobar todavía** | Qué hace falta |
 |---|---|
-| Que el proyecto compile (`assembleDebug` / `bundleRelease`) y el plugin Java | Ejecutar `npm run android:apk` en tu equipo |
-| La app instalada: arranque, gestos, abrir/guardar, botón Atrás, micrófono | Probar en un móvil y una tableta reales |
-| Compra real con Google Play y anuncio real de AdMob | Prueba interna/cerrada con una cuenta de pruebas de licencias |
-| Posición del banner respecto a la barra de navegación (pantalla completa de Android 15+) | Mirarlo en un dispositivo; si tapara algo, ajustar `margin` en `src/platform/play.ts` |
+| Compra real con Google Play | El emulador de GitHub no tiene Play Store: subir el AAB a una pista de prueba interna y comprar con una cuenta de pruebas de licencias |
+| Guardar un archivo con el selector de Android y abrir fotos de la galería | Probarlo en un móvil con el APK de prueba |
+| Móvil y tableta físicos (rendimiento, lápiz, gestos) | Instalar el APK de prueba |
+| Anuncio real (no de prueba) y mensaje de consentimiento de Europa | Identificadores reales de AdMob y el mensaje RGPD creado en AdMob |
