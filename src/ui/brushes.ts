@@ -39,15 +39,27 @@ const FIELDS = ['size', 'hardness', 'opacity', 'flow', 'spacing', 'angle', 'roun
 /** Aplica un ajuste al pincel (y lo activa). */
 export function applyBrush(b: BrushPreset) {
   const tool = ['brush', 'eraser'].includes(app.tool?.id) ? app.tool.id : 'brush';
-  for (const f of FIELDS) app.setOpt(tool, f, (b as any)[f] ?? (f === 'tip' ? '' : f === 'tipJitter' ? false : undefined));
-  if (app.tool?.id !== tool) app.setTool(tool); else app.emit('tool');
+  // todos los ajustes de una vez (antes: un guardado y un aviso por cada uno) y la barra de opciones solo se rehace si
+  // cambia la punta (es lo único que enseña u oculta controles); si no, solo se ponen los valores nuevos
+  const prevTip = app.opt<string>('tip', tool) ?? '', prevJit = !!app.opt('tipJitter', tool), vals: Record<string, any> = {};
+  for (const f of FIELDS) vals[f] = (b as any)[f] ?? (f === 'tip' ? '' : f === 'tipJitter' ? false : undefined);
+  app.setOpts(tool, vals);
+  if (app.tool?.id !== tool) app.setTool(tool); else if ((vals.tip ?? '') !== prevTip || !!vals.tipJitter !== prevJit) app.emit('tool');
   current = b.name;
   app.emit('brushes');
 }
 let current = '';
 
 /** Dibuja el trazo de muestra de un ajuste. */
+// las muestras se guardan: al cambiar de pincel el panel se vuelve a montar, pero sus dibujos no cambian
+const previews = new Map<string, HTMLCanvasElement>();
 function preview(b: BrushPreset, color: string, w = 150, hh = 34) {
+  const key = color + '|' + w + '|' + hh + '|' + FIELDS.map(f => String((b as any)[f])).join('|');
+  const hit = previews.get(key); if (hit) return hit;
+  if (previews.size > 200) previews.clear();
+  const c = drawPreview(b, color, w, hh); previews.set(key, c); return c;
+}
+function drawPreview(b: BrushPreset, color: string, w: number, hh: number) {
   const c = h('canvas', { width: w * 2, height: hh * 2, class: 'brush-prev' }) as HTMLCanvasElement;
   c.style.width = w + 'px'; c.style.height = hh + 'px';
   const ctx = c.getContext('2d')!; ctx.scale(2, 2);
@@ -71,13 +83,16 @@ export function buildBrushesPanel(parent: HTMLElement) {
   // las vistas previas solo se dibujan cuando el panel está a la vista (antes, al arrancar aunque estuviera oculto)
   let dirty = true, shown = false;
   const render = () => { dirty = true; if (shown) paint(); };
+  // al elegir otro pincel de la lista solo cambia cuál está marcado
+  let painted = '';
+  const mark = () => { const key = allBrushes().map(b => b.name).join('|'); if (!shown || dirty || key !== painted) { render(); return; } list.querySelectorAll<HTMLElement>('.brush-item').forEach(r => r.classList.toggle('on', r.dataset.name === current)); };
   new IntersectionObserver(en => { shown = en.some(e => e.isIntersecting); if (dirty && shown) paint(); }).observe(list);
   const paint = () => {
-    dirty = false;
+    dirty = false; painted = allBrushes().map(b => b.name).join('|');
     list.innerHTML = '';
     const color = getComputedStyle(document.body).getPropertyValue('--text').trim() || '#ddd';
     for (const b of allBrushes()) {
-      const row = h('div', { class: 'brush-item' + (b.name === current ? ' on' : ''), title: `${b.name} — ${b.size} px` },
+      const row = h('div', { class: 'brush-item' + (b.name === current ? ' on' : ''), title: `${b.name} — ${b.size} px`, 'data-name': b.name },
         preview(b, color), h('div', { class: 'brush-meta' }, h('span', { class: 'brush-name' }, b.name), h('span', { class: 'brush-size' }, String(b.size))));
       row.onclick = () => applyBrush(b);
       if (b.user) {
@@ -99,7 +114,8 @@ export function buildBrushesPanel(parent: HTMLElement) {
   parent.append(h('div', { class: 'brush-panel' }, h('div', { class: 'brush-foot' }, add), list));
   render();
   loadUserTips().then(render);
-  app.on('brushes', render);
+  app.on('brushes', mark);
   // si se cambia el tema, la vista previa se repinta con el nuevo color de texto
   new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['data-theme'] });
 }
+export { tipCacheSize } from '../core/brushtips';

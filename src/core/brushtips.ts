@@ -50,6 +50,8 @@ export function addUserTip(name: string, canvas: HTMLCanvasElement): BrushTip {
 export function removeUserTip(id: string) { user = user.filter(t => t.id !== id); saveUser(); }
 
 const cache = new Map<string, HTMLCanvasElement>();
+/** Cuántas puntas preparadas hay guardadas (para las pruebas: con «variación» no debe crecer a cada pincelada). */
+export const tipCacheSize = () => cache.size;
 /** Punta coloreada, al tamaño (lado mayor) y ángulo pedidos. */
 export function sampledTip(id: string, size: number, color: string, angle = 0, roundness = 1): HTMLCanvasElement | null {
   const t = getTip(id); if (!t) return null;

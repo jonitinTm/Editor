@@ -109,6 +109,14 @@ export function buildOptionsBar(parent: HTMLElement) {
     more.append(btn, pop); bar.append(more);
     // los botones de aplicar y cancelar (✓ ✕) se quedan siempre a la vista
     const items = [...bar.children].slice(3).filter(el => el !== more && !(el as HTMLElement).matches('.opt-pins') && !(el as HTMLElement).matches('.icon-btn.ok') && !((el as HTMLElement).matches('.icon-btn') && (el.previousElementSibling as HTMLElement | null)?.matches('.icon-btn.ok'))) as HTMLElement[];
+    // se mide una vez lo que sobra y el ancho de cada control, y se pasan de golpe los que hagan falta (antes: uno a uno,
+    // volviendo a medir la barra entera cada vez, lo que hacía lento cambiar de herramienta o de pincel en el móvil)
+    let over = bar.scrollWidth - bar.clientWidth - 1;
+    if (over > 0 && items.length) {
+      const gap = parseFloat(getComputedStyle(bar).columnGap) || 0, widths = items.map(el => (el as HTMLElement).getBoundingClientRect().width + gap), move: Element[] = [];
+      while (over > 0 && items.length) { over -= widths[items.length - 1]; widths.pop(); move.unshift(items.pop()!); }
+      pop.prepend(...move);
+    }
     while (bar.scrollWidth > bar.clientWidth + 1 && items.length > 0) pop.prepend(items.pop()!);
     btn.onclick = e => {
       e.stopPropagation(); pop.classList.toggle('open');

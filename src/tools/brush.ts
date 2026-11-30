@@ -162,7 +162,7 @@ abstract class StrokeTool implements Tool {
     const dyn = !this.erase && (fj > 0 || hj > 0 || bj > 0) && /^#[0-9a-f]{6}$/i.test(color);
     const c0 = dyn ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : [0, 0, 0];
     const c1 = dyn ? [1, 3, 5].map(i => parseInt((app.bg || '#ffffff').slice(i, i + 2), 16)) : [0, 0, 0];
-    const tintC = makeCanvas(4, 4);
+    const tintC = makeCanvas(4, 4), jitC = makeCanvas(4, 4);
     const dynColor = () => {
       const t = Math.random() * fj; let r = c0[0] + (c1[0] - c0[0]) * t, g = c0[1] + (c1[1] - c0[1]) * t, b = c0[2] + (c1[2] - c0[2]) * t;
       if (hj > 0) { const [hh, ss, ll] = rgb2hsl(r, g, b); const [r2, g2, b2] = hsl2rgb((hh + (Math.random() * 2 - 1) * hj * 0.5 + 1) % 1, ss, ll); r = r2; g = g2; b = b2; }
@@ -186,8 +186,18 @@ abstract class StrokeTool implements Tool {
       if (tiltMode === 'shade' && tl > 0) { size = Math.round(size * (1 + 2 * tl)); round = Math.round(Math.max(0.2, round * (1 - 0.65 * tl)) * 20) / 20; angle = Math.round(-this.azi * 180 / Math.PI / 6) * 6; tiltAlpha = 1 - 0.7 * tl; }
       else if (tiltMode === 'angle' && this.tilt > 0.05) angle = Math.round((angle0 - this.azi * 180 / Math.PI) / 6) * 6;
       // punta con imagen (si hay) o la redonda de siempre
-      let tip = (tipId && sampledTip(tipId, size, dyn ? '#ffffff' : color, jitter ? Math.random() * 360 : angle, round)) || brushTip(size, hard, dyn ? '#ffffff' : color, this.aliased, round, angle);
-      if (wetE || noiseE) tip = modTip(tip, wetE, noiseE);
+      // punta con imagen: se prepara una vez por tamaño y color (sin girar) y, con «variación», se gira al pintar sobre un lienzo
+      // que se reutiliza. Antes se creaba un lienzo nuevo por cada ángulo al azar: casi uno por pincelada (tirones con nubes, esponja…)
+      let tip: HTMLCanvasElement | null = tipId ? sampledTip(tipId, size, dyn ? '#ffffff' : color, jitter ? 0 : angle, round) : null;
+      // húmedo y ruido, sobre la punta guardada (antes de girarla: su resultado se guarda por punta)
+      if (tip && (wetE || noiseE)) tip = modTip(tip, wetE, noiseE);
+      if (tip && jitter) {
+        if (jitC.width !== tip.width || jitC.height !== tip.height) { jitC.width = tip.width; jitC.height = tip.height; }
+        const jc = ctx2d(jitC); jc.setTransform(1, 0, 0, 1, 0, 0); jc.clearRect(0, 0, jitC.width, jitC.height);
+        jc.translate(jitC.width / 2, jitC.height / 2); jc.rotate(Math.random() * Math.PI * 2); jc.drawImage(tip, -tip.width / 2, -tip.height / 2); jc.setTransform(1, 0, 0, 1, 0, 0);
+        tip = jitC;
+      }
+      if (!tip) { tip = brushTip(size, hard, dyn ? '#ffffff' : color, this.aliased, round, angle); if (wetE || noiseE) tip = modTip(tip, wetE, noiseE); }
       if (dyn) {
         if (tintC.width !== tip.width || tintC.height !== tip.height) { tintC.width = tip.width; tintC.height = tip.height; }
         const tc = ctx2d(tintC); tc.globalCompositeOperation = 'copy'; tc.drawImage(tip, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = dynColor(); tc.fillRect(0, 0, tip.width, tip.height); tc.globalCompositeOperation = 'source-over';

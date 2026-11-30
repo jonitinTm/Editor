@@ -96,6 +96,13 @@ class App {
     this.saveOpts();
     this.emit('options');
   }
+  /** Varios ajustes de una herramienta de una vez (un ajuste de pincel): se guarda y se avisa una sola vez. */
+  setOpts(toolId: string, values: Record<string, any>) {
+    const defs = this.tools.get(toolId)?.options ?? [];
+    for (const [key, v] of Object.entries(values)) { const d = defs.find((x: any) => x.key === key); (this.opts[toolId] ??= {})[key] = d && !optValid(d, v) ? d.default : v; }
+    this.saveOpts();
+    this.emit('options');
+  }
   saveOpts() { try { localStorage.setItem('editor.opts', JSON.stringify(this.opts)); } catch { /* */ } }
 
   setColors(fg = this.fg, bg = this.bg) {

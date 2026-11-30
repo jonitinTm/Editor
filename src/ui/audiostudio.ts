@@ -5,7 +5,7 @@ import { app } from './app';
 import { h, numberSlider } from './dom';
 import { showDialog } from './dialog';
 import { icon } from './icons';
-import { ctx2d } from '../core/canvas';
+import { ctx2d, makeCanvas } from '../core/canvas';
 import { t } from '../i18n/i18n';
 
 export type Snd = { sr: number; ch: Float32Array[] };
@@ -123,6 +123,7 @@ export function audioStudio() {
   const info = h('div', { class: 'hint snd-info' });
   const fmt = (smp: number) => snd ? (smp / snd.sr).toFixed(2) + ' s' : '0 s';
   const sel = (): [number, number] => snd ? (selB > selA ? [selA, selB] : [0, len(snd)]) : [0, 0];
+  let waveImg: HTMLCanvasElement | null = null, waveSnd: Snd | null = null, waveKey = '';
   const draw = () => {
     const W = Math.max(200, Math.round(wave.clientWidth || 600)); if (wave.width !== W) wave.width = W;
     const x = ctx2d(wave), H = wave.height, st = getComputedStyle(document.body), acc = st.getPropertyValue('--accent').trim() || '#3d8bfd', mut = st.getPropertyValue('--muted').trim() || '#888';
@@ -131,8 +132,16 @@ export function audioStudio() {
     const n = len(snd), vis = n / zoom, s0 = Math.max(0, Math.min(n - vis, scroll)), per = vis / W, c = snd.ch[0];
     // selección
     if (selB > selA) { const xa = (selA - s0) / per, xb = (selB - s0) / per; x.fillStyle = acc; x.globalAlpha = 0.18; x.fillRect(xa, 0, xb - xa, H); x.globalAlpha = 1; }
-    x.fillStyle = acc;
-    for (let px = 0; px < W; px++) { const i0 = Math.floor(s0 + px * per), i1 = Math.min(n, Math.floor(s0 + (px + 1) * per) + 1); let mn = 0, mx = 0; for (let i = i0; i < i1; i++) { const v = c[i]; if (v < mn) mn = v; if (v > mx) mx = v; } x.fillRect(px, H / 2 - mx * H / 2, 1, Math.max(1, (mx - mn) * H / 2)); }
+    // la onda se calcula una vez por vista (sonido, zoom, desplazamiento y ancho) y se guarda como imagen: al arrastrar la
+    // selección o mientras suena solo se pinta encima (con sonidos largos, recorrer todas las muestras a cada movimiento iba lento)
+    const key = `${W}|${H}|${zoom}|${s0}|${acc}`;
+    if (waveSnd !== snd || waveKey !== key || !waveImg) {
+      const img = waveImg && waveImg.width === W && waveImg.height === H ? waveImg : makeCanvas(W, H); waveImg = img;
+      const wx = ctx2d(img); wx.clearRect(0, 0, W, H); wx.fillStyle = acc;
+      for (let px = 0; px < W; px++) { const i0 = Math.floor(s0 + px * per), i1 = Math.min(n, Math.floor(s0 + (px + 1) * per) + 1); let mn = 0, mx = 0; for (let i = i0; i < i1; i++) { const v = c[i]; if (v < mn) mn = v; if (v > mx) mx = v; } wx.fillRect(px, H / 2 - mx * H / 2, 1, Math.max(1, (mx - mn) * H / 2)); }
+      waveSnd = snd; waveKey = key;
+    }
+    x.drawImage(waveImg!, 0, 0);
     x.fillStyle = mut; x.globalAlpha = 0.5; x.fillRect(0, H / 2, W, 1); x.globalAlpha = 1;
     if (playing) { const pos = playFrom + (ac().currentTime - playT0) * snd.sr; x.fillStyle = '#ff4d6d'; x.fillRect((pos - s0) / per, 0, 2, H); }
     const [a, b] = sel(); info.textContent = `${fmt(n)} · ${snd.sr} Hz · ${snd.ch.length === 2 ? t('estéreo') : t('mono')}` + (selB > selA ? ` · ${t('elegido')} ${fmt(a)} – ${fmt(b)} (${fmt(b - a)})` : '');
