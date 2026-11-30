@@ -272,8 +272,11 @@ export class TransformTool implements Tool {
   static selectionOnly = false;
   private fields: Record<string, HTMLInputElement> = {};
 
+  /** Centro de la caja al empezar: mientras no se mueva, gire ni escale nada, la capa se ve tal cual. */
+  private c0: { cx: number; cy: number } | null = null;
   activate() {
     this.s = prepare();
+    this.c0 = this.s ? { cx: this.s.st.cx, cy: this.s.st.cy } : null;
     this.warp = 'free';
     if (!this.s) { setTimeout(() => app.restoreTool(), 0); return; }
     const m = TransformTool.startMode; TransformTool.startMode = 'free';
@@ -334,6 +337,14 @@ export class TransformTool implements Tool {
       // la selección transformada se ve en vivo
       const m = makeCanvas(doc.width, doc.height); drawItem(ctx2d(m), s.selMask, s.rect, s, undefined, false);
       doc.selection.setMask(m);
+    }
+    // sin cambios todavía (al entrar), la imagen es la misma: no se recombina entera (en una foto grande, medio segundo
+    // en un móvil lento solo por abrir la herramienta)
+    const st = s.st, c0 = this.c0;
+    if (!s.selOnly && !s.quad && !s.mesh && c0 && st.sx === 1 && st.sy === 1 && st.angle === 0 && st.cx === c0.cx && st.cy === c0.cy) {
+      let changed = false; for (const it of s.items) if (doc.overrides.delete(it.layer)) changed = true;
+      if (changed) doc.invalidate();
+      this.syncFields(); app.viewport.requestRender(); return;
     }
     for (const it of s.items) doc.overrides.set(it.layer, { canvas: it.hole, extra: ctx => drawItem(ctx, it.src, it.rect, s, it.m0) });
     doc.invalidate();

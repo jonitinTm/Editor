@@ -130,7 +130,7 @@ Leyenda: ✅ hecho y con prueba automática · 🟡 hecho con limitaciones · �
   - Cambiar de pincel rehacía la barra de opciones y el panel de pinceles enteros y guardaba los ajustes 12 veces: ahora se ponen los valores de una vez (de 60–140 ms a unos 30 ms en el móvil); la barra solo se rehace si cambia la punta.
   - La barra de opciones, cuando no cabe, pasaba los controles a «Más» de uno en uno midiendo todo cada vez; ahora se mide una vez.
   - Estudio de sonido: con 10 minutos de sonido, elegir un trozo arrastrando tardaba 64 ms por movimiento (258 en el móvil); ahora la onda se guarda como imagen: 0,1 ms (t268).
-  - Pendiente: entrar en «Marionetas» o «Transformar» con imágenes muy grandes tarda (se prepara la imagen para que después arrastrar vaya fluido): hasta 0,5–0,9 s en el móvil simulado sin tarjeta gráfica.
+  - Entrar en «Marionetas» o «Transformar» con una imagen de 3000 × 2000 (móvil simulado, procesador ×4 más lento): de 917 ms a 111 ms y de unos 590 ms a 173 ms (30-11-2026). Antes, al entrar se recombinaba la imagen entera aunque todavía no se hubiera movido nada.
 - **Mapas grandes (29-11-2026)**: el editor de mapas repintaba el mapa entero a cada movimiento del puntero: 58 ms con 100 × 100 casillas y 276 ms con 200 × 200 (en el móvil, unas 4 veces más). Ahora la vista previa va en una capa aparte y al pintar solo se repintan las casillas tocadas: 0,1 ms al mover y menos de 1 ms al pintar, con el mismo resultado píxel a píxel (t267).
 - **Idiomas largos y una animación hecha con el dedo (29-11-2026)**: las 520 funciones en un Pixel 7 con la interfaz en alemán y en ruso: ninguna se sale. Una animación dibujada solo con el dedo (tarjeta, pincel, «+», reproducir, GIF) funcionó, pero se corrigió: el espacio Animación empezaba con «Mover» (el primer trazo movía la capa), el papel cebolla venía apagado, las miniaturas de los fotogramas salían vacías en imágenes de más de 1 megapíxel y el botón de reproducir no pasaba a «Detener» mientras sonaba (en las dos barras).
 - **Revisión en el móvil y en otros idiomas (29-11-2026)**:
@@ -177,7 +177,6 @@ Leyenda de la misión: **Terminado y probado** · **Terminado, pendiente de prue
 1. **Compilar e instalar la app** en un móvil y una tableta reales (`npm run android:apk`) y probar: abrir/guardar, gestos, Atrás, micrófono, anuncio y compra en pista de prueba.
 2. Revisión nativa de coreano y neerlandés; capturas de la ficha en esos idiomas.
 3. **16 bits por canal**: guardarlo en el proyecto, ajustes en 16 bits y PNG de 16 bits.
-4. Entrar en «Marionetas» o «Transformar» con imágenes muy grandes (0,5–0,9 s en móvil lento).
 
 ## 6. Estrategia para Google Play (decidida)
 

@@ -55,6 +55,10 @@ export class PuppetTool implements Tool {
   private preview() {
     const s = this.s; if (!s) return;
     const d = app.doc!;
+    // sin deformar (al entrar, o con chinchetas sin mover) la capa se ve tal cual: no hace falta redibujarla con la malla
+    // (en una foto grande eran casi 1 s en un móvil lento solo por entrar en la herramienta)
+    const still = s.dest.every((p, i) => Math.abs(p.x - s.grid[i].x) < 1e-6 && Math.abs(p.y - s.grid[i].y) < 1e-6);
+    if (still) { if (d.overrides.delete(s.layer)) d.invalidate(); app.viewport.requestRender(); return; }
     d.overrides.set(s.layer, { canvas: makeCanvas(1, 1), extra: ctx => drawGrid(ctx, s.crop, s.box.x, s.box.y, s.cols, s.rows, s.dest, false) });
     d.invalidate(); app.viewport.requestRender();
   }

@@ -1367,3 +1367,7 @@ body.has-ad #app { box-sizing: border-box; padding-bottom: var(--ad-h, 0px); }
 .pro-status.ok { color: #6fd08c; }
 .pro-status.warn { color: #f0b450; }
 .pro-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* idiomas con palabras largas (neerlandés, alemán) o sin espacios (coreano): los rótulos de los botones no se parten en
+   varias líneas; si no caben, los botones pasan a la fila siguiente */
+.top-btn span { white-space: nowrap; }
+@media (min-width: 701px) { .welcome-actions { flex-wrap: wrap; } .welcome .btn.big { white-space: nowrap; } }
