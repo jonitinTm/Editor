@@ -44,6 +44,14 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Comprobar el APK (paquete, versión, API, permisos y contenido)
+        run: |
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          "$AAPT" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:|launchable-activity)"
+          echo "--- web dentro del APK"; unzip -l "$APK" | grep -E "assets/public/(index.html|i18n/(es|en|ko|nl).js|privacidad.html)$"
+          echo "--- tamaño"; ls -la "$APK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: photocap-debug-apk
