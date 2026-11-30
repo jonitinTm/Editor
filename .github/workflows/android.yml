@@ -1,0 +1,89 @@
+# Compila la app de Android en los servidores de GitHub (que ya tienen el Android SDK).
+#  - Siempre: APK de prueba (debug), para instalar en un móvil. Se descarga en la pestaña Actions › la ejecución › Artifacts.
+#  - Si están los secretos de firma (ver docs/ANDROID.md), además el AAB firmado de publicación para Google Play.
+# Nunca se guardan claves en el repositorio: la clave de firma y sus contraseñas van en Settings › Secrets and variables › Actions.
+name: Android
+
+on:
+  push:
+    branches: [claude/nice-galileo-6pmws2]
+    paths: ['src/**', 'public/**', 'android/**', 'scripts/**', 'package.json', 'package-lock.json', 'capacitor.config.json', 'vite*.ts', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Compilar la web (comprueba también los tipos)
+        run: npm run build
+
+      - name: Copiar la web al proyecto Android
+        run: npx cap sync android
+
+      - name: APK de prueba (debug)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photocap-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      # ---- Publicación (solo si el propietario ha puesto los secretos de firma y AdMob) ----
+      - name: ¿Hay secretos de publicación?
+        id: rel
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ADMOB: ${{ secrets.ADMOB_APP_ID }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$ADMOB" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "Sin secretos de firma: solo se genera el APK de prueba (ver docs/ANDROID.md)"; fi
+
+      - name: Preparar la firma
+        if: steps.rel.outputs.ok == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$KS_PASS" "$KEY_ALIAS" "$KEY_PASS" > android/keystore.properties
+
+      - name: AAB de publicación
+        if: steps.rel.outputs.ok == 'true'
+        working-directory: android
+        env:
+          ADMOB: ${{ secrets.ADMOB_APP_ID }}
+        run: ./gradlew --no-daemon bundleRelease -PadmobAppId="$ADMOB" -PversionCode=${{ github.run_number }}
+
+      - uses: actions/upload-artifact@v4
+        if: steps.rel.outputs.ok == 'true'
+        with:
+          name: photocap-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - name: Borrar la clave del servidor
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" android/keystore.properties
