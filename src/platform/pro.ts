@@ -68,9 +68,13 @@ export async function startPro(b: BillingBridge) {
   const cached = readCache();
   if (cached && (await checkPurchase(cached, cfg())) === 'valid') set('pro');
   else if (cached) saveCache(null); // guardado manipulado o de otra app: no vale
-  try {
-    connectError = await b.start({ purchases: (l, c) => { onPurchases(l, c); }, price: p => { price = p; emit(); } });
-  } catch (e: any) { connectError = String(e?.message ?? e); }
+  // la conexión con Google Play sigue en segundo plano: sin Play Store o con mala conexión puede tardar mucho (o no
+  // terminar nunca) y no debe retrasar nada más (anuncios, enlace «Quitar anuncios», la propia app)
+  (async () => {
+    try { connectError = await b.start({ purchases: (l, c) => { onPurchases(l, c); }, price: p => { price = p; emit(); } }); }
+    catch (e: any) { connectError = String(e?.message ?? e); }
+    emit();
+  })();
   emit();
 }
 

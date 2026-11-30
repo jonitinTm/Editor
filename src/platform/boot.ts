@@ -8,7 +8,8 @@ import { startAds } from './ads';
 export async function bootNative(autosave: () => void) {
   await setupNative({ autosave: () => { if (prefs.autosave) autosave(); }, hasUnsaved: () => app.docs.some(d => d.modified), toast: (m, k) => app.toast(m, k as any) });
   const { playBilling, admob } = await import('./play');
-  // primero Pro (con la compra guardada funciona sin conexión), luego los anuncios, que ya saben si hay que mostrarlos
+  // primero Pro (solo comprueba la compra guardada: al momento y sin conexión), luego los anuncios, que ya saben si hay
+  // que mostrarlos; la conexión con Google Play termina en segundo plano
   try { await startPro(await playBilling()); } catch (e) { console.warn('Google Play Billing no disponible', e); }
   const { welcomeProLink } = await import('./proui');
   welcomeProLink();
