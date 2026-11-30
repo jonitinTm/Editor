@@ -518,6 +518,7 @@ if (!isNative() && (location.protocol === 'https:' || location.hostname === 'loc
 if (__NATIVE__ && isNative()) import('./platform/boot').then(m => m.bootNative(() => (app as any).debug.autosave?.())).catch(e => console.warn(e));
 // pruebas automáticas (solo en la web): módulos de compra y anuncios con Google Play simulado
 else (app as any).debug.platform = () => import('./platform/testhooks');
+(app as any).debug.vector = async () => ({ ...(await import('./io/svgexport')), ...(await import('./io/pdfvector')) });
 
 // ---- Guardado automático y recuperación ---------------------------------------------------
 import('./io/autosave').then(async ({ autosave, listSaved, restoreSaved, removeSaved, setAutosaveWarning }) => {

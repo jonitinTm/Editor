@@ -86,8 +86,8 @@ export function exportDialog() {
     h('option', { value: 'image/x-icon' }, 'ICO (icono de Windows o favicon, varios tamaños)'),
     h('option', { value: 'gif' }, 'GIF (animado si hay cuadros en la línea de tiempo)'),
     h('option', { value: 'webm' }, 'Vídeo WebM (la animación de la línea de tiempo)'),
-    h('option', { value: 'pdf' }, 'PDF (para imprimir o enviar)'),
-    h('option', { value: 'svg' }, 'SVG (imagen incrustada, se puede ampliar en diseño web)'),
+    h('option', { value: 'pdf' }, 'PDF vectorial (para imprimir o enviar; las formas se pueden ampliar sin perder calidad)'),
+    h('option', { value: 'svg' }, 'SVG vectorial (formas, trazados y textos editables en otros programas)'),
     h('option', { value: 'psd' }, 'PSD (Photoshop, conserva capas)'),
     h('option', { value: 'project' }, 'Proyecto de Photocap (.edp, conserva todo)'));
   let quality = 90;
@@ -109,6 +109,18 @@ export function exportDialog() {
   const hasGps = !!d.meta.exif?.['GPS'];
   const exifRow = row('Datos de la foto', h('div', { class: 'check-row' }, h('label', { class: 'check' }, keepExif, ' Conservar los datos de la cámara (EXIF)'), hasGps ? h('label', { class: 'check' }, keepGps, ' Incluir la ubicación (GPS)') : null));
   const info = h('div', { class: 'hint' }, '');
+  // SVG/PDF: los textos pueden ir como texto (editable, necesita la fuente) o como imagen (se ve igual en cualquier sitio)
+  const txtImg = h('input', { type: 'checkbox' }) as HTMLInputElement;
+  const txtRow = row('', h('label', { class: 'check' }, txtImg, ' Textos como imagen (se ven igual aunque falte la fuente)'));
+  txtImg.addEventListener('change', () => estimate());
+  /** Qué va como vector y qué como imagen, antes de exportar. */
+  const vectorInfo = async (kind: 'svg' | 'pdf') => {
+    const { documentSVG } = await import('../io/svgexport');
+    const r = documentSVG(d, { dryRun: true, textAsImage: kind === 'pdf' || txtImg.checked });
+    const names = [...new Set(r.rasterized)];
+    const head = kind === 'svg' ? 'SVG vectorial: las formas, trazados y textos se pueden ampliar sin perder calidad y editar en otros programas.' : 'PDF vectorial: las formas y trazados se pueden ampliar sin perder calidad. Los textos van como imagen nítida a la resolución elegida.';
+    info.textContent = head + (names.length ? ' ' + tr('Irán como imagen (no hay forma de escribirlas igual en este formato):') + ' ' + names.slice(0, 6).join(', ') + (names.length > 6 ? '…' : '') : '');
+  };
   // peso máximo: busca la mejor calidad que cabe (útil para webs, formularios o correos con límite)
   const maxOn = h('input', { type: 'checkbox' }) as HTMLInputElement, maxKb = h('input', { type: 'number', min: 10, max: 50000, value: 500, class: 'num', style: { width: '80px' } }) as HTMLInputElement;
   const maxRow = row('Peso máximo', h('label', { class: 'check' }, maxOn, ' No pasar de '), maxKb, h('span', {}, ' KB'));
@@ -137,8 +149,8 @@ export function exportDialog() {
     exRow.style.display = fmt.value.startsWith('image/') ? '' : 'none';
     qRow.style.display = fmt.value === 'image/jpeg' || fmt.value === 'image/webp' || fmt.value === 'pdf' ? '' : 'none';
     pbRow.style.display = hasBoards && fmt.value.startsWith('image/') ? '' : 'none';
-    if (fmt.value === 'pdf') { info.textContent = 'Un PDF de una página con la imagen (fondo blanco). Ideal para imprimir.'; return; }
-    if (fmt.value === 'svg') { info.textContent = 'Archivo SVG con la imagen incrustada (sin pérdida, con transparencia).'; return; }
+    txtRow.style.display = fmt.value === 'svg' ? '' : 'none';
+    if (fmt.value === 'pdf' || fmt.value === 'svg') { vectorInfo(fmt.value); return; }
     if (fmt.value === 'project') { info.textContent = 'Guarda todo (capas, texto, formas, ajustes, estilos) para seguir editando.'; return; }
     if (fmt.value === 'webm') { info.textContent = d.frames.length > 1 ? `Vídeo de ${d.frames.length} cuadros (se graba en tiempo real: tarda lo que dura la animación).` : 'Primero crea cuadros en Ventana › Línea de tiempo.'; return; }
     if (fmt.value === 'gif') { info.textContent = d.frames.length > 1 ? `Animación de ${d.frames.length} cuadros, 256 colores.` : 'Imagen de 256 colores. Para animar, crea cuadros en Ventana › Línea de tiempo.'; return; }
@@ -156,14 +168,14 @@ export function exportDialog() {
   estimate();
   showDialog({
     title: 'Exportar como', okLabel: 'Guardar',
-    body: [row('Nombre', name), row('Formato', fmt), qRow, maxRow, scRow, exifRow, exRow, pbRow, info, pvRow],
+    body: [row('Nombre', name), row('Formato', fmt), qRow, maxRow, scRow, exifRow, exRow, pbRow, txtRow, info, pvRow],
     onOk: async () => {
       if ((fmt.value === 'image/jpeg' || fmt.value === 'image/webp') && maxOn.checked) quality = Math.round((await fitQuality()) * 100);
       if (fmt.value === 'project') { d.name = name.value || d.name; await ops.saveProject(true); return; }
       if (fmt.value === 'psd') { await ops.savePsd(name.value || d.name); return; }
       if (fmt.value === 'gif') { await ops.saveGif(name.value || d.name); return; }
       if (fmt.value === 'webm') { await ops.saveVideo(name.value || d.name); return; }
-      if (fmt.value === 'pdf' || fmt.value === 'svg') { try { await ops.exportVector(fmt.value, name.value || d.name, quality / 100, scale / 100); app.toast('Exportado'); } catch (e: any) { if (e?.name !== 'AbortError') app.toast('No se pudo exportar: ' + (e?.message ?? e), 'warn'); } return; }
+      if (fmt.value === 'pdf' || fmt.value === 'svg') { try { await ops.exportVector(fmt.value, name.value || d.name, quality / 100, scale / 100, txtImg.checked); app.toast('Exportado'); } catch (e: any) { if (e?.name !== 'AbortError') app.toast('No se pudo exportar: ' + (e?.message ?? e), 'warn'); } return; }
       const ext = io.EXPORT_EXT[fmt.value as io.ExportType];
       const extra = extraChecks.filter(e => e.c.checked).map(e => e.k);
       if (extra.length || (hasBoards && perBoard.checked)) {

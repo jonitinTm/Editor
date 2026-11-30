@@ -695,34 +695,7 @@ export class ShapeLayer extends RasterLayer {
     const x = Math.min(p.x0, p.x1), y = Math.min(p.y0, p.y1), w = Math.abs(p.x1 - p.x0), h = Math.abs(p.y1 - p.y0);
     ctx.save();
     ctx.beginPath();
-    if (p.shape === 'path') { if (p.path) tracePath(ctx, p.path.pts, p.path.closed); ctx.lineCap = 'round'; }
-    else if (p.shape === 'line') { ctx.moveTo(p.x0, p.y0); ctx.lineTo(p.x1, p.y1); }
-    else if (p.shape === 'ellipse') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-    else if (p.shape === 'polygon' || p.shape === 'star') {
-      const n = Math.max(3, Math.round(p.sides ?? (p.shape === 'star' ? 5 : 6))), star = p.shape === 'star', k = p.inner ?? 0.45;
-      const pts = star ? n * 2 : n, poly: [number, number][] = [];
-      for (let i = 0; i < pts; i++) {
-        const a = -Math.PI / 2 + i * Math.PI * 2 / pts, rr = star && i % 2 ? k : 1;
-        poly.push([x + w / 2 + Math.cos(a) * w / 2 * rr, y + h / 2 + Math.sin(a) * h / 2 * rr]);
-      }
-      tracePoly(ctx, poly, p.corner ?? 0);
-    } else if (p.shape === 'arrow') {
-      // flecha que apunta del primer punto al segundo
-      const dx = p.x1 - p.x0, dy = p.y1 - p.y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-      const t = Math.max(2, Math.min(L * 0.12, p.strokeWidth * 2 + L * 0.06)), head = Math.min(L * 0.45, t * 3.2), hw = t * 2.4;
-      const P = (a: number, b: number) => [p.x0 + ux * a + nx * b, p.y0 + uy * a + ny * b];
-      const poly = [P(0, -t / 2), P(L - head, -t / 2), P(L - head, -hw / 2), P(L, 0), P(L - head, hw / 2), P(L - head, t / 2), P(0, t / 2)];
-      tracePoly(ctx, poly as [number, number][], p.corner ?? 0);
-    } else if (p.shape === 'heart') {
-      const cx = x + w / 2;
-      ctx.moveTo(cx, y + h * 0.3);
-      ctx.bezierCurveTo(cx, y, x, y, x, y + h * 0.32);
-      ctx.bezierCurveTo(x, y + h * 0.62, cx - w * 0.1, y + h * 0.78, cx, y + h);
-      ctx.bezierCurveTo(cx + w * 0.1, y + h * 0.78, x + w, y + h * 0.62, x + w, y + h * 0.32);
-      ctx.bezierCurveTo(x + w, y, cx, y, cx, y + h * 0.3);
-      ctx.closePath();
-    }
-    else if (p.shape === 'custom') {
+    if (p.shape === 'custom') {
       // la forma de la biblioteca se estira a la caja (como en Photoshop)
       const base = customShapePath(p.custom ?? '', p.customD), path = new Path2D();
       if (base && w > 0 && h > 0) path.addPath(base, new DOMMatrix([w / 100, 0, 0, h / 100, x, y]));
@@ -730,8 +703,8 @@ export class ShapeLayer extends RasterLayer {
       if (p.stroke) { ctx.strokeStyle = p.stroke; ctx.lineWidth = p.strokeWidth; ctx.setLineDash(dashPattern(p.dash, p.strokeWidth)); if (p.dash === 'dot' || p.dash === 'dashdot') ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(path); }
       ctx.restore(); this.touch(); return;
     }
-    else if (p.shape === 'round' && (ctx as any).roundRect) (ctx as any).roundRect(x, y, w, h, Math.min(p.radius, w / 2, h / 2));
-    else ctx.rect(x, y, w, h);
+    shapeOutline(p, ctx);
+    if (p.shape === 'path') ctx.lineCap = 'round';
     if (p.shape === 'line') { ctx.strokeStyle = p.stroke ?? p.fill ?? '#000'; ctx.lineWidth = p.strokeWidth; ctx.lineCap = 'round'; ctx.setLineDash(dashPattern(p.dash, p.strokeWidth)); ctx.stroke(); }
     else {
       if (p.fill) { ctx.fillStyle = p.fill; ctx.fill(); }
@@ -742,8 +715,52 @@ export class ShapeLayer extends RasterLayer {
   }
 }
 
+
+/** Lo que necesita el contorno de una forma: el lienzo del navegador o un grabador de trazados (para exportar a SVG). */
+export interface PathSink {
+  moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; closePath(): void;
+  bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  arcTo(x1: number, y1: number, x2: number, y2: number, r: number): void;
+  ellipse(x: number, y: number, rx: number, ry: number, rot: number, a0: number, a1: number): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  roundRect?(x: number, y: number, w: number, h: number, r: number): void;
+}
+/** Contorno (sin pintar) de una forma que no es de la biblioteca: el mismo para dibujarla y para exportarla. */
+export function shapeOutline(p: ShapeProps, ctx: PathSink) {
+  const x = Math.min(p.x0, p.x1), y = Math.min(p.y0, p.y1), w = Math.abs(p.x1 - p.x0), h = Math.abs(p.y1 - p.y0);
+  if (p.shape === 'path') { if (p.path) tracePath(ctx, p.path.pts, p.path.closed); }
+  else if (p.shape === 'line') { ctx.moveTo(p.x0, p.y0); ctx.lineTo(p.x1, p.y1); }
+  else if (p.shape === 'ellipse') ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+  else if (p.shape === 'polygon' || p.shape === 'star') {
+    const n = Math.max(3, Math.round(p.sides ?? (p.shape === 'star' ? 5 : 6))), star = p.shape === 'star', k = p.inner ?? 0.45;
+    const pts = star ? n * 2 : n, poly: [number, number][] = [];
+    for (let i = 0; i < pts; i++) {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / pts, rr = star && i % 2 ? k : 1;
+      poly.push([x + w / 2 + Math.cos(a) * w / 2 * rr, y + h / 2 + Math.sin(a) * h / 2 * rr]);
+    }
+    tracePoly(ctx, poly, p.corner ?? 0);
+  } else if (p.shape === 'arrow') {
+    // flecha que apunta del primer punto al segundo
+    const dx = p.x1 - p.x0, dy = p.y1 - p.y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    const t = Math.max(2, Math.min(L * 0.12, p.strokeWidth * 2 + L * 0.06)), head = Math.min(L * 0.45, t * 3.2), hw = t * 2.4;
+    const P = (a: number, b: number) => [p.x0 + ux * a + nx * b, p.y0 + uy * a + ny * b];
+    const poly = [P(0, -t / 2), P(L - head, -t / 2), P(L - head, -hw / 2), P(L, 0), P(L - head, hw / 2), P(L - head, t / 2), P(0, t / 2)];
+    tracePoly(ctx, poly as [number, number][], p.corner ?? 0);
+  } else if (p.shape === 'heart') {
+    const cx = x + w / 2;
+    ctx.moveTo(cx, y + h * 0.3);
+    ctx.bezierCurveTo(cx, y, x, y, x, y + h * 0.32);
+    ctx.bezierCurveTo(x, y + h * 0.62, cx - w * 0.1, y + h * 0.78, cx, y + h);
+    ctx.bezierCurveTo(cx + w * 0.1, y + h * 0.78, x + w, y + h * 0.62, x + w, y + h * 0.32);
+    ctx.bezierCurveTo(x + w, y, cx, y, cx, y + h * 0.3);
+    ctx.closePath();
+  }
+  else if (p.shape === 'round' && ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(p.radius, w / 2, h / 2));
+  else ctx.rect(x, y, w, h);
+}
+
 /** Polígono cerrado; con `r` > 0 las esquinas se redondean (sin pasarse de la mitad de cada lado). */
-export function tracePoly(ctx: CanvasRenderingContext2D, pts: [number, number][], r: number) {
+export function tracePoly(ctx: PathSink, pts: [number, number][], r: number) {
   const n = pts.length; if (n < 3) return;
   if (!(r > 0)) { pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); return; }
   const mid = (a: [number, number], b: [number, number]): [number, number] => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];

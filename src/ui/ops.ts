@@ -1628,18 +1628,18 @@ export function deleteDocPath(i: number) {
   d.commit('Eliminar trazado');
 }
 
-/** Exportar como PDF (JPEG dentro) o SVG (PNG dentro). */
-export async function exportVector(kind: 'pdf' | 'svg', base: string, quality: number, scale: number) {
+/** Exportar como PDF o SVG vectorial (formas, trazados y textos como vectores; lo demás, como imagen). */
+export async function exportVector(kind: 'pdf' | 'svg', base: string, quality: number, scale: number, textAsImage = false) {
   const d = doc(); if (!d) return;
   const w = Math.max(1, Math.round(d.width * scale)), hh = Math.max(1, Math.round(d.height * scale));
   if (kind === 'pdf') {
-    const jpg = await io.exportImage(d, 'image/jpeg', quality, scale);
-    const { makePdf } = await import('../io/pdf');
-    await io.saveBlob(await makePdf(new Uint8Array(await jpg.arrayBuffer()), w, hh, d.ppi * scale), base + '.pdf');
+    const { documentPDF } = await import('../io/pdfvector');
+    await io.saveBlob(await documentPDF(d, { quality, scale }), base + '.pdf');
   } else {
-    const png = await io.exportImage(d, 'image/png', 1, scale);
-    const url = await new Promise<string>(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result)); fr.readAsDataURL(png); });
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}"><image width="${w}" height="${hh}" xlink:href="${url}" href="${url}"/></svg>`;
+    const { documentSVG } = await import('../io/svgexport');
+    const r = documentSVG(d, { textAsImage });
+    // el tamaño de salida cambia el ancho y alto; el dibujo (viewBox) es el mismo: sigue siendo vectorial
+    const svg = r.svg.replace(/width="\d+" height="\d+" viewBox/, `width="${w}" height="${hh}" viewBox`);
     await io.saveBlob(new Blob([svg], { type: 'image/svg+xml' }), base + '.svg');
   }
 }
