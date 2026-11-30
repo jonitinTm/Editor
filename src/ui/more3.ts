@@ -2,6 +2,7 @@
 // desenfoque de trazado, estilos de texto, comparar con otro documento abierto y Cálculos (mezclar canales).
 
 import { app } from './app';
+import { t as tr } from '../i18n/i18n';
 import { h, numberSlider } from './dom';
 import { showDialog, row, promptDialog } from './dialog';
 import { TextLayer, ShapeLayer, RasterLayer, isRaster, type Layer, type TextProps } from '../core/layers';
@@ -29,8 +30,9 @@ export async function textInShape() {
   const poly = await outlinePolygon(l); if (!poly) { app.toast('No encuentro el contorno de la forma', 'warn'); return; }
   const xs = poly.map(p => p.x), ys = poly.map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, hh = Math.max(...ys) - y0;
   const size = Math.max(10, Math.round(Math.min(w, hh) / 12));
-  const t = new TextLayer('Texto en forma', d.width, d.height, {
-    text: 'Escribe aquí tu texto: las líneas se adaptan al contorno de la forma, más cortas arriba y abajo y más largas en el centro.',
+  const t = new TextLayer(tr('Texto en forma'), d.width, d.height, {
+    // el texto de muestra va dentro de la capa (no lo traduce la interfaz): se pone ya en el idioma elegido
+    text: tr('Escribe aquí tu texto: las líneas se adaptan al contorno de la forma, más cortas arriba y abajo y más largas en el centro.'),
     font: 'Arial', size, color: app.fg === '#ffffff' ? '#000000' : app.fg, bold: false, italic: false, align: 'center', lineHeight: 1.2, tracking: 0,
     x: Math.round(x0), y: Math.round(y0), boxWidth: Math.round(w), area: poly.map(p => ({ x: +p.x.toFixed(1), y: +p.y.toFixed(1) })),
   } as TextProps);

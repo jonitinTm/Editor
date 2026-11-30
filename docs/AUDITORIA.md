@@ -1,7 +1,7 @@
 # Auditoría y estado del editor
 
 Informe vivo: qué hay, cómo está hecho, qué se ha probado de verdad y qué falta. Se actualiza en cada fase.
-Última revisión: 26-11-2026. Copia de seguridad antes de esta fase: etiqueta git `respaldo-antes-de-auditoria-2026-11-26`
+Última revisión: 30-11-2026 (misión Google Play). Punto de vuelta antes de Android: etiqueta git `antes-de-android`. Revisión anterior: 26-11-2026. Copia de seguridad antes de esta fase: etiqueta git `respaldo-antes-de-auditoria-2026-11-26`
 (además, cada cambio es un commit: cualquier versión anterior se puede recuperar).
 
 ## 1. Cómo está construido
@@ -15,7 +15,7 @@ Informe vivo: qué hay, cómo está hecho, qué se ha probado de verdad y qué f
 | Filtros (`src/filters`) | 144 filtros y ajustes; los pesados se calculan en un hilo aparte (Web Worker) y las capas de ajuste usan tablas de color y la tarjeta gráfica (WebGL2) cuando la hay. |
 | Archivos (`src/io`) | PNG, JPG, WebP, GIF, TIFF, BMP, TGA, ICO, SVG, PDF, PSD (lectura y escritura con capas), RAW (DNG, CR2, NEF, ARW), proyecto propio `.edp`, biblioteca «Mis proyectos». |
 | IA (`src/ai`) | Modelos que se ejecutan **en el propio dispositivo** (ONNX/transformers.js): quitar fondo, seleccionar sujeto, borrar objetos, profundidad, ampliar. Se descargan la primera vez; las fotos no salen del dispositivo. |
-| Interfaz (`src/ui`) | Diseño de escritorio, tableta y móvil; 9 idiomas (es, en, fr, pt-BR, it, de, ru, zh, ja) con un diccionario por idioma (`src/i18n/data`). |
+| Interfaz (`src/ui`) | Diseño de escritorio, tableta y móvil; 11 idiomas (es, en, fr, pt-BR, it, de, ru, zh, ja, ko, nl) con un diccionario por idioma (`src/i18n/data`). |
 
 ## 2. Estado por áreas (comprobado con pruebas, no solo visualmente)
 
@@ -101,7 +101,7 @@ Leyenda: ✅ hecho y con prueba automática · 🟡 hecho con limitaciones · �
 - ✅ Corregido este ciclo: en iPhone el lienzo no respondía al dedo (umbral de palma).
 
 ### Ayuda al usuario
-- ✅ **Tutorial «cómo se hace cada cosa»** (Ayuda › Tutorial, o F1): 46 guías paso a paso en 8 temas, con buscador y botón «Probar ahora» que lleva a la herramienta, el menú o el panel. Los nombres de menús y herramientas se rellenan con las etiquetas reales de cada idioma, así siempre coinciden con la pantalla. Traducido a los 9 idiomas y comprobado guía por guía.
+- ✅ **Tutorial «cómo se hace cada cosa»** (Ayuda › Tutorial, o F1): 46 guías paso a paso en 8 temas, con buscador y botón «Probar ahora» que lleva a la herramienta, el menú o el panel. Los nombres de menús y herramientas se rellenan con las etiquetas reales de cada idioma, así siempre coinciden con la pantalla. Traducido a los 11 idiomas (comprobado guía por guía en los 9 primeros).
 - ✅ Guía de bienvenida, guía de gestos para móvil y tableta, guía rápida, buscador de funciones y nombre visible de cada botón al mantenerlo pulsado.
 
 ### Seguridad y privacidad
@@ -110,9 +110,11 @@ Leyenda: ✅ hecho y con prueba automática · 🟡 hecho con limitaciones · �
 - ✅ Informe de errores local (Ayuda › Informe de errores) sin datos de imágenes.
 
 ### Idiomas
-- ✅ 9 idiomas con todos los textos traducidos (rastreo automático de las 466 ventanas en inglés y alemán: ningún texto sin traducir).
+- ✅ 11 idiomas: español, inglés, francés, portugués (Brasil), italiano, alemán, ruso, chino simplificado, japonés y, desde el 30-11-2026, **coreano** y **neerlandés** (los 4287 textos, con terminología de editores de imagen; comprobado automáticamente que no falta ninguno y que las partes variables {0} coinciden).
+- 🟡 Coreano y neerlandés: traducción completa, pero sin revisión de un hablante nativo ni rastreo visual en el móvil todavía.
+- 🔧 Corregido: el aviso de fuentes que faltan mostraba «T:» delante en todos los idiomas.
 - ✅ Portugués adaptado a Brasil (pt-BR: «arquivo», «tela», «salvar», «câmera», trato de «você»).
-- ❌ Coreano, árabe (requiere diseño de derecha a izquierda), hindi.
+- ❌ Árabe (requiere diseño de derecha a izquierda) e hindi: no incluidos en esta versión.
 
 ## 3. Pruebas ejecutadas
 
@@ -153,16 +155,31 @@ Leyenda: ✅ hecho y con prueba automática · 🟡 hecho con limitaciones · �
 
 **No se ha podido probar aquí** (requiere dispositivo o cuentas reales): dispositivos Android/iPhone físicos (solo emulación), motor de Safari (solo se simulan sus carencias), recepción con «Compartir» de Android (requiere la app instalada en https), compras y anuncios.
 
-## 4. Plan priorizado (siguientes fases)
+## 4. Estado de la misión «Google Play» (30-11-2026)
 
-1. **Android y publicación** (necesita decisiones y cuentas tuyas): ver §5.
-2. **Idiomas**: coreano, hindi y árabe (con diseño de derecha a izquierda).
-3. **16 bits por canal**: etapa 1 hecha (revelado RAW). Faltan: guardarlo en el proyecto, ajustes en 16 bits y PNG de 16 bits.
-4. **IA en la nube** (expansión generativa, restauración, colorización) solo como paquete opcional y con costes medidos; hoy toda la IA es local y gratuita.
+Leyenda de la misión: **Terminado y probado** · **Terminado, pendiente de pruebas** (no se puede probar aquí) · **Parcial** · **No implementado** · **No viable**.
 
-## 5. Estrategia para Google Play (recomendación)
+| Área | Estado | Notas |
+|---|---|---|
+| Editor de fotos, capas, ajustes, retoque, selección, texto, formatos (§2) | Terminado y probado | Con las limitaciones 🟡 de §2 (RAW no universal, PSD sin compatibilidad total, 16 bits etapa 1). |
+| Ilustración, pixel art, animación 2D, huesos y mallas, videojuegos (§2) | Terminado y probado | Exportación a Godot validada con un lector propio, no con Godot real. |
+| Proyecto Android (Capacitor 8, API 36) | Terminado, pendiente de pruebas | No hay Android SDK en este entorno (la descarga de `dl.google.com` está bloqueada): no se ha compilado ni instalado. Ver `docs/ANDROID.md`. |
+| Guardar archivos en Android (plugin propio) | Terminado, pendiente de pruebas | Lógica web probada con el plugin simulado (t271); el código Java no se ha compilado. |
+| Photocap Pro (Google Play Billing) | Terminado, pendiente de pruebas | Lógica probada con Play simulado y firmas RSA reales (t270); falta la compra real en una pista de prueba. |
+| Anuncios AdMob + consentimiento | Terminado, pendiente de pruebas | Reglas de colocación probadas con AdMob simulado (t270); faltan los identificadores reales y verlo en un dispositivo. |
+| Copia de recuperación de documentos grandes | Terminado y probado | Antes se saltaba sin avisar por encima de 120 M píxeles × capas (t272). |
+| Política de privacidad (es/en) y seguridad de los datos | Terminado | Falta el correo de contacto del propietario. |
+| Coreano y neerlandés | Parcial | Traducidos y validados automáticamente; falta revisión nativa. |
+| IA en la nube | No implementado (a propósito) | Toda la IA es local: sin costes por uso que comprometan el pago único. |
 
-- **Recomendado: Capacitor** (envoltorio nativo de la web actual, licencia MIT). Reutiliza el 100 % del código, y da acceso nativo a lo que la web no puede: **AdMob** (anuncios en apps), **Google Play Billing** (compra única de 3,99 € con restauración ligada a la cuenta de Google) y archivos/compartir del sistema.
-- Alternativa más simple (ya documentada en `docs/PUBLICAR.md`): **TWA** (la app abre la web a pantalla completa). Admite Play Billing (Digital Goods API) pero no AdMob, así que el modelo de anuncios + compra se complica.
-- Lo que hace falta de ti: cuenta de Google Play Console (25 $ una vez), cuenta de AdMob, nombre de la app, correo de contacto y, si se usa TWA, un dominio propio.
-- Coste de servicios hoy: **0 €** (sin servidores; la IA es local).
+## 5. Plan priorizado (siguientes fases)
+
+1. **Compilar e instalar la app** en un móvil y una tableta reales (`npm run android:apk`) y probar: abrir/guardar, gestos, Atrás, micrófono, anuncio y compra en pista de prueba.
+2. Revisión nativa de coreano y neerlandés; capturas de la ficha en esos idiomas.
+3. **16 bits por canal**: guardarlo en el proyecto, ajustes en 16 bits y PNG de 16 bits.
+4. Entrar en «Marionetas» o «Transformar» con imágenes muy grandes (0,5–0,9 s en móvil lento).
+
+## 6. Estrategia para Google Play (decidida)
+
+- **Capacitor** (licencia MIT): reutiliza todo el código web y añade AdMob, Google Play Billing y el guardado de archivos del sistema. TWA descartada (sin AdMob nativo ni Billing sencillo). Detalle y pasos en `docs/ANDROID.md`; modelo de negocio en `docs/MONETIZACION.md`.
+- Coste de servicios: **0 €** (sin servidores; la IA es local). La cuota de Play Console la paga el propietario.
