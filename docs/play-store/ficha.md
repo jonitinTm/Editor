@@ -52,5 +52,6 @@ siempre.
 - `tableta-1-cartel.png`, `tableta-2-tareas.png`: capturas de tableta, 2560×1600.
 - El icono de la ficha es `icono-512.png` (512×512, generado con `npm run android:icons`).
 - Respuestas del formulario de seguridad de los datos: `seguridad-datos.md`.
+- Ficha en inglés (idioma por defecto recomendado para la publicación internacional): `listing-en.md`.
 
 Todas las imágenes están hechas con la propia app; no usan fotos de terceros.
