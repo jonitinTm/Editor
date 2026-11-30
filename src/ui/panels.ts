@@ -584,7 +584,18 @@ export function buildPropertiesPanel(parent: HTMLElement) {
         h('div', { class: 'prop-row' }, ...numF('Grosor', () => p.strokeWidth, v => p.strokeWidth = Math.max(1, v)), ...(p.shape === 'round' ? numF('Radio', () => p.radius, v => p.radius = Math.max(0, v)) : ['polygon', 'star', 'arrow'].includes(p.shape) ? numF('Redondear', () => p.corner ?? 0, v => p.corner = Math.max(0, v)) : [])));
       { const ds = h('select', {}, ...[['solid', 'Continua'], ['dash', 'Discontinua'], ['dot', 'Punteada'], ['dashdot', 'Raya y punto']].map(([v, t]) => h('option', { value: v }, t))) as HTMLSelectElement;
         ds.value = p.dash ?? 'solid'; ds.onchange = () => upd(() => p.dash = ds.value as any);
-        body.append(h('div', { class: 'prop-row' }, h('span', {}, 'Línea'), ds)); }
+        body.append(h('div', { class: 'prop-row' }, h('span', {}, 'Línea'), ds));
+        // extremos y esquinas del trazo, y puntas de flecha en líneas y trazados abiertos (como en Illustrator)
+        if (p.stroke || p.shape === 'line') {
+          const sel = (opts: [string, string][], cur: string, set: (v: string) => void, title: string) => { const e = h('select', { title }, ...opts.map(([v, t]) => h('option', { value: v }, t))) as HTMLSelectElement; e.value = cur; e.onchange = () => upd(() => set(e.value)); return e; };
+          body.append(h('div', { class: 'prop-row' }, h('span', {}, 'Extremos'), sel([['round', 'Redondos'], ['butt', 'Planos'], ['square', 'Cuadrados']], p.cap ?? (p.shape === 'line' || p.shape === 'path' ? 'round' : 'butt'), v => p.cap = v as any, 'Cómo terminan las líneas'),
+            h('span', {}, 'Esquinas'), sel([['round', 'Redondas'], ['miter', 'En punta'], ['bevel', 'Biseladas']], p.join ?? 'round', v => p.join = v as any, 'Cómo se unen los tramos del trazo')));
+          if (p.shape === 'line' || (p.shape === 'path' && !p.path?.closed)) {
+            const a1 = h('input', { type: 'checkbox', checked: !!p.arrowStart }) as HTMLInputElement, a2 = h('input', { type: 'checkbox', checked: !!p.arrowEnd }) as HTMLInputElement;
+            a1.onchange = () => upd(() => p.arrowStart = a1.checked); a2.onchange = () => upd(() => p.arrowEnd = a2.checked);
+            body.append(h('div', { class: 'prop-row' }, h('label', { class: 'check' }, a1, ' Flecha al inicio'), h('label', { class: 'check' }, a2, ' Flecha al final')));
+          }
+        } }
       if (p.shape === 'path') body.append(h('div', { class: 'hint' }, 'Trazado de pluma: usa la herramienta Selección directa (A) para mover sus puntos.'));
       if (p.shape !== 'line' && p.shape !== 'path') body.append(
         h('div', { class: 'prop-row' }, ...numF('X', x, v => setBox(v, y(), w(), hh())), ...numF('Y', y, v => setBox(x(), v, w(), hh()))),

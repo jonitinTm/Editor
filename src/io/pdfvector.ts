@@ -4,7 +4,7 @@
 // como imágenes sin pérdida, con su transparencia.
 
 import type { EditorDocument } from '../core/document';
-import { GroupLayer, ShapeLayer, hasStyles, shapeOutline, dashPattern, type Layer } from '../core/layers';
+import { GroupLayer, ShapeLayer, hasStyles, shapeOutline, dashPattern, strokeCap, arrowHeads, type Layer } from '../core/layers';
 import { renderComposite } from '../core/compositor';
 import { contentBounds, ctx2d, makeCanvas } from '../core/canvas';
 import { shapeD } from '../core/customshapes';
@@ -129,11 +129,15 @@ export async function documentPDF(d: EditorDocument, o: PdfOptions = {}): Promis
     const s: string[] = ['q', gs(op * (fc?.[3] ?? 1), op * (sc?.[3] ?? 1), bm)];
     if (fc) s.push(`${f(fc[0])} ${f(fc[1])} ${f(fc[2])} rg`);
     if (sc) {
-      const round = p.shape === 'line' || p.shape === 'path' || p.dash === 'dot' || p.dash === 'dashdot';
-      s.push(`${f(sc[0])} ${f(sc[1])} ${f(sc[2])} RG`, `${f(p.strokeWidth)} w`, `${round ? 1 : 0} J`, '1 j');
+      const cap = strokeCap(p), join = p.join ?? 'round';
+      s.push(`${f(sc[0])} ${f(sc[1])} ${f(sc[2])} RG`, `${f(p.strokeWidth)} w`, `${cap === 'round' ? 1 : cap === 'square' ? 2 : 0} J`, `${join === 'miter' ? 0 : join === 'round' ? 1 : 2} j`);
       if (p.dash && p.dash !== 'solid') s.push(`[${dashPattern(p.dash, p.strokeWidth).map(f).join(' ')}] 0 d`);
     }
-    s.push(path, fc && sc ? (p.shape === 'custom' ? 'B*' : 'B') : fc ? (p.shape === 'custom' ? 'f*' : 'f') : 'S', 'Q');
+    s.push(path, fc && sc ? (p.shape === 'custom' ? 'B*' : 'B') : fc ? (p.shape === 'custom' ? 'f*' : 'f') : 'S');
+    // puntas de flecha: triángulos rellenos del color del trazo
+    const heads = arrowHeads(p);
+    if (heads.length && sc) { s.push('[] 0 d', `${f(sc[0])} ${f(sc[1])} ${f(sc[2])} rg`, gs(op * sc[3], op * sc[3], bm)); for (const t of heads) s.push(t.map(([x, y], i) => `${f(x)} ${f(y)} ${i ? 'l' : 'm'}`).join(' ') + ' h f'); }
+    s.push('Q');
     ops.push(s.join('\n'));
     return true;
   };

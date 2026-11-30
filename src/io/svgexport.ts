@@ -4,7 +4,7 @@
 // de fusión propios, estilos de capa, textos deformados o con varios estilos…) se guarda como imagen, y se dice cuáles.
 
 import type { EditorDocument } from '../core/document';
-import { GroupLayer, ShapeLayer, TextLayer, AdjustmentLayer, isRaster, hasStyles, shapeOutline, dashPattern, type Layer, type PathSink, type PathPoint } from '../core/layers';
+import { GroupLayer, ShapeLayer, TextLayer, AdjustmentLayer, isRaster, hasStyles, shapeOutline, dashPattern, strokeCap, arrowHeads, type Layer, type PathSink, type PathPoint } from '../core/layers';
 import { renderComposite } from '../core/compositor';
 import { contentBounds, ctx2d, makeCanvas } from '../core/canvas';
 import { shapeD } from '../core/customshapes';
@@ -92,18 +92,22 @@ export function documentSVG(d: EditorDocument, o: SvgOptions = {}): SvgExport {
   };
   const needsBelow = (l: Layer) => l.visible && ((l.kind === 'adjust' && !isFill(l)) || l.clip || (!normalBlend(l.blendMode) && !CSS_BLEND.has(l.blendMode)));
   const shapeSvg = (l: ShapeLayer): string | null => {
-    const p = l.props;
-    const stroke = p.stroke ? ` stroke="${p.stroke}" stroke-width="${n(p.strokeWidth)}" stroke-linejoin="round"${p.dash && p.dash !== 'solid' ? ` stroke-dasharray="${dashPattern(p.dash, p.strokeWidth).map(n).join(' ')}"${p.dash !== 'dash' ? ' stroke-linecap="round"' : ''}` : ''}` : '';
-    if (p.shape === 'line') return `<path d="M${n(p.x0)} ${n(p.y0)} L${n(p.x1)} ${n(p.y1)}" fill="none" stroke="${p.stroke ?? p.fill ?? '#000'}" stroke-width="${n(p.strokeWidth)}" stroke-linecap="round"${p.dash && p.dash !== 'solid' ? ` stroke-dasharray="${dashPattern(p.dash, p.strokeWidth).map(n).join(' ')}"` : ''}${attrs(l)}/>`;
+    const p = l.props, cap = strokeCap(p), join = p.join ?? 'round';
+    const dash = p.dash && p.dash !== 'solid' ? ` stroke-dasharray="${dashPattern(p.dash, p.strokeWidth).map(n).join(' ')}"` : '';
+    const strokeAttrs = (c: string) => ` stroke="${c}" stroke-width="${n(p.strokeWidth)}" stroke-linejoin="${join}"${cap !== 'butt' ? ` stroke-linecap="${cap}"` : ''}${dash}`;
+    // las puntas de flecha van como triángulos del color del trazo, junto a la línea, en un grupo con la opacidad de la capa
+    const heads = arrowHeads(p).map(t => `<path d="M${t.map(([x, y]) => `${n(x)} ${n(y)}`).join(' L')} Z" fill="${p.stroke ?? p.fill ?? '#000'}"/>`);
+    const wrap = (el: string) => heads.length ? `<g${attrs(l)}>${el}${heads.join('')}</g>` : el.replace('/>', `${attrs(l)}/>`);
+    if (p.shape === 'line') return wrap(`<path d="M${n(p.x0)} ${n(p.y0)} L${n(p.x1)} ${n(p.y1)}" fill="none"${strokeAttrs(p.stroke ?? p.fill ?? '#000')}/>`);
     if (p.shape === 'custom') {
       const dd = p.customD ?? shapeD(p.custom ?? ''); if (!dd) return null;
       const x = Math.min(p.x0, p.x1), y = Math.min(p.y0, p.y1), w = Math.abs(p.x1 - p.x0), h = Math.abs(p.y1 - p.y0);
       // la forma de la biblioteca está en una caja de 100 × 100 y se estira a la de la capa (el trazo no se estira)
-      return `<path d="${esc(dd)}" transform="matrix(${n(w / 100)} 0 0 ${n(h / 100)} ${n(x)} ${n(y)})" fill="${p.fill ?? 'none'}" fill-rule="evenodd"${stroke ? stroke + ' vector-effect="non-scaling-stroke"' : ''}${attrs(l)}/>`;
+      return `<path d="${esc(dd)}" transform="matrix(${n(w / 100)} 0 0 ${n(h / 100)} ${n(x)} ${n(y)})" fill="${p.fill ?? 'none'}" fill-rule="evenodd"${p.stroke ? strokeAttrs(p.stroke) + ' vector-effect="non-scaling-stroke"' : ''}${attrs(l)}/>`;
     }
     const rec = new SvgPath(); shapeOutline(p, rec);
     const open = p.shape === 'path' && !p.path?.closed;
-    return `<path d="${rec}" fill="${open ? 'none' : p.fill ?? 'none'}"${stroke}${p.shape === 'path' && p.stroke ? ' stroke-linecap="round"' : ''}${attrs(l)}/>`;
+    return wrap(`<path d="${rec}" fill="${open ? 'none' : p.fill ?? 'none'}"${p.stroke ? strokeAttrs(p.stroke) : ''}/>`);
   };
   const textSvg = (l: TextLayer): string => {
     const p = l.props, L = l.layout(), lh = L.lh, po = (l as any).paraOffsets(L.lines) as { off: number[] };

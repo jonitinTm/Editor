@@ -661,6 +661,33 @@ export interface ShapeProps {
   radius: number;
   /** Estilo del trazo: continuo, discontinuo o punteado. */
   dash?: 'solid' | 'dash' | 'dot' | 'dashdot';
+  /** Extremos y esquinas del trazo (como en Illustrator); sin valor, los de siempre. */
+  cap?: 'butt' | 'round' | 'square';
+  join?: 'miter' | 'round' | 'bevel';
+  /** Puntas de flecha en las líneas y los trazados abiertos. */
+  arrowStart?: boolean; arrowEnd?: boolean;
+}
+/** Extremo del trazo que se usa (el elegido o el de siempre según la forma y el tipo de línea). */
+export function strokeCap(p: ShapeProps): CanvasLineCap {
+  return p.cap ?? (p.shape === 'line' || p.shape === 'path' || p.dash === 'dot' || p.dash === 'dashdot' ? 'round' : 'butt');
+}
+/** Puntas de flecha (triángulos) de una línea o un trazado abierto, orientadas según la dirección del final. */
+export function arrowHeads(p: ShapeProps): [number, number][][] {
+  if (!(p.arrowStart || p.arrowEnd) || !p.stroke && p.shape !== 'line') return [];
+  let a: { x: number; y: number }, a2: { x: number; y: number }, b: { x: number; y: number }, b2: { x: number; y: number };
+  if (p.shape === 'line') { a = { x: p.x0, y: p.y0 }; a2 = { x: p.x1, y: p.y1 }; b = a2; b2 = a; }
+  else if (p.shape === 'path' && p.path && !p.path.closed && p.path.pts.length > 1) {
+    const P = p.path.pts, f = P[0], l = P[P.length - 1];
+    a = f; a2 = Math.hypot(f.ox - f.x, f.oy - f.y) > 0.5 ? { x: f.ox, y: f.oy } : P[1];
+    b = l; b2 = Math.hypot(l.ix - l.x, l.iy - l.y) > 0.5 ? { x: l.ix, y: l.iy } : P[P.length - 2];
+  } else return [];
+  const size = Math.max(6, p.strokeWidth * 3.2), out: [number, number][][] = [];
+  const head = (tip: { x: number; y: number }, from: { x: number; y: number }) => {
+    const dx = tip.x - from.x, dy = tip.y - from.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux, bx = tip.x - ux * size, by = tip.y - uy * size;
+    out.push([[tip.x + ux * p.strokeWidth * 0.5, tip.y + uy * p.strokeWidth * 0.5], [bx + nx * size * 0.55, by + ny * size * 0.55], [bx - nx * size * 0.55, by - ny * size * 0.55]]);
+  };
+  if (p.arrowStart) head(a, a2); if (p.arrowEnd) head(b, b2);
+  return out;
 }
 /** Patrón de guiones del trazo según su grosor. */
 export function dashPattern(dash: ShapeProps['dash'], w: number): number[] {
@@ -704,12 +731,15 @@ export class ShapeLayer extends RasterLayer {
       ctx.restore(); this.touch(); return;
     }
     shapeOutline(p, ctx);
-    if (p.shape === 'path') ctx.lineCap = 'round';
-    if (p.shape === 'line') { ctx.strokeStyle = p.stroke ?? p.fill ?? '#000'; ctx.lineWidth = p.strokeWidth; ctx.lineCap = 'round'; ctx.setLineDash(dashPattern(p.dash, p.strokeWidth)); ctx.stroke(); }
+    const cap = strokeCap(p), join = p.join ?? 'round';
+    if (p.shape === 'line') { ctx.strokeStyle = p.stroke ?? p.fill ?? '#000'; ctx.lineWidth = p.strokeWidth; ctx.lineCap = cap; ctx.setLineDash(dashPattern(p.dash, p.strokeWidth)); ctx.stroke(); }
     else {
       if (p.fill) { ctx.fillStyle = p.fill; ctx.fill(); }
-      if (p.stroke) { ctx.strokeStyle = p.stroke; ctx.lineWidth = p.strokeWidth; ctx.setLineDash(dashPattern(p.dash, p.strokeWidth)); if (p.dash === 'dot' || p.dash === 'dashdot') ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); }
+      if (p.stroke) { ctx.strokeStyle = p.stroke; ctx.lineWidth = p.strokeWidth; ctx.setLineDash(dashPattern(p.dash, p.strokeWidth)); ctx.lineCap = cap; ctx.lineJoin = join; ctx.stroke(); }
     }
+    // puntas de flecha (rellenas con el color del trazo)
+    const heads = arrowHeads(p);
+    if (heads.length) { ctx.setLineDash([]); ctx.fillStyle = p.stroke ?? p.fill ?? '#000'; for (const t of heads) { ctx.beginPath(); t.forEach(([hx, hy], i) => i ? ctx.lineTo(hx, hy) : ctx.moveTo(hx, hy)); ctx.closePath(); ctx.fill(); } }
     ctx.restore();
     this.touch();
   }
