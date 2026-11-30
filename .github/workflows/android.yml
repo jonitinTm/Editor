@@ -122,6 +122,7 @@ jobs:
             adb logcat -c
             adb shell am start -W -n io.github.jonitintm.photocap/.MainActivity
             sleep 25
+            adb shell screencap -p /sdcard/arranque.png && adb pull /sdcard/arranque.png arranque.png
             adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
             echo "--- proceso vivo:"; adb shell pidof io.github.jonitintm.photocap || echo "NO ESTA EN MARCHA"
             adb shell input keyevent 4; sleep 3
@@ -129,9 +130,16 @@ jobs:
             echo "--- cierres y errores:"; adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: |Capacitor/Console.*(Error|error)|Uncaught" | head -30 || true
             echo "--- consola de la web:"; adb logcat -d -s Capacitor/Console:* | tail -20 || true
             adb shell screencap -p /sdcard/inicio.png && adb pull /sdcard/inicio.png inicio.png
+      - name: Leer la pantalla (OCR de las capturas)
+        if: always()
+        run: |
+          sudo apt-get install -y -qq tesseract-ocr >/dev/null 2>&1 || true
+          for f in arranque.png inicio.png; do echo "=== $f"; [ -f "$f" ] && tesseract "$f" - 2>/dev/null | grep -v '^\s*$' | head -40; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: photocap-emulador-captura
-          path: inicio.png
+          path: |
+            arranque.png
+            inicio.png
           retention-days: 14
