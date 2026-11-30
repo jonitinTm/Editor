@@ -1,3 +1,4 @@
+import { LOGO_PNG } from './brandlogo';
 // Iconos propios dibujados en SVG (trazos simples, 24×24).
 
 const S = (body: string, extra = '') =>
@@ -158,7 +159,8 @@ export const ICONS: Record<string, string> = {
   lassoFill: S('<path d="M12 4c5 0 8.500 2.200 8.500 5.200S17 14.500 12 14.500 3.500 12.300 3.500 9.200 7 4 12 4z" fill="currentColor" fill-opacity=".45"/><path d="M6 13.500c-1 1.500-.5 3 1 3.500 1.200.4 1.500 1.500.8 3"/>'),
   menu: S('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   plus: S('<path d="M12 5v14M5 12h14"/>'),
-  logo: `<svg viewBox="76 80 360 268" width="26" height="20"><defs><linearGradient id="pcsBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2e36"/><stop offset="1" stop-color="#131417"/></linearGradient><linearGradient id="pcsO" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc857"/><stop offset="1" stop-color="#f5841f"/></linearGradient><linearGradient id="pcsB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6aaeff"/><stop offset="1" stop-color="#2d6ae0"/></linearGradient><radialGradient id="pcsL" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#7fb8ff"/><stop offset=".6" stop-color="#2d6ae0"/><stop offset="1" stop-color="#173a80"/></radialGradient></defs><g><path d="M256 168l176 88-176 88-176-88z" fill="#2d6ae0" opacity=".42"/><path d="M256 140l176 88-176 88-176-88z" fill="url(#pcsB)"/><path d="M256 84l176 88-176 88-176-88z" fill="url(#pcsO)"/><ellipse cx="256" cy="172" rx="62" ry="46" fill="#17181c"/><ellipse cx="256" cy="172" rx="38" ry="28" fill="url(#pcsL)"/><ellipse cx="244" cy="163" rx="10" ry="7.5" fill="#fff" opacity=".9"/></g></svg>`,
+  // el logo de Photocap (imagen generada desde docs/logo/photocap-logo.png con scripts/brand.cjs)
+  logo: `<img class="pc-logo" src="${LOGO_PNG}" alt="" draggable="false">`,
 };
 
 export function icon(name: string): string { return ICONS[name] ?? ''; }
