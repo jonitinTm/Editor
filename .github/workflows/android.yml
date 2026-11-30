@@ -123,13 +123,15 @@ jobs:
             adb shell am start -W -n io.github.jonitintm.photocap/.MainActivity
             sleep 25
             adb shell screencap -p /sdcard/arranque.png && adb pull /sdcard/arranque.png arranque.png
-            adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40
             echo "--- proceso vivo:"; adb shell pidof io.github.jonitintm.photocap || echo "NO ESTA EN MARCHA"
-            adb shell input keyevent 4; sleep 3
-            echo "--- tras Atrás:"; adb shell pidof io.github.jonitintm.photocap || echo "cerrada"
-            echo "--- cierres y errores:"; adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: |Capacitor/Console.*(Error|error)|Uncaught" | head -30 || true
-            echo "--- consola de la web:"; adb logcat -d -s Capacitor/Console:* | tail -20 || true
+            adb shell input keyevent 4; sleep 4
+            echo "--- 1.er Atrás (con el selector de idioma abierto: debe cerrarlo y seguir en la app):"; adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"
+            sleep 20
             adb shell screencap -p /sdcard/inicio.png && adb pull /sdcard/inicio.png inicio.png
+            adb shell input keyevent 4; sleep 4
+            echo "--- 2.º Atrás (sin nada abierto: la app pasa a segundo plano, sin cerrarse):"; adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"; adb shell pidof io.github.jonitintm.photocap || echo "cerrada"
+            echo "--- cierres:"; adb logcat -d | grep -E "FATAL EXCEPTION|E AndroidRuntime" | head -30 || true
+            echo "--- anuncios:"; adb logcat -d | grep -iE "Ads\s*:|admob" | grep -viE "dynamite|chimera" | tail -15 || true
       - name: Leer la pantalla (OCR de las capturas)
         if: always()
         run: |

@@ -10,6 +10,7 @@
 //   desde Ajustes se puede cambiar («Opciones de privacidad de los anuncios»).
 
 import { isPro, onProChange } from './pro';
+import { OVERLAYS } from './native';
 
 export interface AdsBridge {
   /** Consentimiento (UMP) e inicio de AdMob. canRequestAds: si se pueden pedir anuncios; privacyOptions: si hay que ofrecer el botón para cambiar el consentimiento. */
@@ -37,7 +38,7 @@ export function adAllowedNow(): boolean {
   if (document.visibilityState !== 'visible') return false;
   const w = document.querySelector<HTMLElement>('.welcome');
   if (!w || w.style.display === 'none' || !w.offsetParent) return false;
-  if (document.querySelector('.modal-overlay, .menu.open, .mm-sheet, .recover-busy')) return false;
+  if (document.querySelector(OVERLAYS + ', .recover-busy')) return false;
   return true;
 }
 

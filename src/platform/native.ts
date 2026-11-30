@@ -56,8 +56,21 @@ export async function nativeSave(blob: Blob, filename: string): Promise<void> {
 /** Qué hace el botón «Atrás»: cerrar lo que esté encima (ventana, menú); con trabajo sin guardar, la primera vez solo
  *  avisa; si no, la app pasa a segundo plano (no se cierra: Android la conserva y la copia de recuperación ya está hecha). */
 let lastBack = 0;
+/** Todo lo que se abre encima y se cierra con Esc: ventanas, menús, guías, buscador, selector de idioma, color rápido… */
+export const OVERLAYS = '.modal-overlay, .menu.open, .mm-overlay, .first-lang-ov, .tt-overlay, .cmd-overlay, .color-pop';
+/** Lo que está encima de todo (el último que se abrió), o null. */
+export function topOverlay(): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>(OVERLAYS)].filter(e => e.isConnected && getComputedStyle(e).display !== 'none');
+  return all.pop() ?? null;
+}
+/** Cierra lo de arriba con Esc sobre ello (o su campo activo): así lo recibe quien escucha en el propio elemento y también el documento. */
+export function closeTop() {
+  const top = topOverlay(), act = document.activeElement as HTMLElement | null;
+  const target = top && act && top.contains(act) ? act : top ?? document.body;
+  target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+}
 export function backAction(unsaved: boolean, now = Date.now()): 'close' | 'confirm' | 'exit' {
-  if (document.querySelector('.modal-overlay, .menu.open, .mm-sheet')) return 'close';
+  if (topOverlay()) return 'close';
   if (unsaved && now - lastBack > 2500) { lastBack = now; return 'confirm'; }
   return 'exit';
 }
@@ -69,7 +82,7 @@ export async function setupNative(o: { autosave: () => void; hasUnsaved: () => b
 
   App.addListener('backButton', () => {
     const a = backAction(o.hasUnsaved());
-    if (a === 'close') { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
+    if (a === 'close') { closeTop(); return; }
     o.autosave();
     if (a === 'confirm') { o.toast('Pulsa «Atrás» otra vez para salir. Tu trabajo queda en la copia de recuperación.'); return; }
     App.minimizeApp();
