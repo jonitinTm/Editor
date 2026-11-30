@@ -1,5 +1,6 @@
 // Diálogos concretos: nuevo documento, exportar, tamaños, filtros, niveles, curvas…
 import { LANGS, lang, setLang, t as tr } from '../i18n/i18n';
+import { isNative } from '../platform/native';
 
 import { app } from './app';
 import { h, numberSlider } from './dom';
@@ -619,9 +620,9 @@ export function aboutDialog() {
     body: [
       h('p', {}, h('b', {}, 'Photocap'), ' — editor de imágenes por capas que funciona en tu navegador.'),
       h('p', {}, 'Todo se procesa en tu equipo: tus imágenes no se envían a ningún servidor.'),
-      h('p', {}, 'Funciona sin conexión una vez abierto y se puede instalar como aplicación desde el navegador.'),
+      h('p', {}, __NATIVE__ && isNative() ? 'Funciona sin conexión, salvo lo que se descarga de internet cuando lo pides (modelos de IA, tipografías) y los anuncios de la versión gratuita.' : 'Funciona sin conexión una vez abierto y se puede instalar como aplicación desde el navegador.'),
       h('p', {}, h('a', { href: './privacidad.html', target: '_blank', rel: 'noopener' }, 'Política de privacidad'), ' · ', h('a', { href: '#', onclick: (e: Event) => { e.preventDefault(); thirdPartyDialog(); } }, 'Licencias de terceros')),
-      h('p', { class: 'hint' }, `Versión 1.0 · ${typeof __BUILD_DATE__ !== 'undefined' ? __BUILD_DATE__ : ''}`),
+      h('p', { class: 'hint' }, `${tr('Versión')} ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : ''} · ${typeof __BUILD_DATE__ !== 'undefined' ? __BUILD_DATE__ : ''}`),
     ],
   });
 }
@@ -639,7 +640,9 @@ export function privacyDialog() {
     title: 'Privacidad', cancelLabel: null, okLabel: 'Cerrar', width: 440,
     body: [
       h('p', {}, h('b', {}, 'Tus imágenes no salen de tu dispositivo.'), ' Se editan aquí mismo, también con la inteligencia artificial.'),
-      h('p', {}, 'Sin cuentas, sin publicidad, sin cookies de seguimiento y sin estadísticas de uso.'),
+      __NATIVE__ && isNative()
+        ? h('p', {}, 'Sin cuentas ni estadísticas de uso. La versión gratuita de Android muestra un anuncio de Google AdMob solo en la pantalla de inicio (nunca mientras editas); AdMob puede usar el identificador de publicidad del dispositivo según el consentimiento que des. Photocap Pro quita los anuncios.')
+        : h('p', {}, 'Sin cuentas, sin publicidad, sin cookies de seguimiento y sin estadísticas de uso.'),
       h('p', {}, 'Solo se descarga de internet lo necesario: las tipografías (Google Fonts) y, la primera vez que usas la IA, su motor y sus modelos. En esas descargas no va ninguna imagen tuya.'),
       h('p', {}, 'Tus preferencias y la copia de seguridad automática se guardan en este navegador; puedes borrarlas desde sus ajustes («Borrar datos del sitio»).'),
       h('p', {}, h('a', { href: './privacidad.html', target: '_blank', rel: 'noopener' }, 'Leer la política de privacidad completa')),

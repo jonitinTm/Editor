@@ -22,19 +22,37 @@ const uids = new WeakMap<EditorDocument, string>();
 const lastStep = new WeakMap<EditorDocument, unknown>();
 const uid = (d: EditorDocument) => { if (!uids.has(d)) uids.set(d, Date.now().toString(36) + Math.random().toString(36).slice(2, 8)); return uids.get(d)!; };
 
-/** Guarda los documentos con cambios desde la última copia. */
-export async function autosave(docs: EditorDocument[]) {
+/** Aviso (una vez por documento) cuando no se ha podido hacer la copia: lo pone la interfaz. */
+let warn: ((msg: string) => void) | null = null;
+export function setAutosaveWarning(f: typeof warn) { warn = f; }
+const warned = new WeakSet<EditorDocument>();
+const lastBig = new WeakMap<EditorDocument, number>();
+/** Píxeles × capas a partir de los que la copia se hace cada 2 minutos (y al salir) en vez de cada 15 s; por encima
+ *  del máximo no cabe con seguridad en el almacenamiento y se pide guardar a mano. */
+const BIG = 120e6, HUGE = 1500e6, BIG_EVERY = 120_000;
+
+/** Guarda los documentos con cambios desde la última copia. Con `now` (la app pasa a segundo plano) no espera. */
+export async function autosave(docs: EditorDocument[], now = false) {
   for (const d of docs) {
     if (d.embedded || !d.modified) continue;
     const step = d.history.steps[d.history.index];
     if (lastStep.get(d) === step) continue;
-    if (d.width * d.height * d.allLayers().length > 120e6) continue; // demasiado grande para copiarlo cada poco
+    const size = d.width * d.height * d.allLayers().length;
+    if (size > HUGE) {
+      if (!warned.has(d)) { warned.add(d); warn?.(`«${d.name}» es demasiado grande para la copia de recuperación automática: guárdalo con Archivo › Guardar (Ctrl+S)`); }
+      continue;
+    }
+    // documentos grandes: copia menos a menudo (cuesta más), pero nunca se dejan sin copia
+    if (size > BIG && !now && Date.now() - (lastBig.get(d) ?? 0) < BIG_EVERY) continue;
     try {
       // imágenes como archivos binarios y solo se codifican las capas que han cambiado (antes: todo a texto, cada vez)
       const data = await autosaveData(d);
       await tx('readwrite', s => s.put({ name: d.name, date: Date.now(), size: `${d.width} × ${d.height}`, data }, uid(d)));
-      lastStep.set(d, step);
-    } catch { /* sin espacio o almacenamiento no disponible */ }
+      lastStep.set(d, step); lastBig.set(d, Date.now());
+    } catch {
+      // sin espacio o almacenamiento no disponible: se avisa una vez (antes se callaba)
+      if (!warned.has(d)) { warned.add(d); warn?.(`No se ha podido hacer la copia de recuperación de «${d.name}» (¿falta espacio?). Guárdalo con Archivo › Guardar (Ctrl+S)`); }
+    }
   }
 }
 export async function forget(d: EditorDocument) { try { await tx('readwrite', s => s.delete(uid(d))); lastStep.delete(d); } catch { /* */ } }

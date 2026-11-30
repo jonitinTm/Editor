@@ -1,6 +1,7 @@
 // Abrir imágenes y proyectos, exportar y guardar. Todo ocurre en el
 // navegador: nada se envía a ningún servidor.
 
+import { isNative } from '../platform/native';
 import { maxCanvasPixels } from '../core/polyfills';
 import { readExif, readExifRaw } from './exif';
 import { EditorDocument } from '../core/document';
@@ -220,6 +221,8 @@ async function docFromData(data: ProjFile): Promise<EditorDocument> {
 /** Guarda un archivo. Usa el diálogo "Guardar como" del sistema si el navegador lo permite. */
 export async function saveBlob(blob: Blob, filename: string, handle?: any): Promise<any> {
   const w = window as any;
+  // App de Android: el WebView no guarda las descargas; se usa el «Guardar como» del sistema
+  if (__NATIVE__ && isNative()) { await (await import('../platform/native')).nativeSave(blob, filename); return null; }
   if (handle) {
     const wr = await handle.createWritable(); await wr.write(blob); await wr.close(); return handle;
   }

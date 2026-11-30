@@ -1,0 +1,91 @@
+// Integración con la app de Android (Capacitor). En la web nada de esto se carga: isNative() es falso y el resto del
+// módulo solo se importa cuando la app corre dentro de Android.
+//
+// - Guardar archivos: el WebView de Android no guarda las descargas de la web, así que se usa el diálogo «Guardar como»
+//   del sistema (plugin propio PhotocapFiles, ver android/.../SaveFilePlugin.java), escribiendo por trozos.
+// - Botón «Atrás»: cierra primero lo que esté abierto (ventana, menú); nunca cierra la app de golpe con trabajo sin
+//   guardar.
+// - Ciclo de vida: al pasar a segundo plano se hace la copia de recuperación al momento.
+// - Enlaces: los de otras webs se abren en el navegador; la política de privacidad, en su página pública.
+
+export const PUBLIC_SITE = 'https://jonitintm.github.io/Editor/';
+
+/** ¿Corre dentro de la app de Android? (Capacitor inyecta window.Capacitor antes de cargar la web) */
+export function isNative(): boolean {
+  if (typeof __NATIVE__ !== 'undefined' && !__NATIVE__) return false; // versión de un solo archivo: nunca
+  try { return !!(window as any).Capacitor?.isNativePlatform?.(); } catch { return false; }
+}
+
+type FilesPlugin = {
+  create(o: { name: string; mime: string }): Promise<{ id: string }>;
+  write(o: { id: string; data: string }): Promise<void>;
+  close(o: { id: string }): Promise<{ uri: string }>;
+  abort(o: { id: string }): Promise<void>;
+};
+let files: FilesPlugin | null = null;
+async function filesPlugin(): Promise<FilesPlugin> {
+  if (!files) { const { registerPlugin } = await import('@capacitor/core'); files = registerPlugin<FilesPlugin>('PhotocapFiles'); }
+  return files;
+}
+/** Solo para las pruebas automáticas (plugin simulado). */
+export const __setFilesPlugin = (f: FilesPlugin | null) => { files = f; };
+const CHUNK = 3 * 1024 * 1024; // 3 MB por trozo (4 MB en base64): no llena la memoria con archivos grandes
+function base64(b: Blob): Promise<string> {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => { const s = String(r.result); res(s.slice(s.indexOf(',') + 1)); }; r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+}
+
+/** Guarda con el diálogo del sistema. Si se cancela, lanza AbortError (como el «Guardar como» de la web). */
+export async function nativeSave(blob: Blob, filename: string): Promise<void> {
+  const p = await filesPlugin();
+  let id: string;
+  try { ({ id } = await p.create({ name: filename, mime: blob.type || 'application/octet-stream' })); }
+  catch (e: any) {
+    if (e?.code === 'CANCELLED' || /cancel/i.test(String(e?.message))) throw new DOMException('Cancelado', 'AbortError');
+    throw e;
+  }
+  try {
+    for (let i = 0; i < blob.size; i += CHUNK) await p.write({ id, data: await base64(blob.slice(i, i + CHUNK)) });
+    await p.close({ id });
+  } catch (e) {
+    // a medias: se borra el archivo incompleto para que no parezca bueno
+    try { await p.abort({ id }); } catch { /* */ }
+    throw e;
+  }
+}
+
+/** Qué hace el botón «Atrás»: cerrar lo que esté encima (ventana, menú); con trabajo sin guardar, la primera vez solo
+ *  avisa; si no, la app pasa a segundo plano (no se cierra: Android la conserva y la copia de recuperación ya está hecha). */
+let lastBack = 0;
+export function backAction(unsaved: boolean, now = Date.now()): 'close' | 'confirm' | 'exit' {
+  if (document.querySelector('.modal-overlay, .menu.open, .mm-sheet')) return 'close';
+  if (unsaved && now - lastBack > 2500) { lastBack = now; return 'confirm'; }
+  return 'exit';
+}
+
+/** Se llama al arrancar, solo dentro de Android. */
+export async function setupNative(o: { autosave: () => void; hasUnsaved: () => boolean; toast: (m: string, k?: string) => void }) {
+  document.documentElement.classList.add('native-app');
+  const { App } = await import('@capacitor/app');
+
+  App.addListener('backButton', () => {
+    const a = backAction(o.hasUnsaved());
+    if (a === 'close') { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
+    o.autosave();
+    if (a === 'confirm') { o.toast('Pulsa «Atrás» otra vez para salir. Tu trabajo queda en la copia de recuperación.'); return; }
+    App.minimizeApp();
+  });
+  // a segundo plano: copia de recuperación al momento (Android puede cerrar la app sin avisar)
+  App.addListener('pause', () => o.autosave());
+  App.addListener('appStateChange', s => { if (!s.isActive) o.autosave(); });
+
+  // Enlaces que abren otra ventana: en Android se abren en el navegador (las páginas propias, en la web pública)
+  document.addEventListener('click', e => {
+    const a = (e.target as HTMLElement).closest?.('a[target="_blank"]') as HTMLAnchorElement | null;
+    if (!a || !a.href) return;
+    e.preventDefault();
+    const u = new URL(a.href, location.href);
+    const ext = u.origin === location.origin ? new URL(u.pathname.replace(/^\/+/, ''), PUBLIC_SITE).href : u.href;
+    // Capacitor abre en el navegador del sistema las direcciones que no son de la app
+    window.location.href = ext;
+  }, true);
+}

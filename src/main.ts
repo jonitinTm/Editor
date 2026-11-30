@@ -1,4 +1,5 @@
 import { contentBounds } from './core/canvas';
+import { isNative } from './platform/native';
 import './core/polyfills';
 import { prefs, applyPrefs, fmtUnit } from './ui/prefs';
 applyPrefs();
@@ -510,14 +511,20 @@ window.addEventListener('beforeunload', e => {
   if (app.docs.some(d => d.modified)) { e.preventDefault(); e.returnValue = ''; }
 });
 
-// En la web (https) se registra un service worker para poder usar Editor sin conexión
-if ((location.protocol === 'https:' || location.hostname === 'localhost') && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+// En la web (https) se registra un service worker para poder usar Editor sin conexión. En la app de Android no hace
+// falta (todo va dentro de la app) y podría servir una versión vieja después de actualizar.
+if (!isNative() && (location.protocol === 'https:' || location.hostname === 'localhost') && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+// App de Android: guardar con el diálogo del sistema, botón Atrás, ciclo de vida, Photocap Pro y anuncios
+if (__NATIVE__ && isNative()) import('./platform/boot').then(m => m.bootNative(() => (app as any).debug.autosave?.())).catch(e => console.warn(e));
+// pruebas automáticas (solo en la web): módulos de compra y anuncios con Google Play simulado
+else (app as any).debug.platform = () => import('./platform/testhooks');
 
 // ---- Guardado automático y recuperación ---------------------------------------------------
-import('./io/autosave').then(async ({ autosave, listSaved, restoreSaved, removeSaved }) => {
+import('./io/autosave').then(async ({ autosave, listSaved, restoreSaved, removeSaved, setAutosaveWarning }) => {
+  setAutosaveWarning(m => app.toast(m, 'warn'));
   setInterval(() => { if (prefs.autosave) autosave(app.docs); }, 15000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && prefs.autosave) autosave(app.docs); });
-  (app as any).debug.autosave = () => autosave(app.docs);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && prefs.autosave) autosave(app.docs, true); });
+  (app as any).debug.autosave = () => autosave(app.docs, true);
   const saved = await listSaved();
   if (!saved.length) return;
   const box = h('div', { class: 'recover' }, h('b', {}, 'Trabajo sin guardar de una sesión anterior'));

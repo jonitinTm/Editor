@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.jonitintm.photocap",
+  "appName": "Photocap",
+  "webDir": "web-build",
+  "loggingBehavior": "none",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false,
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

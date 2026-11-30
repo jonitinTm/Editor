@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <!-- Identificador de la app en AdMob: sale de admobAppId (gradle.properties o -PadmobAppId=…).
+             En las compilaciones de prueba, si no se ha puesto, se usa el identificador de ejemplo que publica Google
+             para pruebas; una compilación de publicación sin el identificador real no se genera (ver app/build.gradle). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permisos (los mínimos):
+         - INTERNET: anuncios, compra de Pro y descarga opcional de modelos de IA y fuentes (siempre con aviso previo).
+         - RECORD_AUDIO y MODIFY_AUDIO_SETTINGS: grabar sonido en el estudio de sonido; Android lo pregunta solo
+           cuando el usuario pulsa «Grabar». Nada se graba ni se envía sin esa acción.
+         - BILLING y AD_ID los añaden las bibliotecas de Google Play Billing y de anuncios.
+         No se pide acceso al almacenamiento: abrir usa el selector de archivos del sistema y guardar, el diálogo
+         «Guardar como» de Android (solo se accede al archivo que elige el usuario). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- el micrófono no es obligatorio: la app se puede instalar en dispositivos sin él -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+</manifest>

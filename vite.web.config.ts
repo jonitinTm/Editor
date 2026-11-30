@@ -7,5 +7,7 @@ import base from './vite.config';
 export default defineConfig({
   ...base,
   plugins: [],
+  // la web (y la app de Android, que usa esta misma compilación) lleva el código de Android en partes aparte
+  define: { ...base.define, __NATIVE__: 'true' },
   build: { outDir: '../web-build', emptyOutDir: true, target: 'es2020', assetsDir: 'assets', modulePreload: { polyfill: false } },
 });

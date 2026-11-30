@@ -1,4 +1,5 @@
 // Catálogo de acciones: cada una tiene nombre, atajo y qué hace.
+import { isNative } from '../platform/native';
 import { assist, setAssist } from '../tools/assist';
 import { t as tr } from '../i18n/i18n';
 import '../filters/matchsrc';
@@ -471,6 +472,8 @@ export const ACTIONS: Action[] = [
   { id: 'shortcuts', label: 'Lista de atajos de teclado', run: () => dlg.shortcutsDialog(shortcutList()) },
   { id: 'about', label: 'Acerca de Photocap', run: dlg.aboutDialog },
   { id: 'privacy', label: 'Privacidad', run: dlg.privacyDialog },
+  // solo en la app de Android (en la web no hay anuncios ni compras)
+  ...(__NATIVE__ && isNative() ? [{ id: 'photocapPro', label: 'Photocap Pro (quitar anuncios)…', run: () => { import('../platform/proui').then(m => m.proDialog()); } }] : []),
 ];
 
 // Ajustes y filtros desde el registro

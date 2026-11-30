@@ -43,38 +43,8 @@ Hay dos soluciones:
   sencillo y además da una dirección con tu marca.
 - Publicar la web en un repositorio llamado `<usuario>.github.io`, de modo que la app quede en la raíz.
 
-## 2. Google Play (app de Android a partir de la web)
+## 2. Google Play
 
-La forma más directa es una **Trusted Web Activity (TWA)**: una app de Android que muestra la web a pantalla completa.
-Las actualizaciones de la web llegan solas, sin subir una versión nueva a la tienda.
-
-1. **Cuenta de desarrollador** en Google Play Console. Tiene un pago único y exige verificar tu identidad.
-   - Las cuentas personales nuevas tienen que hacer una **prueba cerrada** antes de publicar para todo el mundo. Según
-     las normas actuales, son al menos 12 personas durante 14 días.
-2. **Generar la app.** En [PWABuilder](https://www.pwabuilder.com), pon la dirección de la web, elige *Android* y
-   descarga el paquete.
-   - Usa como *package id* algo como `com.tunombre.editor`.
-   - Guarda **muy bien** la clave de firma que genera: sin ella no podrás actualizar la app nunca.
-   - Alternativa por línea de comandos: Bubblewrap (`npx @bubblewrap/cli init --manifest https://…/manifest.webmanifest`).
-3. **Vincular web y app.** PWABuilder te da un `assetlinks.json`. Súbelo a `/.well-known/assetlinks.json` en la raíz
-   de tu dominio.
-   - Si usas Play App Signing, añade también la huella SHA-256 que aparece en Play Console (*Integridad de la app*).
-4. **Subir el `.aab`** a Play Console y rellenar la ficha:
-   - Icono 512×512: `public/icon-512.png`.
-   - Gráfico destacado 1024×500: `docs/play-store/grafico-destacado.png`.
-   - Capturas de móvil y de tableta: `docs/play-store/`.
-   - URL de la política de privacidad: `https://<tu-dominio>/privacidad.html`.
-5. **Formulario «Seguridad de los datos».** Con la app tal como está, la respuesta es que **no recoge ni comparte
-   datos**: las imágenes no salen del dispositivo y no hay cuentas, publicidad ni analíticas. Las descargas de
-   tipografías y modelos de IA no envían datos del usuario.
-6. **Clasificación de contenido** (cuestionario) y **público objetivo**.
-
-## 3. Cuando llegue el cobro (suscripción, pago único o anuncios)
-
-- **Dentro de la app de Google Play**, los pagos de funciones digitales tienen que hacerse con la **facturación de
-  Google Play**, que se queda con una comisión. En la web puedes usar otro sistema de pago (por ejemplo, Stripe).
-- **Cuentas.** Una suscripción necesita saber quién ha pagado, así que hará falta un sistema de cuentas y un pequeño
-  servidor. Las imágenes pueden seguir sin salir del dispositivo.
-- **Anuncios.** Obligan a pedir consentimiento en Europa (RGPD) y a actualizar la política de privacidad y el
-  formulario de seguridad de los datos.
-- En cualquiera de estos casos, **actualiza `privacidad.html` antes** de activarlo.
+La app de Android ya no es una TWA: es un proyecto **Capacitor** con la web dentro, Google Play Billing y AdMob.
+Todos los pasos (compilar, firmar, identificadores, ficha, seguridad de los datos) están en
+[`docs/ANDROID.md`](ANDROID.md). Lo de abajo sobre TWA y `assetlinks.json` ya no hace falta.

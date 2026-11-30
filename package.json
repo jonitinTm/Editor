@@ -1,17 +1,29 @@
 {
   "name": "editor",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Editor de imágenes por capas que funciona en el navegador, sin servidor.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build -c vite.web.config.ts && node scripts/postbuild.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "android:aab": "npm run android:sync && cd android && ./gradlew bundleRelease",
+    "android:icons": "node scripts/android-res.cjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "typescript": "5.8.3",
-    "vite": "6.3.5",
+    "vite": "6.4.6",
     "vite-plugin-singlefile": "2.2.0"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "capacitor-plugin-cdv-purchase": "13.20.0"
   }
 }

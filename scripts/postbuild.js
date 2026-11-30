@@ -33,12 +33,14 @@ writeFileSync('.nojekyll', '');
 copyFileSync('public/privacidad.html', 'app/privacidad.html');
 // idiomas: un archivo por idioma (solo se descarga el elegido), junto a index.html y a app/Editor.html
 const keys = JSON.parse(readFileSync('src/i18n/data/keys.json', 'utf8'));
-for (const dir of ['i18n', 'app/i18n']) mkdirSync(dir, { recursive: true });
+// (también en web-build/, que es lo que lleva dentro la app de Android: Capacitor la copia con «npx cap sync»)
+const I18N_DIRS = ['i18n', 'app/i18n', ...(existsSync('web-build') ? ['web-build/i18n'] : [])];
+for (const dir of I18N_DIRS) mkdirSync(dir, { recursive: true });
 for (const f of readdirSync('src/i18n/data')) {
   if (f === 'keys.json') continue;
   const l = f.replace('.json', ''), vals = JSON.parse(readFileSync('src/i18n/data/' + f, 'utf8')), d = { s: {}, t: [] };
   keys.forEach((k, i) => { const v = vals[i]; if (!v) return; if (k.startsWith('T:')) d.t.push([k.slice(2), v]); else d.s[k] = v; });
   const js = `(window.__editorI18n=window.__editorI18n||{})[${JSON.stringify(l)}]=${JSON.stringify(d)};`;
-  for (const dir of ['i18n', 'app/i18n']) writeFileSync(`${dir}/${l}.js`, js);
+  for (const dir of I18N_DIRS) writeFileSync(`${dir}/${l}.js`, js);
 }
 console.log('Listo: app/Editor.html e index.html');

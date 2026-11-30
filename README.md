@@ -583,13 +583,23 @@ Los pasos para publicar la web y la app de Google Play están en [`docs/PUBLICAR
 
 ## Para programadores
 
-Tecnología: **TypeScript + Vite**, sin librerías en tiempo de ejecución. El dibujo usa Canvas 2D.
+Tecnología: **TypeScript + Vite**. El editor no usa librerías en tiempo de ejecución (dibujo con Canvas 2D y WebGL2).
+La app de Android añade, solo dentro de Android: Capacitor 8 (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`),
+`capacitor-plugin-cdv-purchase` (Google Play Billing 9) y `@capacitor-community/admob` (anuncios y consentimiento UMP),
+todas con licencia MIT. Ver [`docs/ANDROID.md`](docs/ANDROID.md).
 
 ```bash
 npm install        # una vez
 npm run dev        # servidor de desarrollo con recarga automática
-npm run build      # genera app/Editor.html y el index.html de la raíz (un solo archivo autocontenido)
+npm run build      # genera app/Editor.html (un solo archivo), la web en partes (index.html + assets/) y web-build/
+npm run android:apk   # app de Android de prueba (necesita el Android SDK; ver docs/ANDROID.md)
+npm run android:aab   # paquete de publicación para Google Play
 ```
+
+Documentación: [`docs/ANDROID.md`](docs/ANDROID.md) (compilar y publicar en Google Play) ·
+[`docs/MONETIZACION.md`](docs/MONETIZACION.md) (Photocap Pro y anuncios) · [`docs/AUDITORIA.md`](docs/AUDITORIA.md)
+(estado de cada área, limitaciones y pruebas) · [`docs/RECUPERACION.md`](docs/RECUPERACION.md) (no perder trabajo) ·
+[`CHANGELOG.md`](CHANGELOG.md).
 
 Hace falta [Node.js](https://nodejs.org) 18 o superior.
 
@@ -603,6 +613,8 @@ src/
   io/        abrir, exportar y formato de proyecto .edp
   ai/        IA en el dispositivo: aicore.ts (modelos, sin interfaz), aiworker.ts (hilo), ai.ts y aitools.ts (interfaz)
   ui/        interfaz: menús, paneles, diálogos, visor, acciones y atajos
+  platform/  solo app de Android: guardar con el sistema, botón Atrás, Photocap Pro (Play Billing) y anuncios (AdMob)
+android/     proyecto Android (Capacitor) con el plugin propio para guardar archivos
 ```
 
 Pensado para crecer:
