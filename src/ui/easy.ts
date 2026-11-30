@@ -161,6 +161,8 @@ export const WS_TASKS: Record<string, Task[]> = {
     { label: 'Perspectiva', ic: 'persp', desc: 'Líneas de fuga para calles y edificios', needDoc: true, run: act('assist:p2') },
     { label: 'Imagen de referencia', ic: 'reference', desc: 'Una foto flotante para copiar de ella', run: act('reference') },
     { label: 'Rampa de color', ic: 'palette', desc: 'Sombras y luces que combinan', needDoc: true, run: act('colorRamp') },
+    { label: 'Fusión entre dos formas', ic: 'shape', desc: 'Pasos intermedios de forma y color', needDoc: true, run: act('vecBlend') },
+    { label: 'Repetir en círculo', ic: 'symmetry', desc: 'Flores, mandalas y logotipos', needDoc: true, run: act('vecRepeatRadial') },
   ],
   anim: [
     { label: 'Animación nueva', ic: 'film', desc: 'Fotograma a fotograma', run: act('wsNew') },

@@ -119,7 +119,7 @@ export function exportDialog() {
     const r = documentSVG(d, { dryRun: true, textAsImage: kind === 'pdf' || txtImg.checked });
     const names = [...new Set(r.rasterized)];
     const head = kind === 'svg' ? 'SVG vectorial: las formas, trazados y textos se pueden ampliar sin perder calidad y editar en otros programas.' : 'PDF vectorial: las formas y trazados se pueden ampliar sin perder calidad. Los textos van como imagen nítida a la resolución elegida.';
-    info.textContent = head + (names.length ? ' ' + tr('Irán como imagen (no hay forma de escribirlas igual en este formato):') + ' ' + names.slice(0, 6).join(', ') + (names.length > 6 ? '…' : '') : '');
+    info.textContent = tr(head) + (names.length ? ' ' + tr('Irán como imagen (no hay forma de escribirlas igual en este formato):') + ' ' + names.slice(0, 6).join(', ') + (names.length > 6 ? '…' : '') : '');
   };
   // peso máximo: busca la mejor calidad que cabe (útil para webs, formularios o correos con límite)
   const maxOn = h('input', { type: 'checkbox' }) as HTMLInputElement, maxKb = h('input', { type: 'number', min: 10, max: 50000, value: 500, class: 'num', style: { width: '80px' } }) as HTMLInputElement;

@@ -233,6 +233,11 @@ export const ACTIONS: Action[] = [
   { id: 'shape:subtract', label: 'Restar la de encima', enabled: hasDoc, run: () => ops.combineShapes('subtract') },
   { id: 'shape:intersect', label: 'Intersecar (lo común)', enabled: hasDoc, run: () => ops.combineShapes('intersect') },
   { id: 'shape:exclude', label: 'Excluir (lo que no se solapa)', enabled: hasDoc, run: () => ops.combineShapes('exclude') },
+  // diseño vectorial (como Illustrator): fusión entre dos formas y repeticiones
+  { id: 'vecBlend', label: 'Fusión entre dos formas…', enabled: hasDoc, run: () => { import('./vectortools').then(m => m.blendDialog()); } },
+  { id: 'vecRepeatRadial', label: 'Repetir en círculo…', enabled: hasLayer, run: () => { import('./vectortools').then(m => m.repeatDialog('radial')); } },
+  { id: 'vecRepeatGrid', label: 'Repetir en cuadrícula…', enabled: hasLayer, run: () => { import('./vectortools').then(m => m.repeatDialog('grid')); } },
+  { id: 'vecRepeatMirror', label: 'Repetir en espejo…', enabled: hasLayer, run: () => { import('./vectortools').then(m => m.repeatDialog('mirror')); } },
   { id: 'stack:median', label: 'Mediana (quita lo que se mueve)', enabled: hasDoc, run: () => ops.stackLayers('median') },
   { id: 'stack:mean', label: 'Media (reduce el ruido)', enabled: hasDoc, run: () => ops.stackLayers('mean') },
   { id: 'stack:max', label: 'Máximo (estelas de luz)', enabled: hasDoc, run: () => ops.stackLayers('max') },

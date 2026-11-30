@@ -25,7 +25,7 @@ export function cssColor(c: string): [number, number, number, number] {
 }
 
 /** Arco elíptico de SVG (forma de extremos) → curvas Bézier. */
-function arcToBeziers(x1: number, y1: number, rx: number, ry: number, phi: number, large: number, sweep: number, x2: number, y2: number): number[][] {
+export function arcToBeziers(x1: number, y1: number, rx: number, ry: number, phi: number, large: number, sweep: number, x2: number, y2: number): number[][] {
   if (!rx || !ry) return [[x1, y1, x2, y2, x2, y2]];
   rx = Math.abs(rx); ry = Math.abs(ry);
   const cp = Math.cos(phi), sp = Math.sin(phi), dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
