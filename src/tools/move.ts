@@ -85,7 +85,7 @@ export class MoveTool implements Tool {
     if (this.handleHit(e)) { app.setTool('transform', true); if (app.tool?.id === 'transform') app.tool.down?.(e); return; }
     // Doble clic sobre un texto: se pasa a editarlo (como en los editores profesionales)
     if (e.detail >= 2) {
-      const hit = layerAt(e.x, e.y), l = hit instanceof TextLayer ? hit : doc.active instanceof TextLayer && doc.active.bounds && (() => { const b = (doc.active as TextLayer).bounds(); return e.x >= b.x && e.x <= b.x + b.w && e.y >= b.y && e.y <= b.y + b.h; })() ? doc.active : null;
+      const hit = layerAt(e.x, e.y), l = hit instanceof TextLayer ? hit : doc.active instanceof TextLayer && (() => { const b = (doc.active as TextLayer).docBounds(); return e.x >= b.x && e.x <= b.x + b.w && e.y >= b.y && e.y <= b.y + b.h; })() ? doc.active : null;
       if (l instanceof TextLayer) { doc.setActive(l); app.setTool('text'); (app.tool as any)?.editLayer?.(l); return; }
       // doble clic en un marco: elegir la foto que va dentro
       let p: any = hit; while (p && !(p instanceof GroupLayer && p.frame)) p = p.parent;

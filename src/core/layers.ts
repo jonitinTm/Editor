@@ -111,6 +111,9 @@ export interface TextProps {
   antialias?: 'smooth' | 'none';
   x: number;
   y: number;
+  /** Giro, escala o volteo del texto entero (Ctrl+T, girar la imagen…) sin dejar de ser texto: el texto se compone
+   *  con sus x, y de siempre y luego se coloca con esta matriz. Sin ella (o identidad), como siempre. */
+  m?: Matrix;
   /** Interletraje en milésimas de em (como en los editores profesionales). */
   tracking?: number;
   underline?: boolean;
@@ -452,13 +455,28 @@ export class TextLayer extends RasterLayer {
     const x = p.boxWidth ? p.x : p.align === 'center' ? p.x - W / 2 : p.align === 'right' ? p.x - W : p.x;
     return { x, y: p.y - (p.baseline ?? 0), w: W, h: (L.lh * Math.max(1, L.lines.length) + this.paraOffsets(L.lines).total) * vs };
   }
+  /** Matriz del texto si está girado, escalado o volteado (si no, null). */
+  get matrix(): Matrix | null { const m = this.props.m; return m && !isIdentity(m) && !this.props.keepPixels ? m : null; }
+  /** Caja del texto ya colocado en el documento (con su giro), para lo que mira el documento y no el texto. */
+  docBounds(): Rect {
+    const b = this.bounds(), m = this.matrix; if (!m) return b;
+    const ps = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]].map(([x, y]) => matApply(m, x, y));
+    const xs = ps.map(q => q.x), ys = ps.map(q => q.y), x0 = Math.min(...xs), y0 = Math.min(...ys);
+    return { x: x0, y: y0, w: Math.max(...xs) - x0, h: Math.max(...ys) - y0 };
+  }
+  /** Un punto del documento en las coordenadas del texto (sin su giro). */
+  toLocal(x: number, y: number) { const m = this.matrix; return m ? matApply(matInv(m), x, y) : { x, y }; }
+  /** Añade un giro/escala/volteo (en coordenadas del documento) sin dejar de ser texto. */
+  applyMatrix(D: Matrix) { this.props.m = matMul(D, this.props.m ?? [1, 0, 0, 1, 0, 0]); if (isIdentity(this.props.m)) delete this.props.m; this.render(); }
   translate(dx: number, dy: number) {
+    if (this.matrix) { this.applyMatrix([1, 0, 0, 1, dx, dy]); return; }
     this.props.x += dx; this.props.y += dy;
     if (this.props.onPath) for (const q of this.props.onPath.pts) { q.x += dx; q.y += dy; q.ix += dx; q.iy += dy; q.ox += dx; q.oy += dy; }
     if (!this.props.keepPixels) { this.render(); return; }
     const c = makeCanvas(this.canvas.width, this.canvas.height); ctx2d(c).drawImage(this.canvas, dx, dy); this.canvas = c; this.touch();
   }
   scale(sx: number, sy: number) {
+    if (this.matrix) { this.applyMatrix([sx, 0, 0, sy, 0, 0]); return; }
     const p = this.props; p.x *= sx; p.y *= sy; p.size *= Math.min(sx, sy);
     if (p.onPath) for (const q of p.onPath.pts) { q.x *= sx; q.y *= sy; q.ix *= sx; q.iy *= sy; q.ox *= sx; q.oy *= sy; }
     if (p.keepPixels) this.touch(); else this.render();
@@ -498,6 +516,7 @@ export class TextLayer extends RasterLayer {
   lastChange: Rect | null = null;
   render() {
     const p = this.props;
+    if (this.matrix) { this.renderTransformed(this.matrix); return; }
     const warped0 = p.warp && p.warp.style !== 'none' && p.warp.bend !== 0;
     const boxed = !p.onPath && !p.vertical && !warped0 && !p.area?.length;
     const old = boxed && this.drawn && this.drawn.canvas === this.canvas && this.drawn.version === this.version ? this.drawn.rect : null;
@@ -511,6 +530,24 @@ export class TextLayer extends RasterLayer {
     this.version--; this.dirty = this.dirtyBefore; this.pendingBefore = null; this.touchRect(u);
     this.lastChange = u;
     this.drawn = { canvas: this.canvas, version: this.version, rect: nw };
+  }
+  /** Texto con matriz: se compone como siempre (sin girar) en un lienzo aparte del tamaño de su caja y se coloca con
+   *  la matriz. Así el giro vale para todo (párrafos, texto en trazado, deformado…) y el texto sigue siendo editable. */
+  private renderTransformed(m: Matrix) {
+    const p = this.props, b = this.bounds();
+    const pad = Math.ceil(Math.max(p.size, ...(p.runs ?? []).map(r => r.size ?? 0)) * 1.2 * Math.max(1, p.hScale ?? 1, p.vScale ?? 1) + Math.abs(p.tracking ?? 0) / 1000 * p.size + 8);
+    const box = { x: Math.floor(b.x - pad), y: Math.floor(b.y - pad), w: Math.max(1, Math.min(8192, Math.ceil(b.w + 2 * pad))), h: Math.max(1, Math.min(8192, Math.ceil(b.h + 2 * pad))) };
+    const sp: TextProps = JSON.parse(JSON.stringify(p)); delete sp.m;
+    sp.x -= box.x; sp.y -= box.y;
+    if (sp.area) for (const q of sp.area) { q.x -= box.x; q.y -= box.y; }
+    if (sp.onPath) for (const q of sp.onPath.pts) { q.x -= box.x; q.y -= box.y; q.ix -= box.x; q.iy -= box.y; q.ox -= box.x; q.oy -= box.y; }
+    const real = this.canvas, tmp = makeCanvas(box.w, box.h);
+    this.props = sp; this.canvas = tmp;
+    try { this.renderInner(); } finally { this.canvas = real; this.props = p; p.keepPixels = false; delete p.psdTySh; }
+    clearCanvas(real);
+    const x = ctx2d(real); x.save(); x.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(tmp, box.x, box.y); x.restore();
+    this.drawn = null; this.lastChange = null; this.touch();
   }
   private dirtyBefore: RasterLayer['dirty'] = 'all';
   /** Caja con margen (las letras pueden salirse un poco de su caja: cursivas, acentos, colas), en píxeles enteros. */
@@ -814,6 +851,12 @@ export function matMul(A: Matrix, B: Matrix): Matrix {
   return [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3],
     A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
 }
+export function matInv(m: Matrix): Matrix {
+  const [a, b, c, d, e, f] = m, det = a * d - b * c || 1e-12;
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+}
+export function matApply(m: Matrix, x: number, y: number) { return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] }; }
+export function isIdentity(m: Matrix | undefined | null) { return !m || (Math.abs(m[0] - 1) < 1e-9 && Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9 && Math.abs(m[3] - 1) < 1e-9 && Math.abs(m[4]) < 1e-9 && Math.abs(m[5]) < 1e-9); }
 /** Lo que un objeto inteligente necesita de su documento interno. */
 export interface SmartSource { name: string; width: number; height: number; flatten(): HTMLCanvasElement; }
 

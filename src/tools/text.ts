@@ -10,6 +10,9 @@ import { TextLayer, walkLayers, hasStyles } from '../core/layers';
 
 export const FONTS = ['Arial', 'Helvetica', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'Georgia', 'Times New Roman', 'Garamond', 'Courier New', 'Consolas', 'Impact', 'Comic Sans MS', 'serif', 'sans-serif', 'monospace', 'cursive'];
 
+/** Propiedades comparables del texto: «sin poner» y «desactivado» (subrayado, mayúsculas…) cuentan igual. */
+const propsKey = (p: object) => JSON.stringify(p, (_k, v) => v === false ? undefined : v);
+
 export class TextTool implements Tool {
   id = 'text'; name = 'Texto'; icon = icon('text'); key = 'T'; group = 'text'; cursor = 'text';
   options = [
@@ -36,7 +39,7 @@ export class TextTool implements Tool {
   /** Clic: texto de punto. Arrastrar: caja de texto de párrafo. */
   private dragStart: { x: number; y: number } | null = null;
   private dragNow: { x: number; y: number } | null = null;
-  private editing: { layer: TextLayer; isNew: boolean; before: string; area: HTMLTextAreaElement } | null = null;
+  private editing: { layer: TextLayer; isNew: boolean; before: string; area: HTMLTextAreaElement; props0: string } | null = null;
 
   constructor() {
     app.on('options', () => this.syncFromOptions());
@@ -121,8 +124,8 @@ export class TextTool implements Tool {
   protected textLayerAt(x: number, y: number): TextLayer | null {
     const all = [...walkLayers(app.doc!.root)].filter(l => l instanceof TextLayer && l.isVisibleInTree()) as TextLayer[];
     for (let i = all.length - 1; i >= 0; i--) {
-      const l = all[i], b = l.bounds();
-      if (!(x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4)) continue;
+      const l = all[i], b = l.bounds(), q = l.toLocal(x, y); // texto girado: el toque se pasa a sus coordenadas
+      if (!(q.x >= b.x - 4 && q.x <= b.x + b.w + 4 && q.y >= b.y - 4 && q.y <= b.y + b.h + 4)) continue;
       // texto sobre un trazado: su caja abarca toda la curva (en un logotipo circular, todo el círculo); solo cuenta
       // si se toca cerca de las letras, para poder escribir otro texto dentro
       if (l.props.onPath && !this.nearInk(l, x, y, Math.max(6, l.props.size * 0.5))) continue;
@@ -134,8 +137,8 @@ export class TextTool implements Tool {
   down(e: ToolEvent) {
     const doc = app.doc!;
     if (this.editing) {
-      const b = this.editing.layer.bounds();
-      const inside = e.x >= b.x - 4 && e.x <= b.x + b.w + 4 && e.y >= b.y - 4 && e.y <= b.y + b.h + 4;
+      const b = this.editing.layer.bounds(), q = this.editing.layer.toLocal(e.x, e.y);
+      const inside = q.x >= b.x - 4 && q.x <= b.x + b.w + 4 && q.y >= b.y - 4 && q.y <= b.y + b.h + 4;
       if (inside) return;
       this.commit();
       return;
@@ -149,7 +152,7 @@ export class TextTool implements Tool {
       app.setOpt(this.id, 'bold', p.bold); app.setOpt(this.id, 'italic', p.italic); app.setOpt(this.id, 'align', p.align);
       app.setOpt(this.id, 'tracking', p.tracking ?? 0); app.setOpt(this.id, 'leading', Math.round(p.lineHeight * 100)); app.setOpt(this.id, 'underline', !!p.underline); app.setOpt(this.id, 'caps', !!p.caps);
       app.setColors(p.color, app.bg);
-      this.startEditing(hit, false, hit.indexAt(e.x, e.y) ?? undefined);
+      { const q = hit.toLocal(e.x, e.y); this.startEditing(hit, false, hit.indexAt(q.x, q.y) ?? undefined); }
       return;
     }
     this.dragStart = { x: e.x, y: e.y }; this.dragNow = { x: e.x, y: e.y };
@@ -184,7 +187,7 @@ export class TextTool implements Tool {
     area.value = layer.props.text;
     area.spellcheck = false;
     app.viewport.canvas.parentElement!.append(area);
-    this.editing = { layer, isNew, before: layer.props.text, area };
+    this.editing = { layer, isNew, before: layer.props.text, area, props0: propsKey(layer.props) };
     this.prevOpts = this.optsNow();
     area.addEventListener('input', () => {
       // los estilos parciales se desplazan con lo que se escribe o se borra
@@ -222,6 +225,15 @@ export class TextTool implements Tool {
     s.textAlign = tp.align; s.whiteSpace = tp.boxWidth ? 'pre-wrap' : 'pre';
     s.writingMode = tp.vertical ? 'vertical-rl' : '';
     if (tp.boxWidth) s.width = tp.boxWidth * z + 6 + 'px';
+    // texto girado, escalado o volteado (o la vista girada): el cuadro de edición se coloca con la misma
+    // transformación, para que el cursor caiga sobre las letras
+    const m = ed.layer.matrix;
+    if (m) {
+      const at = (x: number, y: number) => { const q = { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] }; return vp.toScreen(q.x, q.y); };
+      const ox = b.x - 3 / z, oy = b.y - 3 / z, o = at(ox, oy), ax = at(ox + 1 / z, oy), ay = at(ox, oy + 1 / z);
+      s.left = '0px'; s.top = '0px'; s.transformOrigin = '0 0';
+      s.transform = `matrix(${ax.x - o.x}, ${ax.y - o.y}, ${ay.x - o.x}, ${ay.y - o.y}, ${o.x}, ${o.y})`;
+    } else s.transform = '';
   }
 
   commit() {
@@ -236,6 +248,8 @@ export class TextTool implements Tool {
       else doc.commit('Editar texto');
       return;
     }
+    // entrar en un texto y salir sin cambiar nada no deja un paso vacío en el historial
+    if (!ed.isNew && propsKey(l.props) === ed.props0) { doc.changed(); return; }
     l.name = text.split('\n')[0].slice(0, 30);
     this.finished(l, ed.isNew);
   }
@@ -253,10 +267,16 @@ export class TextTool implements Tool {
     }
     const ed = this.editing; if (!ed) return;
     this.position();
-    const b = ed.layer.bounds();
-    const p = vp.toScreen(b.x, b.y);
+    const b = ed.layer.bounds(), m = ed.layer.matrix;
     ctx.strokeStyle = 'rgba(80,160,255,.9)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
-    ctx.strokeRect(p.x - 3, p.y - 3, b.w * vp.zoom + 6, b.h * vp.zoom + 6);
+    if (m) {
+      // marco girado con el texto
+      const pad = 3 / vp.zoom, cs = [[b.x - pad, b.y - pad], [b.x + b.w + pad, b.y - pad], [b.x + b.w + pad, b.y + b.h + pad], [b.x - pad, b.y + b.h + pad]].map(([x, y]) => vp.toScreen(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]));
+      ctx.beginPath(); cs.forEach((c, i) => i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)); ctx.closePath(); ctx.stroke();
+    } else {
+      const p = vp.toScreen(b.x, b.y);
+      ctx.strokeRect(p.x - 3, p.y - 3, b.w * vp.zoom + 6, b.h * vp.zoom + 6);
+    }
   }
 }
 

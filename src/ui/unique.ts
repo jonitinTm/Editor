@@ -20,7 +20,7 @@ function checkTexts(): TextCheck[] {
   const d = app.doc!; const out: TextCheck[] = [];
   for (const l of walkLayers(d.root)) {
     if (!(l instanceof TextLayer) || !l.isVisibleInTree() || !l.props.text.trim()) continue;
-    const b = l.bounds(); const x = Math.max(0, Math.floor(b.x)), y = Math.max(0, Math.floor(b.y)), w = Math.min(d.width, Math.ceil(b.x + b.w)) - x, hh = Math.min(d.height, Math.ceil(b.y + b.h)) - y;
+    const b = l.docBounds(); const x = Math.max(0, Math.floor(b.x)), y = Math.max(0, Math.floor(b.y)), w = Math.min(d.width, Math.ceil(b.x + b.w)) - x, hh = Math.min(d.height, Math.ceil(b.y + b.h)) - y;
     if (w < 1 || hh < 1) continue;
     // se oculta el texto un momento para ver qué hay detrás
     l.visible = false; d.invalidate();

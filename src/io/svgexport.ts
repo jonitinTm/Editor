@@ -123,7 +123,9 @@ export function documentSVG(d: EditorDocument, o: SvgOptions = {}): SvgExport {
       return `<tspan x="${n(lx)}" y="${n(ty)}">${esc(line.text)}</tspan>`;
     }).join('');
     const deco = [p.underline ? 'underline' : '', p.strike ? 'line-through' : ''].filter(Boolean).join(' ');
-    return `<text font-family="${esc(p.font)}, sans-serif" font-size="${n(p.size)}"${p.bold ? ' font-weight="bold"' : ''}${p.italic ? ' font-style="italic"' : ''}${p.tracking ? ` letter-spacing="${n(p.tracking / 1000 * p.size)}"` : ''}${deco ? ` text-decoration="${deco}"` : ''} fill="${p.color}" xml:space="preserve"${attrs(l)}>${tspans}</text>`;
+    // texto girado, escalado o volteado: la misma matriz que en el editor
+    const mt = l.matrix ? ` transform="matrix(${l.matrix.map(v => +v.toFixed(6)).join(' ')})"` : '';
+    return `<text${mt} font-family="${esc(p.font)}, sans-serif" font-size="${n(p.size)}"${p.bold ? ' font-weight="bold"' : ''}${p.italic ? ' font-style="italic"' : ''}${p.tracking ? ` letter-spacing="${n(p.tracking / 1000 * p.size)}"` : ''}${deco ? ` text-decoration="${deco}"` : ''} fill="${p.color}" xml:space="preserve"${attrs(l)}>${tspans}</text>`;
   };
   const emit = (children: Layer[]): string[] => {
     const out: string[] = [];

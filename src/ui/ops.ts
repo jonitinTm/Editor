@@ -1135,12 +1135,13 @@ export function transformImage(kind: 'rot90' | 'rot-90' | 'rot180' | 'flipH' | '
     ctx.restore();
     return c;
   };
+  // los textos siguen siendo texto (se giran con su matriz); las formas, de momento, pasan a píxeles
   for (const l of d.allLayers()) {
-    if (isParametric(l) && !(l instanceof SmartLayer)) rasterizeLayer(l);
+    if (isParametric(l) && !(l instanceof SmartLayer) && !(l instanceof TextLayer && !l.props.keepPixels)) rasterizeLayer(l);
   }
   const D: Matrix = kind === 'rot90' ? [0, 1, -1, 0, H, 0] : kind === 'rot-90' ? [0, -1, 1, 0, 0, W] : kind === 'rot180' ? [-1, 0, 0, -1, W, H] : kind === 'flipH' ? [-1, 0, 0, 1, W, 0] : [1, 0, 0, -1, 0, H];
   for (const l of d.allLayers()) {
-    if (l instanceof SmartLayer) { l.canvas = makeCanvas(nw, nh); l.applyMatrix(D); }
+    if (l instanceof SmartLayer || (l instanceof TextLayer && !l.props.keepPixels)) { l.canvas = makeCanvas(nw, nh); l.applyMatrix(D); }
     else if (isRaster(l)) { l.canvas = tf(l.canvas); l.touch(); }
     if (l.mask) { l.mask.canvas = tf(l.mask.canvas); l.mask.touch(); }
   }
@@ -1506,11 +1507,11 @@ export function rotateImageArbitrary(deg: number, fill: boolean | 'content') {
     x.translate(nw / 2, nh / 2); x.rotate(a); x.drawImage(src, -W / 2, -H / 2);
     return out;
   };
-  for (const l of d.allLayers()) if (isParametric(l) && !(l instanceof SmartLayer)) rasterizeLayer(l);
+  for (const l of d.allLayers()) if (isParametric(l) && !(l instanceof SmartLayer) && !(l instanceof TextLayer && !l.props.keepPixels)) rasterizeLayer(l);
   const D: Matrix = [c, s, -s, c, nw / 2 - c * W / 2 + s * H / 2, nh / 2 - s * W / 2 - c * H / 2];
   const bottom = d.root.children[0];
   for (const l of d.allLayers()) {
-    if (l instanceof SmartLayer) { l.canvas = makeCanvas(nw, nh); l.applyMatrix(D); }
+    if (l instanceof SmartLayer || (l instanceof TextLayer && !l.props.keepPixels)) { l.canvas = makeCanvas(nw, nh); l.applyMatrix(D); }
     else if (isRaster(l)) {
       const r = tf(l.canvas);
       if (fillBottom && l === bottom) { const b = makeCanvas(nw, nh), bx = ctx2d(b); bx.fillStyle = app.bg; bx.fillRect(0, 0, nw, nh); bx.drawImage(r, 0, 0); l.canvas = b; } else l.canvas = r;

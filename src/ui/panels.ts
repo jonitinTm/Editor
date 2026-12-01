@@ -454,6 +454,16 @@ export function buildPropertiesPanel(parent: HTMLElement) {
         h('div', { class: 'prop-row' }, chk('Subrayado', !!p.underline, v => p.underline = v), chk('Tachado', !!p.strike, v => p.strike = v), chk('MAYÚS', !!p.caps, v => p.caps = v)),
         h('div', { class: 'prop-row' }, h('span', {}, 'Caja'), num(Math.round(p.boxWidth ?? 0), v => p.boxWidth = v > 0 ? v : undefined), h('span', { class: 'hint' }, 'px de ancho (0 = texto de punto)')));
       body.append(h('div', { class: 'prop-btns' }, warpBtn));
+      // giro del texto (sigue siendo editable): se puede escribir el ángulo o quitar el giro y la escala
+      {
+        const m = l.matrix, ang = m ? Math.round(Math.atan2(m[1], m[0]) * 1800 / Math.PI) / 10 : 0;
+        const center = () => { const b = l.docBounds(); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; };
+        const rot = h('input', { type: 'number', class: 'num', value: String(ang), step: '1', title: 'Giro del texto en grados (sigue siendo texto editable)' }) as HTMLInputElement;
+        rot.onchange = () => upd(() => { const c = center(), a = ((+rot.value || 0) - ang) * Math.PI / 180, co = Math.cos(a), si = Math.sin(a); l.applyMatrix([co, si, -si, co, c.x - co * c.x + si * c.y, c.y - si * c.x - co * c.y]); });
+        const row = h('div', { class: 'prop-row' }, h('span', {}, 'Giro'), rot, h('span', { class: 'unit' }, '°'));
+        if (m) row.append(h('button', { class: 'btn', type: 'button', title: 'Deja el texto recto y a su tamaño, en el mismo sitio', onclick: () => upd(() => { const c0 = center(); delete p.m; l.render(); const b = l.bounds(); l.translate(c0.x - (b.x + b.w / 2), c0.y - (b.y + b.h / 2)); }) }, 'Quitar giro'));
+        body.append(row);
+      }
       const vert = h('input', { type: 'checkbox', checked: !!p.vertical }); vert.onchange = () => upd(() => { p.vertical = vert.checked; if (vert.checked) delete p.onPath; });
       body.append(h('label', { class: 'check' }, vert, ' Texto vertical'));
       if (p.onPath) {
