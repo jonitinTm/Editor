@@ -321,6 +321,7 @@ export const ACTIONS: Action[] = [
   { id: 'calculations', label: 'Cálculos…', enabled: hasDoc, run: more3.calculationsDialog },
   { id: 'fileInfo', label: 'Información de archivo…', keys: ['Alt+Shift+Ctrl+I'], enabled: hasDoc, run: more2.fileInfoDialog },
   { id: 'quickPng', label: 'Exportación rápida como PNG', enabled: hasDoc, run: more2.quickExportPng },
+  { id: 'shareImage', label: 'Compartir imagen…', enabled: hasDoc, run: more2.shareImage },
   { id: 'defineShape', label: 'Definir forma personalizada…', enabled: hasLayer, run: more2.defineCustomShape },
   { id: 'glyphs', label: 'Glifos (símbolos)…', enabled: () => true, run: more2.glyphsDialog },
   { id: 'reselect', label: 'Volver a seleccionar', keys: ['Shift+Ctrl+D'], enabled: () => !!app.doc?.selection.last, run: more.reselect },

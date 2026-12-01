@@ -15,6 +15,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +33,10 @@ import java.util.UUID;
  * almacenamiento: el sistema solo da acceso al archivo que el usuario acaba de crear.
  *
  * Uso desde la web: create({ name, mime }) → { id } · write({ id, data: base64 }) · close({ id }) · abort({ id }).
+ *
+ * Compartir (WhatsApp, Instagram, Quick Share, correo…): shareCreate({ name }) → { id } · write(…) · shareSend({ id,
+ * mime, title }). El archivo se escribe en la caché de la app (nunca en la galería ni en el almacenamiento compartido)
+ * y se pasa al menú «Compartir» de Android con permiso de lectura solo para la app elegida (FileProvider).
  */
 @CapacitorPlugin(name = "PhotocapFiles")
 public class SaveFilePlugin extends Plugin {
@@ -36,7 +44,9 @@ public class SaveFilePlugin extends Plugin {
     private static final class Open {
         final Uri uri;
         final OutputStream out;
-        Open(Uri uri, OutputStream out) { this.uri = uri; this.out = out; }
+        final File file; // solo al compartir: el archivo temporal de la caché
+        Open(Uri uri, OutputStream out) { this(uri, out, null); }
+        Open(Uri uri, OutputStream out, File file) { this.uri = uri; this.out = out; this.file = file; }
     }
 
     private final Map<String, Open> open = new HashMap<>();
@@ -110,9 +120,57 @@ public class SaveFilePlugin extends Plugin {
         Open o = get(call);
         if (o == null) return;
         try { o.out.close(); } catch (Exception ignored) { }
+        if (o.file != null) { o.file.delete(); remove(call); call.resolve(); return; } // temporal de compartir
         try { DocumentsContract.deleteDocument(getContext().getContentResolver(), o.uri); } catch (Exception ignored) { }
         remove(call);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void shareCreate(PluginCall call) {
+        String name = call.getString("name", "Photocap.png");
+        // nombre seguro (sin barras ni caracteres raros) dentro de cache/share
+        String safe = name.replaceAll("[^A-Za-z0-9._ -]", "_");
+        if (safe.isEmpty()) safe = "Photocap.png";
+        try {
+            File dir = new File(getContext().getCacheDir(), "share");
+            if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Sin carpeta temporal");
+            File[] old = dir.listFiles(); // lo que se compartió antes ya no hace falta
+            if (old != null) for (File f : old) f.delete();
+            File f = new File(dir, safe);
+            OutputStream out = new FileOutputStream(f);
+            String id = UUID.randomUUID().toString();
+            synchronized (open) { open.put(id, new Open(Uri.fromFile(f), out, f)); }
+            JSObject ret = new JSObject();
+            ret.put("id", id);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("No se pudo preparar el archivo para compartir", "SHARE_FAILED", e);
+        }
+    }
+
+    @PluginMethod
+    public void shareSend(PluginCall call) {
+        Open o = get(call);
+        if (o == null) return;
+        try {
+            o.out.flush();
+            o.out.close();
+            remove(call);
+            if (o.file == null) throw new IllegalStateException("No es un archivo para compartir");
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", o.file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType(call.getString("mime", "image/png"));
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(send, call.getString("title", "Compartir"));
+            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            remove(call);
+            call.reject("No se pudo compartir", "SHARE_FAILED", e);
+        }
     }
 
     private Open get(PluginCall call) {

@@ -2,6 +2,7 @@
 // como PNG, definir forma personalizada y glifos (símbolos y caracteres especiales para el texto).
 
 import { app } from './app';
+import { t as tr } from '../i18n/i18n';
 import { h } from './dom';
 import { showDialog, row, promptDialog } from './dialog';
 import { ShapeLayer, TextLayer, type PathPoint } from '../core/layers';
@@ -31,6 +32,28 @@ export async function quickExportPng() {
   const io = await import('../io/files');
   try { const blob = await io.exportImage(d, 'image/png', 1, 1); await io.saveBlob(blob, d.name.replace(/\.[^.]+$/, '') + '.png'); app.toast('PNG exportado'); }
   catch (e: any) { if (e?.name !== 'AbortError') app.toast('No se pudo exportar: ' + (e?.message ?? e), 'warn'); }
+}
+
+// ---- Compartir la imagen (WhatsApp, Instagram, Quick Share, correo…) --------------------------------------------
+/** Comparte la imagen tal como se ve: JPG (más ligero para mandar) si no tiene transparencia, PNG si la tiene. En la
+ *  app de Android usa el menú «Compartir» del sistema; en un navegador que lo permita, el suyo; si no, la guarda. */
+export async function shareImage() {
+  const d = app.doc; if (!d) return;
+  const io = await import('../io/files'), base = d.name.replace(/\.[^.]+$/, '') || 'Photocap';
+  try {
+    const flat = d.flatten(), s = document.createElement('canvas'), k = Math.min(1, 200 / Math.max(flat.width, flat.height));
+    s.width = Math.max(1, Math.round(flat.width * k)); s.height = Math.max(1, Math.round(flat.height * k));
+    const sx = s.getContext('2d')!; sx.drawImage(flat, 0, 0, s.width, s.height);
+    const a = sx.getImageData(0, 0, s.width, s.height).data; let transp = false; for (let i = 3; i < a.length; i += 4) if (a[i] < 250) { transp = true; break; }
+    const type = transp ? 'image/png' : 'image/jpeg', name = base + (transp ? '.png' : '.jpg');
+    const blob = await io.exportImage(d, type, 0.92, 1);
+    const nat = await import('../platform/native');
+    if (nat.isNative()) { await nat.nativeShare(blob, name, tr('Compartir imagen')); return; }
+    const file = new File([blob], name, { type }), nav = navigator as any;
+    if (nav.canShare?.({ files: [file] })) { await nav.share({ files: [file], title: name }); return; }
+    await io.saveBlob(blob, name);
+    app.toast('Este navegador no permite compartir directamente: la imagen se ha guardado para que la envíes');
+  } catch (e: any) { if (e?.name !== 'AbortError') app.toast('No se pudo compartir: ' + (e?.message ?? e), 'warn'); }
 }
 
 // ---- Definir forma personalizada -------------------------------------------------------------------------

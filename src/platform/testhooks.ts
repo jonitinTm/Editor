@@ -3,6 +3,6 @@
 import * as pro from './pro';
 import * as ads from './ads';
 import * as license from './license';
-import { backAction, nativeSave, __setFilesPlugin, topOverlay, closeTop } from './native';
-export { pro, ads, license, backAction, nativeSave, __setFilesPlugin, topOverlay, closeTop };
+import { backAction, nativeSave, nativeShare, __setFilesPlugin, topOverlay, closeTop } from './native';
+export { pro, ads, license, backAction, nativeSave, nativeShare, __setFilesPlugin, topOverlay, closeTop };
 export const proui = () => import('./proui');

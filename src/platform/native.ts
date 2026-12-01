@@ -21,6 +21,8 @@ type FilesPlugin = {
   write(o: { id: string; data: string }): Promise<void>;
   close(o: { id: string }): Promise<{ uri: string }>;
   abort(o: { id: string }): Promise<void>;
+  shareCreate(o: { name: string }): Promise<{ id: string }>;
+  shareSend(o: { id: string; mime: string; title: string }): Promise<void>;
 };
 let files: FilesPlugin | null = null;
 async function filesPlugin(): Promise<FilesPlugin> {
@@ -51,6 +53,17 @@ export async function nativeSave(blob: Blob, filename: string): Promise<void> {
     try { await p.abort({ id }); } catch { /* */ }
     throw e;
   }
+}
+
+/** Comparte con el menú «Compartir» de Android (WhatsApp, Instagram, Quick Share…): el archivo va a la caché de la
+ *  app, por trozos, y Android solo deja leerlo a la app que se elija. */
+export async function nativeShare(blob: Blob, filename: string, title: string): Promise<void> {
+  const p = await filesPlugin();
+  const { id } = await p.shareCreate({ name: filename });
+  try {
+    for (let i = 0; i < blob.size; i += CHUNK) await p.write({ id, data: await base64(blob.slice(i, i + CHUNK)) });
+    await p.shareSend({ id, mime: blob.type || 'image/png', title });
+  } catch (e) { try { await p.abort({ id }); } catch { /* */ } throw e; }
 }
 
 /** Qué hace el botón «Atrás»: cerrar lo que esté encima (ventana, menú); con trabajo sin guardar, la primera vez solo

@@ -140,6 +140,7 @@ export const TASKS: Task[] = [
   { label: 'Efectos artísticos', ic: 'brush', desc: 'Acuarela, lápiz, óleo…', needDoc: true, run: act('filterGallery') },
   { label: 'Cambiar el tamaño', ic: 'resize', desc: 'Más pequeña o más grande', needDoc: true, run: act('imageSize') },
   { label: 'Guardar / descargar', ic: 'download', desc: 'JPG, PNG, PDF…', needDoc: true, run: act('export') },
+  { label: 'Compartir', ic: 'share', desc: 'WhatsApp, Instagram, correo…', needDoc: true, run: act('shareImage') },
 ];
 /** Tareas de cada espacio de trabajo: salen primero en «Tareas rápidas» cuando estás en ese espacio. */
 /** Pincel y el menú de simetría abierto (espejo, radial, mandala) junto a la barra de opciones. */
