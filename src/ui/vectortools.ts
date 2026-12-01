@@ -6,64 +6,13 @@
 import { app } from './app';
 import { h, numberSlider } from './dom';
 import { showDialog, row } from './dialog';
-import { GroupLayer, RasterLayer, ShapeLayer, isRaster, shapeOutline, type Layer, type PathPoint, type PathSink, type ShapeProps } from '../core/layers';
+import { GroupLayer, RasterLayer, ShapeLayer, isRaster, type Layer, type PathPoint, type ShapeProps } from '../core/layers';
 import { ctx2d } from '../core/canvas';
-import { arcToBeziers, cssColor } from '../io/pdfvector';
+import { cssColor } from '../io/pdfvector';
 import { selectedLayers } from './ops';
 
-type Sub = { closed: boolean; pts: PathPoint[] };
-const P = (x: number, y: number): PathPoint => ({ x, y, ix: x, iy: y, ox: x, oy: y });
-
-/** Graba el contorno de una forma como trazados de la pluma (anclas con tiradores), sin perder las curvas. */
-class PointsSink implements PathSink {
-  subs: Sub[] = []; private cur: Sub | null = null; private cx = 0; private cy = 0;
-  private last() { return this.cur!.pts[this.cur!.pts.length - 1]; }
-  moveTo(x: number, y: number) { this.cur = { closed: false, pts: [P(x, y)] }; this.subs.push(this.cur); this.cx = x; this.cy = y; }
-  lineTo(x: number, y: number) { if (!this.cur) this.moveTo(this.cx, this.cy); this.cur!.pts.push(P(x, y)); this.cx = x; this.cy = y; }
-  bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number) {
-    if (!this.cur) this.moveTo(this.cx, this.cy);
-    const l = this.last(); l.ox = a; l.oy = b; this.cur!.pts.push({ x: e, y: f, ix: c, iy: d, ox: e, oy: f }); this.cx = e; this.cy = f;
-  }
-  closePath() {
-    const s = this.cur; if (!s) return; s.closed = true;
-    // si el último punto es el primero, se juntan (el tirador de entrada pasa al primero)
-    const a = s.pts[0], z = s.pts[s.pts.length - 1];
-    if (s.pts.length > 1 && Math.hypot(a.x - z.x, a.y - z.y) < 1e-6) { a.ix = z.ix; a.iy = z.iy; s.pts.pop(); }
-    this.cx = a.x; this.cy = a.y; this.cur = null;
-  }
-  arcTo(x1: number, y1: number, x2: number, y2: number, r: number) {
-    const ax = this.cx - x1, ay = this.cy - y1, bx = x2 - x1, by = y2 - y1, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), cross = ax * by - ay * bx;
-    if (!(r > 0) || !la || !lb || Math.abs(cross) < 1e-9) { this.lineTo(x1, y1); return; }
-    const ang = Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))), dist = r / Math.tan(ang / 2);
-    const t1x = x1 + ax / la * dist, t1y = y1 + ay / la * dist, t2x = x1 + bx / lb * dist, t2y = y1 + by / lb * dist;
-    this.lineTo(t1x, t1y);
-    for (const c of arcToBeziers(t1x, t1y, r, r, 0, 0, cross < 0 ? 1 : 0, t2x, t2y)) this.bezierCurveTo(c[0], c[1], c[2], c[3], c[4], c[5]);
-  }
-  ellipse(x: number, y: number, rx: number, ry: number) {
-    this.moveTo(x + rx, y);
-    for (const c of [...arcToBeziers(x + rx, y, rx, ry, 0, 1, 1, x - rx, y), ...arcToBeziers(x - rx, y, rx, ry, 0, 1, 1, x + rx, y)]) this.bezierCurveTo(c[0], c[1], c[2], c[3], c[4], c[5]);
-    this.closePath();
-  }
-  rect(x: number, y: number, w: number, h: number) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
-  roundRect(x: number, y: number, w: number, h: number, r: number) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2)); if (!r) { this.rect(x, y, w, h); return; }
-    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
-  }
-}
-
-/** Contorno de una forma como trazados de pluma (un trazado por subcontorno). */
-export function shapeToSubs(p: ShapeProps): Sub[] {
-  if (p.shape === 'path' && p.path) return [JSON.parse(JSON.stringify(p.path))];
-  if (p.shape === 'line') return [{ closed: false, pts: [P(p.x0, p.y0), P(p.x1, p.y1)] }];
-  const s = new PointsSink(); shapeOutline(p, s);
-  return s.subs.filter(sp => sp.pts.length > 1);
-}
-
-const mapPt = (q: PathPoint, m: DOMMatrix): PathPoint => {
-  const t = (x: number, y: number) => { const r = m.transformPoint(new DOMPoint(x, y)); return [r.x, r.y]; };
-  const [x, y] = t(q.x, q.y), [ix, iy] = t(q.ix, q.iy), [ox, oy] = t(q.ox, q.oy);
-  return { x, y, ix, iy, ox, oy };
-};
+export { shapeToSubs, transformShapeProps } from '../core/shapepath';
+import { shapeToSubs, mapPt, P, type Sub } from '../core/shapepath';
 
 /** Copia de una capa con una transformación: las formas siguen siendo vectores; el resto se redibuja como píxeles. */
 function transformedCopy(l: Layer, m: DOMMatrix, name: string): Layer | null {

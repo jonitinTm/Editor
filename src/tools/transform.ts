@@ -6,8 +6,9 @@ import { Tool, ToolEvent } from './tool';
 import { icon } from '../ui/icons';
 import type { Viewport } from '../ui/viewport';
 import { cloneCanvas, contentBounds, ctx2d, makeCanvas, Rect, rectUnion } from '../core/canvas';
-import { GroupLayer, RasterLayer, SmartLayer, TextLayer, Matrix, matMul, isRaster, isParametric, walkLayers } from '../core/layers';
+import { GroupLayer, RasterLayer, SmartLayer, TextLayer, ShapeLayer, Matrix, matMul, isRaster, isParametric, walkLayers } from '../core/layers';
 import { selectedLayers } from '../ui/ops';
+import { transformShapeProps } from '../core/shapepath';
 import { rasterizeLayer } from './paint';
 import { h, numberSlider } from '../ui/dom';
 import { drawMesh, drawMeshExact, meshFromQuad, meshInverse, dragSurface, styledMesh, meshPoint, WARP_STYLES } from './warpmesh';
@@ -27,6 +28,8 @@ interface Item {
   /** Texto sin selección: mover, girar, escalar o voltear se guarda en su matriz y sigue siendo texto editable
    *  (solo distorsionar, perspectiva o deformar lo convierten en píxeles). */
   textAffine?: boolean;
+  /** Forma sin selección: mover, girar, escalar o voltear la deja como vector (ver transformShapeProps). */
+  shapeAffine?: boolean;
 }
 type P = { x: number; y: number };
 interface Session {
@@ -101,7 +104,7 @@ function prepare(): Session | null {
     if (sel) { hc.globalCompositeOperation = 'destination-out'; hc.drawImage(sel, 0, 0); hc.globalCompositeOperation = 'source-over'; }
     else hc.clearRect(0, 0, hole.width, hole.height);
     const rect = { x: b.x + f.x, y: b.y + f.y, w: b.w, h: b.h };
-    items.push({ layer: l, src, rect, hole, from: selBox ?? undefined, toRaster, textAffine: !sel && l instanceof TextLayer && !l.props.keepPixels });
+    items.push({ layer: l, src, rect, hole, from: selBox ?? undefined, toRaster, textAffine: !sel && l instanceof TextLayer && !l.props.keepPixels, shapeAffine: !sel && l instanceof ShapeLayer });
     union = rectUnion(union, rect);
   }
   if (!items.length || !union) { app.toast('No hay píxeles que transformar', 'warn'); return null; }
@@ -233,6 +236,10 @@ function applySession(s: Session, name: string) {
   for (const it of s.items) {
     if (it.m0 && !s.quad && it.layer instanceof SmartLayer) { it.layer.applyMatrix(sessionMatrix(s)); partial = false; continue; }
     if (it.textAffine && !s.quad && !s.mesh && it.layer instanceof TextLayer) { it.layer.applyMatrix(sessionMatrix(s)); partial = false; continue; }
+    if (it.shapeAffine && !s.quad && !s.mesh && it.layer instanceof ShapeLayer) {
+      const np = transformShapeProps(it.layer.props, sessionMatrix(s));
+      if (np) { it.layer.props = np; it.layer.render(); partial = false; continue; }
+    }
     let layer = it.layer;
     if (it.toRaster) { layer = rasterizeLayer(layer); partial = false; }
     { const hx = ctx2d(it.hole); hx.globalCompositeOperation = 'source-over'; hx.globalAlpha = 1; drawItem(hx, it.src, it.rect, s, undefined, true); }

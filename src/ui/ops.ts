@@ -7,7 +7,8 @@ import { EditorDocument, type LayerComp } from '../core/document';
 import { effectiveMask, dashPattern } from '../core/layers';
 import { maxCanvasPixels } from '../core/polyfills';
 import { isCustomBlend, drawCustomBlend } from '../core/blend';
-import { GroupLayer, Layer, LayerMask, LayerStyles, AdjustmentLayer, SmartLayer, SmartFilter, Matrix, RasterLayer, TextLayer, ShapeLayer, isRaster, isParametric, walkLayers } from '../core/layers';
+import { GroupLayer, Layer, LayerMask, LayerStyles, AdjustmentLayer, SmartLayer, SmartFilter, Matrix, RasterLayer, TextLayer, ShapeLayer, isRaster, isParametric, walkLayers, type ShapeProps } from '../core/layers';
+import { transformShapeProps } from '../core/shapepath';
 import { cloneCanvas, ctx2d, makeCanvas, contentBounds, getPixels, putPixels, canvasToBlob, Rect } from '../core/canvas';
 import { compositeGroup, composeStyled } from '../core/compositor';
 import { hasStyles, canvasBlend, tracePath } from '../core/layers';
@@ -1135,13 +1136,16 @@ export function transformImage(kind: 'rot90' | 'rot-90' | 'rot180' | 'flipH' | '
     ctx.restore();
     return c;
   };
-  // los textos siguen siendo texto (se giran con su matriz); las formas, de momento, pasan a píxeles
-  for (const l of d.allLayers()) {
-    if (isParametric(l) && !(l instanceof SmartLayer) && !(l instanceof TextLayer && !l.props.keepPixels)) rasterizeLayer(l);
-  }
+  // los textos siguen siendo texto (se giran con su matriz) y las formas, vectores; lo demás pasa a píxeles
   const D: Matrix = kind === 'rot90' ? [0, 1, -1, 0, H, 0] : kind === 'rot-90' ? [0, -1, 1, 0, 0, W] : kind === 'rot180' ? [-1, 0, 0, -1, W, H] : kind === 'flipH' ? [-1, 0, 0, 1, W, 0] : [1, 0, 0, -1, 0, H];
+  const shapeOk = new Map<Layer, ShapeProps>();
+  for (const l of d.allLayers()) if (l instanceof ShapeLayer) { const np = transformShapeProps(l.props, D); if (np) shapeOk.set(l, np); }
+  for (const l of d.allLayers()) {
+    if (isParametric(l) && !(l instanceof SmartLayer) && !(l instanceof TextLayer && !l.props.keepPixels) && !shapeOk.has(l)) rasterizeLayer(l);
+  }
   for (const l of d.allLayers()) {
     if (l instanceof SmartLayer || (l instanceof TextLayer && !l.props.keepPixels)) { l.canvas = makeCanvas(nw, nh); l.applyMatrix(D); }
+    else if (l instanceof ShapeLayer && shapeOk.has(l)) { l.canvas = makeCanvas(nw, nh); l.props = shapeOk.get(l)!; l.render(); }
     else if (isRaster(l)) { l.canvas = tf(l.canvas); l.touch(); }
     if (l.mask) { l.mask.canvas = tf(l.mask.canvas); l.mask.touch(); }
   }
@@ -1507,11 +1511,14 @@ export function rotateImageArbitrary(deg: number, fill: boolean | 'content') {
     x.translate(nw / 2, nh / 2); x.rotate(a); x.drawImage(src, -W / 2, -H / 2);
     return out;
   };
-  for (const l of d.allLayers()) if (isParametric(l) && !(l instanceof SmartLayer) && !(l instanceof TextLayer && !l.props.keepPixels)) rasterizeLayer(l);
   const D: Matrix = [c, s, -s, c, nw / 2 - c * W / 2 + s * H / 2, nh / 2 - s * W / 2 - c * H / 2];
+  const shapeOk = new Map<Layer, ShapeProps>();
+  for (const l of d.allLayers()) if (l instanceof ShapeLayer) { const np = transformShapeProps(l.props, D); if (np) shapeOk.set(l, np); }
+  for (const l of d.allLayers()) if (isParametric(l) && !(l instanceof SmartLayer) && !(l instanceof TextLayer && !l.props.keepPixels) && !shapeOk.has(l)) rasterizeLayer(l);
   const bottom = d.root.children[0];
   for (const l of d.allLayers()) {
     if (l instanceof SmartLayer || (l instanceof TextLayer && !l.props.keepPixels)) { l.canvas = makeCanvas(nw, nh); l.applyMatrix(D); }
+    else if (l instanceof ShapeLayer && shapeOk.has(l)) { l.canvas = makeCanvas(nw, nh); l.props = shapeOk.get(l)!; l.render(); }
     else if (isRaster(l)) {
       const r = tf(l.canvas);
       if (fillBottom && l === bottom) { const b = makeCanvas(nw, nh), bx = ctx2d(b); bx.fillStyle = app.bg; bx.fillRect(0, 0, nw, nh); bx.drawImage(r, 0, 0); l.canvas = b; } else l.canvas = r;

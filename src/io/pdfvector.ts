@@ -24,30 +24,9 @@ export function cssColor(c: string): [number, number, number, number] {
   return [m[0] / 255, m[1] / 255, m[2] / 255, m[3] ?? 1];
 }
 
-/** Arco elíptico de SVG (forma de extremos) → curvas Bézier. */
-export function arcToBeziers(x1: number, y1: number, rx: number, ry: number, phi: number, large: number, sweep: number, x2: number, y2: number): number[][] {
-  if (!rx || !ry) return [[x1, y1, x2, y2, x2, y2]];
-  rx = Math.abs(rx); ry = Math.abs(ry);
-  const cp = Math.cos(phi), sp = Math.sin(phi), dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
-  const x1p = cp * dx + sp * dy, y1p = -sp * dx + cp * dy;
-  const lam = x1p * x1p / (rx * rx) + y1p * y1p / (ry * ry); if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
-  const num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p, den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
-  const co = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den));
-  const cxp = co * rx * y1p / ry, cyp = -co * ry * x1p / rx;
-  const cx = cp * cxp - sp * cyp + (x1 + x2) / 2, cy = sp * cxp + cp * cyp + (y1 + y2) / 2;
-  const ang = (ux: number, uy: number, vx: number, vy: number) => { const a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); return a; };
-  const t1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
-  let dt = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
-  if (!sweep && dt > 0) dt -= 2 * Math.PI; else if (sweep && dt < 0) dt += 2 * Math.PI;
-  const segs = Math.max(1, Math.ceil(Math.abs(dt) / (Math.PI / 2))), d = dt / segs, k = 4 / 3 * Math.tan(d / 4), out: number[][] = [];
-  const pt = (t: number) => [cx + rx * Math.cos(t) * cp - ry * Math.sin(t) * sp, cy + rx * Math.cos(t) * sp + ry * Math.sin(t) * cp];
-  const dr = (t: number) => [-rx * Math.sin(t) * cp - ry * Math.cos(t) * sp, -rx * Math.sin(t) * sp + ry * Math.cos(t) * cp];
-  for (let i = 0; i < segs; i++) {
-    const a = t1 + i * d, b = a + d, [ax, ay] = pt(a), [bx, by] = pt(b), [dax, day] = dr(a), [dbx, dby] = dr(b);
-    out.push([ax + k * dax, ay + k * day, bx - k * dbx, by - k * dby, bx, by]);
-  }
-  return out;
-}
+/** Arco elíptico de SVG (forma de extremos) → curvas Bézier (vive en core/shapepath). */
+export { arcToBeziers } from '../core/shapepath';
+import { arcToBeziers } from '../core/shapepath';
 
 /** Un trazado SVG («d») → operadores de trazado de PDF, con una transformación opcional. */
 export function svgDToPdf(d: string, m: [number, number, number, number, number, number] = [1, 0, 0, 1, 0, 0]): string {
