@@ -404,12 +404,12 @@ body.busy, body.busy * { cursor: progress !important; }
 
 /* Temas de la interfaz (Edición › Preferencias) */
 body[data-theme=medium] {
-  --bg: #3a3b3e; --panel: #45474b; --panel-2: #4d4f54; --panel-3: #56595e; --border: #5d6066; --text: #e8e9eb; --muted: #b0b3b9;
+  --bg: #3a3b3e; --panel: #45474b; --panel-2: #4d4f54; --panel-3: #56595e; --border: #5d6066; --text: #e8e9eb; --muted: #c3c6cc; --accent-text: #9cc3ff;
   --canvas-bg: #2f3033; --input: #36383b; --hover: #4f5257; --sel: #4a6390; --sel2: #475468; --line: #4a4c51; --title: #d0d2d6;
   --btn-hover: #63666c; --scroll: #6a6d73; --disabled: #8a8d93; --ruler-tick: #9a9da3; --ruler-text: #c4c6cb; color-scheme: dark;
 }
 body[data-theme=light] {
-  --bg: #d8d9dc; --panel: #ececee; --panel-2: #e2e3e6; --panel-3: #d4d6da; --border: #b9bcc2; --text: #1f2125; --muted: #5d6169;
+  --bg: #d8d9dc; --panel: #ececee; --panel-2: #e2e3e6; --panel-3: #d4d6da; --border: #b9bcc2; --text: #1f2125; --muted: #53575f; --accent-text: #1a52b3;
   --canvas-bg: #9a9ca1; --input: #ffffff; --hover: #dfe2e7; --sel: #b9d0f5; --sel2: #d4e2f8; --line: #d3d5d9; --title: #3b3e44;
   --btn-hover: #c7cad0; --scroll: #a9adb4; --disabled: #9a9ea6; --ruler-tick: #6f737b; --ruler-text: #3e4148; color-scheme: light;
 }
@@ -631,7 +631,7 @@ button.opt-tool .caret { font-size: 9px; opacity: .7; }
 .top-undo, .top-redo { padding: 0 8px; }
 .top-redo { border-left: none; }
 .top-btn svg { width: 16px; height: 16px; }
-.top-quick { color: var(--accent); font-weight: 600; }
+.top-quick { color: var(--accent-text, #5c9dff); font-weight: 600; } /* contraste ≥ 4,5:1 en los tres temas */
 /* pantallas medianas (tabletas en vertical): solo iconos para que quepan los menús */
 @media (max-width: 1100px) { .top-btn span { display: none; } .top-btn svg { width: 19px; height: 19px; } }
 @media (max-width: 700px) {
@@ -1395,3 +1395,29 @@ body.has-ad #app { box-sizing: border-box; padding-bottom: var(--ad-h, 0px); }
    varias líneas; si no caben, los botones pasan a la fila siguiente */
 .top-btn span { white-space: nowrap; }
 @media (min-width: 701px) { .welcome-actions { flex-wrap: wrap; } .welcome .btn.big { white-space: nowrap; } }
+
+/* Pantallas táctiles: zonas de toque cómodas para el dedo (≈40-44 px). Los controles pequeños se dibujan igual, pero
+   reciben el toque en un área mayor (borde invisible) para no fallar al pulsar. */
+@media (pointer: coarse) {
+  .topbar { height: 44px; }
+  .top-btn { min-width: 42px; justify-content: center; }
+  .top-menu { min-height: 40px; }
+  .tab-new { height: 34px; padding: 0 10px; }
+  .eye { width: 34px; height: 34px; }
+  .optionsbar .btn, .optionsbar select { min-height: 34px; }
+  .optionsbar input[type=checkbox], .side input[type=checkbox], .modal input[type=checkbox] { width: 20px; height: 20px; }
+  /* la «×» de la pestaña, algo mayor pero sin invadir el nombre (cerrar un documento sin querer es peor que fallar) */
+  .tab-close { padding: 6px; }
+  /* zona de toque extra solo hacia arriba y abajo, para no quitar el toque a lo que tienen al lado; las muestras de
+     color y el botón de intercambiar no: están solapados y se quitarían el toque entre ellos */
+  .pop-btn, .llock { position: relative; }
+  .pop-btn::after, .llock::after { content: ''; position: absolute; inset: -9px -3px; }
+  .panel-foot .btn { min-width: 34px; min-height: 34px; }
+}
+
+/* Teclado: se ve siempre qué botón tiene el foco (solo al moverse con el teclado, no al pulsar con el ratón o el dedo) */
+button:focus-visible, [role=button]:focus-visible, .tool-btn:focus-visible, .tg-tab:focus-visible, .menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Quien tenga activado «reducir el movimiento» en su sistema: sin animaciones ni transiciones de la interfaz */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
