@@ -52,13 +52,13 @@ export function prettyKey(k: string) { return lang !== 'es' ? k.replace('Delete'
 
 const isNarrow = () => window.innerWidth <= 700;
 function buildList(items: Item[], close: () => void): HTMLElement {
-  const ul = h('div', { class: 'menu-list' });
+  const ul = h('div', { class: 'menu-list', role: 'menu' });
   for (const it of items) {
     if (it === '-') { ul.append(h('div', { class: 'menu-sep' })); continue; }
     if (typeof it === 'object') {
       const sub = buildList(it.items, close);
       sub.classList.add('submenu');
-      const row = h('div', { class: 'menu-item has-sub' }, h('span', { class: 'mi-check' }), h('span', { class: 'mi-label' }, it.label), h('span', { class: 'mi-key' }, '▸'), sub);
+      const row = h('div', { class: 'menu-item has-sub', role: 'menuitem', tabindex: '-1', 'aria-haspopup': 'true' }, h('span', { class: 'mi-check', 'aria-hidden': 'true' }), h('span', { class: 'mi-label' }, it.label), h('span', { class: 'mi-key', 'aria-hidden': 'true' }, '▸'), sub);
       // en pantallas táctiles los submenús se abren tocándolos (dentro del mismo menú)
       row.addEventListener('click', e => { if (!isNarrow() || sub.contains(e.target as Node)) return; e.stopPropagation(); row.classList.toggle('sub-open'); });
       row.addEventListener('pointerenter', () => {
@@ -77,8 +77,8 @@ function buildList(items: Item[], close: () => void): HTMLElement {
     }
     const a = actionById.get(it);
     if (!a) continue;
-    const el = h('div', { class: 'menu-item', 'data-action': a.id },
-      h('span', { class: 'mi-check' }), h('span', { class: 'mi-label' }, a.label), h('span', { class: 'mi-key' }, a.keys ? prettyKey(a.keys[0]) : ''));
+    const el = h('div', { class: 'menu-item', 'data-action': a.id, role: a.checked ? 'menuitemcheckbox' : 'menuitem', tabindex: '-1' },
+      h('span', { class: 'mi-check', 'aria-hidden': 'true' }), h('span', { class: 'mi-label' }, a.label), h('span', { class: 'mi-key' }, a.keys ? prettyKey(a.keys[0]) : ''));
     el.addEventListener('click', e => {
       e.stopPropagation();
       if (el.classList.contains('disabled')) return;
@@ -95,8 +95,10 @@ function buildList(items: Item[], close: () => void): HTMLElement {
 export function refreshStates(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>('.menu-item[data-action]').forEach(el => {
     const a = actionById.get(el.dataset.action!)!;
-    el.classList.toggle('disabled', a.enabled ? !a.enabled() : false);
-    el.querySelector('.mi-check')!.textContent = a.checked?.() ? '✓' : '';
+    const off = a.enabled ? !a.enabled() : false, on = !!a.checked?.();
+    el.classList.toggle('disabled', off); el.setAttribute('aria-disabled', String(off));
+    el.querySelector('.mi-check')!.textContent = on ? '✓' : '';
+    if (a.checked) el.setAttribute('aria-checked', String(on));
   });
 }
 
@@ -117,12 +119,14 @@ export function visibleMenus(): { label: string; items: Item[] }[] {
   return [MENUS[0], { label: WS_SHORT[w.id] ?? w.name, items: ok }, ...MENUS.slice(1)];
 }
 export function buildMenuBar(parent: HTMLElement) {
-  const bar = h('nav', { class: 'menubar' });
+  const bar = h('nav', { class: 'menubar', role: 'menubar', 'aria-label': 'Menú principal' });
   let openMenu: HTMLElement | null = null;
   const close = () => { openMenu?.classList.remove('open'); openMenu = null; };
   const fill = () => { close(); bar.replaceChildren();
   for (const m of visibleMenus()) {
-    const top = h('div', { class: 'menu' }, h('span', { class: 'menu-title' }, m.label), buildList(m.items, close));
+    const title = h('span', { class: 'menu-title', role: 'menuitem', tabindex: '0', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, m.label);
+    const top = h('div', { class: 'menu', role: 'none' }, title, buildList(m.items, close));
+    new MutationObserver(() => title.setAttribute('aria-expanded', String(top.classList.contains('open')))).observe(top, { attributes: true, attributeFilter: ['class'] });
     top.addEventListener('click', e => {
       if ((e.target as HTMLElement).closest('.menu-list')) return;
       if (openMenu === top) { close(); return; }
@@ -143,6 +147,42 @@ export function buildMenuBar(parent: HTMLElement) {
   }
   };
   fill(); app.on('workspace', fill);
+  // Teclado (como en los programas de escritorio): F10 o Tab llega a la barra; flechas para moverse, Intro o espacio
+  // para elegir, → y ← entran y salen de los submenús o pasan al menú de al lado, Esc cierra.
+  const usable = (list: Element | null) => list ? [...list.querySelectorAll(':scope > .menu-item')].filter(x => !x.classList.contains('disabled')) as HTMLElement[] : [];
+  const tops = () => [...bar.querySelectorAll(':scope > .menu')] as HTMLElement[];
+  const openAndFocus = (tp: HTMLElement, last = false) => {
+    if (openMenu !== tp) { close(); refreshStates(tp); tp.classList.add('open'); openMenu = tp; fitList(tp); }
+    const its = usable(tp.querySelector(':scope > .menu-list')); (last ? its[its.length - 1] : its[0])?.focus();
+  };
+  const openSub = (row: HTMLElement) => { row.classList.add('kb-open'); row.dispatchEvent(new Event('pointerenter')); requestAnimationFrame(() => usable(row.querySelector(':scope > .submenu'))[0]?.focus()); };
+  bar.addEventListener('keydown', e => {
+    const t = e.target as HTMLElement, top = t.closest('.menu') as HTMLElement | null; if (!top) return;
+    const all = tops(), i = all.indexOf(top), next = all[(i + 1) % all.length], prev = all[(i - 1 + all.length) % all.length];
+    let done = true;
+    if (t.classList.contains('menu-title')) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') openAndFocus(top);
+      else if (e.key === 'ArrowUp') openAndFocus(top, true);
+      else if (e.key === 'ArrowRight') (next.querySelector('.menu-title') as HTMLElement).focus();
+      else if (e.key === 'ArrowLeft') (prev.querySelector('.menu-title') as HTMLElement).focus();
+      else if (e.key === 'Escape') { close(); t.blur(); }
+      else done = false;
+    } else if (t.classList.contains('menu-item')) {
+      const list = t.parentElement!, its = usable(list), k = its.indexOf(t), parentRow = list.closest('.menu-item.has-sub') as HTMLElement | null;
+      if (e.key === 'ArrowDown') its[(k + 1) % its.length]?.focus();
+      else if (e.key === 'ArrowUp') its[(k - 1 + its.length) % its.length]?.focus();
+      else if (e.key === 'Home') its[0]?.focus();
+      else if (e.key === 'End') its[its.length - 1]?.focus();
+      else if (e.key === 'Enter' || e.key === ' ') { if (t.classList.contains('has-sub')) openSub(t); else t.click(); }
+      else if (e.key === 'ArrowRight') { if (t.classList.contains('has-sub')) openSub(t); else openAndFocus(next); }
+      else if (e.key === 'ArrowLeft') { if (parentRow) { parentRow.classList.remove('kb-open'); parentRow.focus(); } else openAndFocus(prev); }
+      else if (e.key === 'Escape') { if (parentRow) { parentRow.classList.remove('kb-open'); parentRow.focus(); } else { close(); (top.querySelector('.menu-title') as HTMLElement).focus(); } }
+      else if (e.key === 'Tab') { close(); done = false; }
+      else done = false;
+    } else done = false;
+    if (done) { e.preventDefault(); e.stopPropagation(); }
+  });
+  window.addEventListener('keydown', e => { if (e.key === 'F10' && !e.shiftKey && !e.ctrlKey && !e.altKey) { const f = bar.querySelector('.menu-title') as HTMLElement | null; if (f && f.offsetParent) { e.preventDefault(); f.focus(); } } }, true);
   document.addEventListener('pointerdown', e => { if (openMenu && !bar.contains(e.target as Node)) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && openMenu) close(); });
   parent.append(bar);

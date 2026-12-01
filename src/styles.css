@@ -48,7 +48,8 @@ svg { display: block; }
 .menu-item:hover .mi-key { color: #e6eeff; }
 .menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
 .submenu { top: -5px; left: 100%; border-radius: var(--radius); }
-.menu-item.has-sub:hover > .submenu { display: block; }
+.menu-item.has-sub:hover > .submenu, .menu-item.has-sub.kb-open > .submenu { display: block; }
+.menu-item:focus { background: var(--sel); outline: none; } .menu-title:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* Barra de opciones */
 .optionsbar { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; background: var(--panel); border-bottom: 1px solid var(--border); flex-shrink: 0; white-space: nowrap; overflow-x: auto; overflow-y: visible; }

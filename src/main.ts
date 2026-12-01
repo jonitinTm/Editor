@@ -169,12 +169,12 @@ const sideBottom = h('div', { class: 'side-bottom' });
 side.append(sideTop, h('div', { class: 'splitter', title: 'Arrastra para cambiar el tamaño' }), sideBottom);
 /** Grupo de paneles con pestañas, como en los editores profesionales. */
 function tabGroup(parent: HTMLElement, id: string, tabs: [string, (el: HTMLElement) => void][]) {
-  const head = h('div', { class: 'tg-tabs' }), group = h('div', { class: 'tab-group', 'data-group': id }, head);
+  const head = h('div', { class: 'tg-tabs', role: 'tablist' }), group = h('div', { class: 'tab-group', 'data-group': id }, head);
   const pages: HTMLElement[] = [];
   tabs.forEach(([title, build], i) => {
     const page = h('div', { class: 'tg-page' + (i ? '' : ' on') }); build(page); pages.push(page); group.append(page);
-    const b = h('button', { class: 'tg-tab' + (i ? '' : ' on') }, title);
-    b.onclick = () => { pages.forEach((p, j) => p.classList.toggle('on', j === i)); [...head.children].forEach((c, j) => c.classList.toggle('on', j === i)); };
+    const b = h('button', { class: 'tg-tab' + (i ? '' : ' on'), type: 'button', role: 'tab', 'aria-selected': String(!i) }, title);
+    b.onclick = () => { pages.forEach((p, j) => p.classList.toggle('on', j === i)); [...head.children].forEach((c, j) => { c.classList.toggle('on', j === i); c.setAttribute('aria-selected', String(j === i)); }); };
     head.append(b);
   });
   (group as any).select = (i: number) => (head.children[i] as HTMLElement)?.click();
@@ -238,7 +238,7 @@ tabGroup(sideBottom, 'layers', [['Capas', buildLayersPanel], ['Canales', buildCh
   (app as any).showSwipeHint = showHint;
   app.on('docs', () => { if (app.doc) setTimeout(showHint, 900); });
 }
-root.append(h('div', { id: 'toasts' }));
+root.append(h('div', { id: 'toasts', role: 'status', 'aria-live': 'polite' })); // los avisos también se leen en voz alta
 // app instalada: «Abrir con → Editor» desde el explorador de archivos del sistema
 // archivos recibidos con «Compartir» de Android (los dejó el service worker): se abren al arrancar
 if (new URLSearchParams(location.search).has('shared') && 'caches' in window) (async () => {

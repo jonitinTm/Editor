@@ -16,7 +16,7 @@ const LAYOUT: string[][] = [
 ];
 
 export function buildToolbar(parent: HTMLElement) {
-  const bar = h('aside', { class: 'toolbar' });
+  const bar = h('aside', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Herramientas', 'aria-orientation': 'vertical' });
   const buttons: { el: HTMLButtonElement; ids: string[] }[] = [];
   let flyout: HTMLElement | null = null;
   const closeFly = () => { flyout?.remove(); flyout = null; };
@@ -75,7 +75,7 @@ export function buildToolbar(parent: HTMLElement) {
       b.el.innerHTML = t.icon;
       b.el.title = `${t.name}${t.key ? ` (${t.key})` : ''}${TOOL_DESC[t.id] ? '\n' + TOOL_DESC[t.id] : ''}${b.ids.length > 1 ? '\nMantén pulsado o clic derecho para ver más' : ''}`;
       b.el.setAttribute('aria-label', t.name);
-      b.el.classList.toggle('active', b.ids.includes(app.tool?.id));
+      b.el.classList.toggle('active', b.ids.includes(app.tool?.id)); b.el.setAttribute('aria-pressed', String(b.ids.includes(app.tool?.id)));
       b.el.style.display = b.ids.some(toolAllowed) ? '' : 'none';
     }
     fgSw.style.background = app.fg; bgSw.style.background = app.bg;

@@ -18,15 +18,17 @@ export interface DialogOptions {
   dirty?: () => boolean;
 }
 
-let open = 0;
+let open = 0, dlgN = 0;
 export function dialogOpen() { return open > 0; }
 
 export function showDialog(o: DialogOptions) {
   const overlay = h('div', { class: 'modal-overlay' + (o.side ? ' at-side' : '') });
   const okBtn = h('button', { class: 'btn primary', type: 'submit' }, o.okLabel ?? 'Aceptar');
   const cancelBtn = o.cancelLabel === null ? null : h('button', { class: 'btn', type: 'button' }, o.cancelLabel ?? 'Cancelar');
-  const header = h('div', { class: 'modal-title' }, o.title);
-  const form = h('form', { class: 'modal', novalidate: true, style: { width: (o.width ?? 380) + 'px' } },
+  const tid = 'dlg-t' + (++dlgN);
+  const header = h('div', { class: 'modal-title', id: tid }, o.title);
+  // para los lectores de pantalla: es una ventana, con este título, y lo de detrás no se puede usar
+  const form = h('form', { class: 'modal', novalidate: true, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, style: { width: (o.width ?? 380) + 'px' } },
     header,
     h('div', { class: 'modal-body' }, ...(Array.isArray(o.body) ? o.body : [o.body])),
     h('div', { class: 'modal-buttons' }, ...(o.extraButtons ?? []), h('span', { style: { flex: '1' } }), cancelBtn, okBtn));
