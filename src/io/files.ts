@@ -1,7 +1,8 @@
 // Abrir imágenes y proyectos, exportar y guardar. Todo ocurre en el
 // navegador: nada se envía a ningún servidor.
 
-import { isNative } from '../platform/native';
+import { isNative, nativeDecodeImage } from '../platform/native';
+import { t } from '../i18n/i18n';
 import { maxCanvasPixels } from '../core/polyfills';
 import { readExif, readExifRaw } from './exif';
 import { EditorDocument } from '../core/document';
@@ -25,11 +26,26 @@ export function loadImage(src: Blob | string): Promise<HTMLImageElement> {
 }
 
 /** Descodifica la imagen fuera del hilo principal si el navegador sabe (la app no se congela al abrir fotos grandes). */
+/** ¿Es una foto HEIC/HEIF (formato de los iPhone y de algunos Samsung)? Por el tipo, el nombre o su cabecera. */
+export async function isHeic(file: Blob): Promise<boolean> {
+  if (/image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test((file as File).name ?? '')) return true;
+  try { const b = new Uint8Array(await file.slice(4, 12).arrayBuffer()), t = String.fromCharCode(...b); return /^ftyp(heic|heix|heim|heis|hevc|hevx|mif1|msf1)$/.test(t); } catch { return false; }
+}
 async function decodeImage(file: Blob): Promise<HTMLImageElement | ImageBitmap> {
   if (typeof createImageBitmap === 'function' && !/svg/i.test(file.type)) {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions); } catch { /* formato que solo entiende <img> */ }
   }
-  return loadImage(file);
+  try { return await loadImage(file); }
+  catch (e) {
+    if (!(await isHeic(file))) throw e;
+    // HEIC: el navegador no la entiende. En la app de Android la abre el propio Android (sin enviarla a ningún sitio);
+    // en el navegador, se explica qué hacer
+    if (isNative()) {
+      const jpg = await nativeDecodeImage(file, maxCanvasPixels());
+      return createImageBitmap(jpg);
+    }
+    throw new Error(t('Esta foto está en formato HEIC (el de los iPhone y algunos Samsung), que este navegador no sabe abrir. Ábrela desde la app de Photocap en el móvil, con Safari, o guárdala antes como JPG.'));
+  }
 }
 export async function imageToCanvas(file: Blob): Promise<HTMLCanvasElement> {
   const img = await decodeImage(file);
@@ -94,7 +110,7 @@ export function isProjectFile(f: File) { return f.name.toLowerCase().endsWith(PR
 export function isPsdFile(f: File) { return /\.ps[db]$/i.test(f.name); }
 /** TIFF y TGA: los abre Editor por su cuenta (el navegador no sabe). */
 export function isTiffTga(f: File) { return /\.(tiff?|tga|icb|vda|vst)$/i.test(f.name); }
-export function isImageFile(f: File) { return !isPsdFile(f) && f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg|ico|avif)$/i.test(f.name); }
+export function isImageFile(f: File) { return !isPsdFile(f) && f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg|ico|avif|hei[cf])$/i.test(f.name); }
 
 // ---- Formato de proyecto (.edp) ---------------------------------------------
 // Un archivo JSON con la estructura de capas; los píxeles de cada capa van como

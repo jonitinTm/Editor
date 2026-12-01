@@ -23,6 +23,9 @@ type FilesPlugin = {
   abort(o: { id: string }): Promise<void>;
   shareCreate(o: { name: string }): Promise<{ id: string }>;
   shareSend(o: { id: string; mime: string; title: string }): Promise<void>;
+  decodeCreate(o: Record<string, never>): Promise<{ id: string }>;
+  decodeRun(o: { id: string; maxPixels: number }): Promise<{ size: number; width: number; height: number }>;
+  decodeRead(o: { id: string; offset: number }): Promise<{ data: string; last: boolean }>;
 };
 let files: FilesPlugin | null = null;
 async function filesPlugin(): Promise<FilesPlugin> {
@@ -64,6 +67,24 @@ export async function nativeShare(blob: Blob, filename: string, title: string): 
     for (let i = 0; i < blob.size; i += CHUNK) await p.write({ id, data: await base64(blob.slice(i, i + CHUNK)) });
     await p.shareSend({ id, mime: blob.type || 'image/png', title });
   } catch (e) { try { await p.abort({ id }); } catch { /* */ } throw e; }
+}
+
+/** Abre con Android una foto que el WebView no entiende (HEIC/HEIF de iPhone o de Samsung): va y vuelve por trozos y
+ *  llega como JPG de alta calidad (ya girada según la foto y, si es enorme, reducida a `maxPixels`). */
+export async function nativeDecodeImage(blob: Blob, maxPixels: number): Promise<Blob> {
+  const p = await filesPlugin();
+  const { id } = await p.decodeCreate({});
+  try {
+    for (let i = 0; i < blob.size; i += CHUNK) await p.write({ id, data: await base64(blob.slice(i, i + CHUNK)) });
+    await p.decodeRun({ id, maxPixels });
+  } catch (e) { try { await p.abort({ id }); } catch { /* */ } throw e; }
+  const parts: BlobPart[] = []; let off = 0;
+  for (let k = 0; k < 10000; k++) {
+    const r = await p.decodeRead({ id, offset: off });
+    const bin = atob(r.data), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    parts.push(u); off += u.length; if (r.last || !u.length) break;
+  }
+  return new Blob(parts, { type: 'image/jpeg' });
 }
 
 /** Qué hace el botón «Atrás»: cerrar lo que esté encima (ventana, menú); con trabajo sin guardar, la primera vez solo

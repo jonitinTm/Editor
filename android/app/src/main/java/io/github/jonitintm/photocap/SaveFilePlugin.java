@@ -2,6 +2,9 @@ package io.github.jonitintm.photocap;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.os.Build;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
@@ -19,6 +22,7 @@ import androidx.core.content.FileProvider;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
 import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -37,6 +41,11 @@ import java.util.UUID;
  * Compartir (WhatsApp, Instagram, Quick Share, correo…): shareCreate({ name }) → { id } · write(…) · shareSend({ id,
  * mime, title }). El archivo se escribe en la caché de la app (nunca en la galería ni en el almacenamiento compartido)
  * y se pasa al menú «Compartir» de Android con permiso de lectura solo para la app elegida (FileProvider).
+ *
+ * Abrir fotos HEIC/HEIF (iPhone, Samsung con «ahorro de espacio»): el WebView no las entiende. decodeCreate({ name })
+ * → { id } · write(…) · decodeRun({ id, maxPixels }) → { size, width, height } · decodeRead({ id, offset }) → { data }
+ * · abort({ id }). Android las abre con su propio decodificador (ImageDecoder, Android 9 o más: respeta el giro de la
+ * foto) y se devuelven como JPG de alta calidad, por trozos. Todo queda en la caché de la app y se borra al terminar.
  */
 @CapacitorPlugin(name = "PhotocapFiles")
 public class SaveFilePlugin extends Plugin {
@@ -170,6 +179,81 @@ public class SaveFilePlugin extends Plugin {
         } catch (Exception e) {
             remove(call);
             call.reject("No se pudo compartir", "SHARE_FAILED", e);
+        }
+    }
+
+    private final Map<String, File> decoded = new HashMap<>();
+
+    @PluginMethod
+    public void decodeCreate(PluginCall call) {
+        try {
+            File dir = new File(getContext().getCacheDir(), "decode");
+            if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Sin carpeta temporal");
+            String id = UUID.randomUUID().toString();
+            File f = new File(dir, id + ".in");
+            synchronized (open) { open.put(id, new Open(Uri.fromFile(f), new FileOutputStream(f), f)); }
+            JSObject ret = new JSObject();
+            ret.put("id", id);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("No se pudo preparar la foto", "DECODE_FAILED", e);
+        }
+    }
+
+    @PluginMethod
+    public void decodeRun(PluginCall call) {
+        Open o = get(call);
+        if (o == null) return;
+        final String id = call.getString("id", "");
+        final long maxPixels = call.getLong("maxPixels", 50_000_000L);
+        try { o.out.flush(); o.out.close(); } catch (Exception ignored) { }
+        remove(call);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) { o.file.delete(); call.reject("Este Android es anterior a la 9 y no sabe abrir fotos HEIC", "UNSUPPORTED"); return; }
+        // en segundo plano: decodificar una foto de 12-48 MP lleva un momento
+        new Thread(() -> {
+            File out = new File(o.file.getParentFile(), id + ".jpg");
+            try {
+                ImageDecoder.Source src = ImageDecoder.createSource(o.file);
+                Bitmap bmp = ImageDecoder.decodeBitmap(src, (decoder, info, source) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                    if ((long) w * h > maxPixels) { double k = Math.sqrt((double) maxPixels / ((double) w * h)); decoder.setTargetSize(Math.max(1, (int) (w * k)), Math.max(1, (int) (h * k))); }
+                });
+                try (FileOutputStream fo = new FileOutputStream(out)) { bmp.compress(Bitmap.CompressFormat.JPEG, 95, fo); }
+                int bw = bmp.getWidth(), bh = bmp.getHeight();
+                bmp.recycle();
+                o.file.delete();
+                synchronized (decoded) { decoded.put(id, out); }
+                JSObject ret = new JSObject();
+                ret.put("size", out.length()); ret.put("width", bw); ret.put("height", bh);
+                call.resolve(ret);
+            } catch (Throwable e) {
+                o.file.delete(); out.delete();
+                call.reject("Android no pudo abrir esta foto", "DECODE_FAILED", e instanceof Exception ? (Exception) e : new Exception(e));
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void decodeRead(PluginCall call) {
+        String id = call.getString("id", "");
+        long offset = call.getLong("offset", 0L);
+        int len = call.getInt("length", 3 * 1024 * 1024);
+        File f;
+        synchronized (decoded) { f = decoded.get(id); }
+        if (f == null) { call.reject("No hay foto preparada", "NOT_OPEN"); return; }
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            long left = Math.max(0, r.length() - offset);
+            byte[] buf = new byte[(int) Math.min(len, left)];
+            r.seek(offset); r.readFully(buf);
+            boolean last = offset + buf.length >= r.length();
+            JSObject ret = new JSObject();
+            ret.put("data", Base64.encodeToString(buf, Base64.NO_WRAP));
+            ret.put("last", last);
+            if (last) { synchronized (decoded) { decoded.remove(id); } f.delete(); }
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("No se pudo leer la foto preparada", "READ_FAILED", e);
         }
     }
 
