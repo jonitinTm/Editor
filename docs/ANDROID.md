@@ -17,7 +17,7 @@ Consecuencias: el rendimiento depende del WebView de Chrome del dispositivo (And
 | `capacitor.config.json` | Nombre (Photocap), id de paquete `io.github.jonitintm.photocap`, carpeta web `web-build/`, sin depuración remota ni registros. |
 | `android/` | Proyecto Android (Gradle). `minSdk 24` (Android 7.0), `targetSdk`/`compileSdk 36` (Android 16, el que exige Google Play desde el 31-08-2026). |
 | `android/app/src/main/AndroidManifest.xml` | Permisos: `INTERNET`, `RECORD_AUDIO` y `MODIFY_AUDIO_SETTINGS` (solo al pulsar «Grabar» en el estudio de sonido). Las bibliotecas de Google añaden `BILLING` y `AD_ID`. **Sin permisos de almacenamiento.** |
-| `.../SaveFilePlugin.java` | Guardar con el «Guardar como» del sistema (Storage Access Framework), escribiendo por trozos. |
+| `.../SaveFilePlugin.java` | Plugin propio (sin dependencias): guardar con el «Guardar como» del sistema (Storage Access Framework), escribiendo por trozos; **compartir** la imagen con el menú «Compartir» de Android (archivo temporal en la caché + FileProvider); **abrir fotos HEIC/HEIF** con el decodificador de Android (`ImageDecoder`, Android 9+); **recibir fotos** de otras apps («Compartir → Photocap», «Abrir con», «Editar con»), copiadas a la caché al llegar. |
 | `.../res/` | Iconos (normal, redondo y adaptable) y tema con la pantalla de inicio (API SplashScreen). Se generan con `npm run android:icons` (`scripts/brand.cjs`) a partir del logo `docs/logo/photocap-logo.png`. |
 | `src/platform/` | Parte web de Android: `native.ts` (guardar, Atrás, ciclo de vida, enlaces), `pro.ts` + `license.ts` (Photocap Pro), `ads.ts` (anuncios), `play.ts` (conexión real con Play y AdMob), `store-config.json` (identificadores). |
 
@@ -102,10 +102,12 @@ Número de versión: `versionName` sale de `package.json` (`version`); `versionC
 | Anuncio de prueba de AdMob en la pantalla de inicio («Test Ad»); se oculta al salir | OCR de la captura y llamadas `showBanner`/`hideBanner` en el registro |
 | Lógica de Pro (comprar, cancelar, pendiente, sin conexión, reembolso, restaurar, guardado manipulado) | `t270` con Play simulado y firmas RSA reales |
 | Guardar por trozos, cancelar, fallo a medias | `t271` con el plugin simulado |
+| Compartir (por trozos), fotos HEIC (ida y vuelta) y fotos recibidas de otras apps, del lado de la web | `t291`, `t292`, `t293` con el plugin simulado; el código Java compila en GitHub Actions |
 
 | **Sin comprobar todavía** | Qué hace falta |
 |---|---|
 | Compra real con Google Play | El emulador de GitHub no tiene Play Store: subir el AAB a una pista de prueba interna y comprar con una cuenta de pruebas de licencias |
 | Guardar un archivo con el selector de Android y abrir fotos de la galería | Probarlo en un móvil con el APK de prueba |
+| Compartir a WhatsApp/Instagram, «Compartir → Photocap» desde la galería y abrir una foto HEIC | Probarlo en un móvil con el APK de prueba (el emulador de GitHub no tiene esas apps ni fotos HEIC) |
 | Móvil y tableta físicos (rendimiento, lápiz, gestos) | Instalar el APK de prueba |
 | Anuncio real (no de prueba) y mensaje de consentimiento de Europa | Identificadores reales de AdMob y el mensaje RGPD creado en AdMob |
