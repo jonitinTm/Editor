@@ -26,6 +26,9 @@ type FilesPlugin = {
   decodeCreate(o: Record<string, never>): Promise<{ id: string }>;
   decodeRun(o: { id: string; maxPixels: number }): Promise<{ size: number; width: number; height: number }>;
   decodeRead(o: { id: string; offset: number }): Promise<{ data: string; last: boolean }>;
+  incomingList(o: Record<string, never>): Promise<{ files: { id: string; name: string; mime: string; size: number }[] }>;
+  incomingRead(o: { id: string; offset: number }): Promise<{ data: string; last: boolean }>;
+  addListener?(ev: 'incoming', fn: () => void): Promise<unknown>;
 };
 let files: FilesPlugin | null = null;
 async function filesPlugin(): Promise<FilesPlugin> {
@@ -85,6 +88,27 @@ export async function nativeDecodeImage(blob: Blob, maxPixels: number): Promise<
     parts.push(u); off += u.length; if (r.last || !u.length) break;
   }
   return new Blob(parts, { type: 'image/jpeg' });
+}
+
+const fromB64 = (b: string) => { const bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+/** Fotos que han llegado de otras apps («Compartir → Photocap», «Abrir con»), ya copiadas por Android a la caché. */
+export async function takeIncoming(): Promise<File[]> {
+  const p = await filesPlugin(), { files: list } = await p.incomingList({}), out: File[] = [];
+  for (const f of list) {
+    try {
+      const parts: BlobPart[] = []; let off = 0;
+      for (let k = 0; k < 10000; k++) { const r = await p.incomingRead({ id: f.id, offset: off }); const u = fromB64(r.data); parts.push(u); off += u.length; if (r.last || !u.length) break; }
+      out.push(new File(parts, f.name || 'Foto', { type: f.mime || '' }));
+    } catch (e) { console.warn('No se pudo leer una foto recibida', e); }
+  }
+  return out;
+}
+/** Abre lo que llegue de otras apps: lo que había al arrancar y lo que llegue con la app ya abierta. */
+export async function watchIncoming(open: (files: File[]) => void) {
+  const p = await filesPlugin();
+  const take = async () => { const f = await takeIncoming(); if (f.length) open(f); };
+  try { await p.addListener?.('incoming', () => { take(); }); } catch { /* */ }
+  await take();
 }
 
 /** Qué hace el botón «Atrás»: cerrar lo que esté encima (ventana, menú); con trabajo sin guardar, la primera vez solo

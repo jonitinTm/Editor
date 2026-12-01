@@ -1,7 +1,10 @@
 package io.github.jonitintm.photocap;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.os.Build;
@@ -21,6 +24,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.FileOutputStream;
 import java.io.RandomAccessFile;
 import java.io.OutputStream;
@@ -46,6 +52,11 @@ import java.util.UUID;
  * → { id } · write(…) · decodeRun({ id, maxPixels }) → { size, width, height } · decodeRead({ id, offset }) → { data }
  * · abort({ id }). Android las abre con su propio decodificador (ImageDecoder, Android 9 o más: respeta el giro de la
  * foto) y se devuelven como JPG de alta calidad, por trozos. Todo queda en la caché de la app y se borra al terminar.
+ *
+ * Recibir fotos de otras apps («Compartir → Photocap» desde la galería o WhatsApp, «Abrir con» o «Editar con»):
+ * MainActivity pasa el Intent a receive(); las fotos se copian enseguida a la caché (el permiso para leerlas dura poco)
+ * y se avisa a la web con el evento «incoming». La web las pide con incomingList() → { files: [{ id, name, mime, size }] }
+ * y las lee por trozos con incomingRead({ id, offset }) → { data, last } (al leer el último trozo se borra la copia).
  */
 @CapacitorPlugin(name = "PhotocapFiles")
 public class SaveFilePlugin extends Plugin {
@@ -183,6 +194,84 @@ public class SaveFilePlugin extends Plugin {
     }
 
     private final Map<String, File> decoded = new HashMap<>();
+
+    // ---- fotos que llegan de otras apps ----
+    private static final List<JSObject> incomingMeta = new ArrayList<>();
+    private static final Map<String, File> incomingFiles = new HashMap<>();
+    private static SaveFilePlugin instance;
+
+    @Override
+    public void load() { instance = this; }
+
+    /** Llamado por MainActivity con el Intent de arranque y con los que lleguen después. */
+    @SuppressWarnings("deprecation")
+    public static void receive(Context ctx, Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        final List<Uri> uris = new ArrayList<>();
+        if (Intent.ACTION_SEND.equals(action)) { Uri u = intent.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) uris.add(u); }
+        else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) { ArrayList<Uri> l = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) uris.addAll(l); }
+        else if (Intent.ACTION_VIEW.equals(action) || Intent.ACTION_EDIT.equals(action)) { if (intent.getData() != null) uris.add(intent.getData()); }
+        if (uris.isEmpty()) return;
+        intent.setAction(Intent.ACTION_MAIN); // no se vuelve a abrir si la actividad se recrea
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            File dir = new File(app.getCacheDir(), "incoming");
+            if (!dir.exists()) dir.mkdirs();
+            int n = 0;
+            for (Uri u : uris) {
+                if (n++ >= 20) break; // como mucho 20 de una vez
+                String name = "Foto";
+                try (Cursor c = app.getContentResolver().query(u, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+                    if (c != null && c.moveToFirst() && !c.isNull(0)) name = c.getString(0);
+                } catch (Exception ignored) { }
+                String mime = app.getContentResolver().getType(u);
+                String id = UUID.randomUUID().toString();
+                File f = new File(dir, id);
+                try (InputStream in = app.getContentResolver().openInputStream(u); FileOutputStream out = new FileOutputStream(f)) {
+                    if (in == null) continue;
+                    byte[] buf = new byte[1 << 16]; long total = 0; int r;
+                    while ((r = in.read(buf)) > 0) { out.write(buf, 0, r); total += r; if (total > 300L * 1024 * 1024) throw new IllegalStateException("demasiado grande"); }
+                } catch (Exception e) { f.delete(); continue; }
+                JSObject m = new JSObject();
+                m.put("id", id); m.put("name", name); m.put("mime", mime == null ? "" : mime); m.put("size", f.length());
+                synchronized (incomingMeta) { incomingMeta.add(m); incomingFiles.put(id, f); }
+            }
+            SaveFilePlugin p = instance;
+            if (p != null) p.notifyListeners("incoming", new JSObject(), true);
+        }).start();
+    }
+
+    @PluginMethod
+    public void incomingList(PluginCall call) {
+        com.getcapacitor.JSArray arr = new com.getcapacitor.JSArray();
+        synchronized (incomingMeta) { for (JSObject m : incomingMeta) arr.put(m); incomingMeta.clear(); }
+        JSObject ret = new JSObject();
+        ret.put("files", arr);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void incomingRead(PluginCall call) {
+        String id = call.getString("id", "");
+        long offset = call.getLong("offset", 0L);
+        File f;
+        synchronized (incomingMeta) { f = incomingFiles.get(id); }
+        if (f == null) { call.reject("No hay foto recibida", "NOT_OPEN"); return; }
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            long left = Math.max(0, r.length() - offset);
+            byte[] buf = new byte[(int) Math.min(3 * 1024 * 1024, left)];
+            r.seek(offset); r.readFully(buf);
+            boolean last = offset + buf.length >= r.length();
+            JSObject ret = new JSObject();
+            ret.put("data", Base64.encodeToString(buf, Base64.NO_WRAP));
+            ret.put("last", last);
+            if (last) { synchronized (incomingMeta) { incomingFiles.remove(id); } f.delete(); }
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("No se pudo leer la foto recibida", "READ_FAILED", e);
+        }
+    }
 
     @PluginMethod
     public void decodeCreate(PluginCall call) {
