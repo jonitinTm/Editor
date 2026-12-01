@@ -926,6 +926,12 @@ html.i18n-wait body { visibility: hidden; }
   .topbar .logo > span { display: none; }
   .top-btn.top-menu span { display: inline; font-size: 13px; }
 }
+/* móviles de 360-440 px: «Menú» y «Paneles» solo con su icono, para que quepa toda la barra (si no, «Menú» quedaba
+   medio tapado por los botones de la derecha) */
+@media (max-width: 440px) {
+  .top-btn.top-menu span, .side-toggle span { display: none; }
+  .side-toggle { padding: 0 10px; }
+}
 /* botón «Dedo: mover / dibujar» (aparece al usar un lápiz) */
 .pen-chip { display: none; position: absolute; right: 12px; bottom: 12px; z-index: 7; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 9px; border-radius: 17px;
   border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 90%, transparent); color: var(--text); font: inherit; font-size: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
@@ -1400,7 +1406,7 @@ body.has-ad #app { box-sizing: border-box; padding-bottom: var(--ad-h, 0px); }
    reciben el toque en un área mayor (borde invisible) para no fallar al pulsar. */
 @media (pointer: coarse) {
   .topbar { height: 44px; }
-  .top-btn { min-width: 42px; justify-content: center; }
+  .top-btn { justify-content: center; }
   .top-menu { min-height: 40px; }
   .tab-new { height: 34px; padding: 0 10px; }
   .eye { width: 34px; height: 34px; }
@@ -1413,6 +1419,9 @@ body.has-ad #app { box-sizing: border-box; padding-bottom: var(--ad-h, 0px); }
   .pop-btn, .llock { position: relative; }
   .pop-btn::after, .llock::after { content: ''; position: absolute; inset: -9px -3px; }
   .panel-foot .btn { min-width: 34px; min-height: 34px; }
+  .side .btn.icon-btn { min-width: 32px; min-height: 32px; }
+  .side select { min-height: 34px; }
+  .cmd-top .btn { min-height: 38px; }
 }
 
 /* Teclado: se ve siempre qué botón tiene el foco (solo al moverse con el teclado, no al pulsar con el ratón o el dedo) */

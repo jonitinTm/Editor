@@ -10,7 +10,7 @@ import { selectedLayers, alignLayer, distributeLayers, layerBox } from '../ui/op
 import { snapRect, snapTargets, layerBounds, clearSnap } from './snap';
 import type { Rect } from '../core/canvas';
 import type { Viewport } from '../ui/viewport';
-import { rasterizeLayer } from './paint';
+import { rasterizeLayer, revertStrayRasters } from './paint';
 import { currentFrozen, markShifted, moveRasterContent } from '../core/history';
 
 /** Desplaza el contenido de un lienzo (los bordes que quedan vacíos se rellenan con `fill`). */
@@ -197,6 +197,7 @@ export class MoveTool implements Tool {
     this.floating = null; this.layers = []; this.start = null; this.boards = [];
     doc.invalidate();
     if (dx || dy) doc.commit('Mover');
+    else revertStrayRasters(true); // sin mover nada: el texto que se convirtió para moverlo vuelve a ser texto
   }
 
   up() { clearSnap(); if (this.start) this.finish(); }

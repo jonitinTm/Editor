@@ -29,6 +29,8 @@ type P = { x: number; y: number };
 interface Session {
   /** Modo distorsionar/perspectiva: esquinas de destino (sup-izq, sup-der, inf-der, inf-izq). */
   quad?: P[] | null;
+  /** Esquinas y malla tal como estaban al entrar en distorsionar/deformar (para saber si se ha cambiado algo). */
+  quad0?: string; mesh0?: string;
   /** Modo deformar: 16 puntos de control del parche Bézier. */
   mesh?: P[] | null;
   items: Item[];
@@ -376,7 +378,7 @@ export class TransformTool implements Tool {
     this.warp = mode;
     if (!s.quad) {
       const hs = this.handles(), c = (hx: number, hy: number) => { const p = hs.find(q => q.hx === hx && q.hy === hy)!; return { x: p.x, y: p.y }; };
-      s.quad = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)];
+      s.quad = [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)]; s.quad0 = JSON.stringify(s.quad);
       for (const it of s.items) if (it.m0) {
         // Los objetos inteligentes se distorsionan como píxeles
         const r = { x: Math.floor(it.rect.x), y: Math.floor(it.rect.y), w: Math.ceil(it.rect.w) + 1, h: Math.ceil(it.rect.h) + 1 };
@@ -386,7 +388,7 @@ export class TransformTool implements Tool {
       // La caja pasa a ser la unión en coordenadas sin transformar
     }
     if (mode === 'warp' && !s.mesh) {
-      s.mesh = meshFromQuad(s.quad!); this.warpStyle = 'none';
+      s.mesh = meshFromQuad(s.quad!); s.mesh0 = JSON.stringify(s.mesh); this.warpStyle = 'none';
       const xs = s.quad!.map(p => p.x), ys = s.quad!.map(p => p.y);
       this.warpBox = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     }
@@ -540,10 +542,13 @@ export class TransformTool implements Tool {
     const s = this.s; if (!s) return;
     this.s = null;
     const st = s.st;
-    if (!s.quad && st.sx === 1 && st.sy === 1 && st.angle === 0 && st.cx === s.rect.x + s.rect.w / 2 && st.cy === s.rect.y + s.rect.h / 2) {
+    // sin cambios (también en distorsionar, perspectiva, sesgar o deformar sin mover ninguna esquina): no se aplica
+    // nada; antes se volvía a calcular la imagen igual, pero algo más borrosa, y quedaba un paso en el historial
+    const quadSame = !s.quad || (JSON.stringify(s.quad) === s.quad0 && (!s.mesh || JSON.stringify(s.mesh) === s.mesh0));
+    if (quadSame && st.sx === 1 && st.sy === 1 && st.angle === 0 && st.cx === s.rect.x + s.rect.w / 2 && st.cy === s.rect.y + s.rect.h / 2) {
       clearOverrides(s); app.doc!.invalidate(); return;
     }
-    applySession(s, s.selOnly ? 'Transformar selección' : s.mesh ? 'Deformar' : 'Transformación libre');
+    applySession(s, s.selOnly ? 'Transformar selección' : s.mesh ? 'Deformar' : s.quad ? ({ distort: 'Distorsionar', perspective: 'Perspectiva', skew: 'Sesgar' } as Record<string, string>)[this.warp] ?? 'Transformación libre' : 'Transformación libre');
   }
   undoStep() { if (!this.s) return false; this.cancel(); app.restoreTool(); app.toast('Transformación cancelada'); return true; }
   cancel() {
