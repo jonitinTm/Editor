@@ -1741,8 +1741,8 @@ export async function smartCopyIndependent() {
 export async function contentAwareScaleOp(wPct: number, hPct: number, protectSkin: boolean, protectSel: boolean) {
   const d = doc(); let l = d?.active;
   if (!d || !l || !isRaster(l) || l.isLocked()) { app.toast('Selecciona una capa de píxeles', 'warn'); return; }
-  if (isParametric(l)) l = rasterizeLayer(l as RasterLayer);
-  const layer = l as RasterLayer, b = contentBounds(layer.canvas);
+  // texto y formas se convierten en píxeles al final, cuando ya hay resultado (si no, quedaban convertidos sin paso)
+  let layer = l as RasterLayer; const b = contentBounds(layer.canvas);
   if (!b) { app.toast('La capa está vacía', 'warn'); return; }
   const tw = Math.max(2, Math.round(b.w * wPct / 100)), th = Math.max(2, Math.round(b.h * hPct / 100));
   if (tw === b.w && th === b.h) return;
@@ -1766,6 +1766,8 @@ export async function contentAwareScaleOp(wPct: number, hPct: number, protectSki
   // el resultado queda centrado donde estaba el contenido
   ctx2d(c).drawImage(layer.canvas, 0, 0); ctx2d(c).clearRect(b.x, b.y, b.w, b.h);
   ctx2d(c).drawImage(oc, Math.round(b.x + (b.w - tw) / 2), Math.round(b.y + (b.h - th) / 2));
+  if (!layer.parent) { app.toast('La capa ya no está: no se ha aplicado la escala', 'warn'); return; }
+  if (isParametric(layer)) layer = rasterizeLayer(layer);
   layer.canvas = c; layer.touch(); d.invalidate();
   d.commit('Escala según el contenido');
   app.toast(`Hecho en ${((performance.now() - t0) / 1000).toFixed(1)} s`);

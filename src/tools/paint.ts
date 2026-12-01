@@ -2,7 +2,8 @@
 // a qué lienzo se pinta (capa o máscara) y el motor de trazos.
 
 import { app } from '../ui/app';
-import { cloneCanvas, ctx2d, makeCanvas, Rect, rectInt, rectIntersect, luminance } from '../core/canvas';
+import { cloneCanvas, ctx2d, makeCanvas, Rect, rectInt, rectIntersect, luminance, borrowCanvas, returnCanvas } from '../core/canvas';
+import type { EditorDocument } from '../core/document';
 import { Layer, RasterLayer, isRaster, isParametric } from '../core/layers';
 
 export interface PaintTarget {
@@ -28,8 +29,35 @@ export function rasterizeLayer(l: RasterLayer): RasterLayer {
   const i = parent.children.indexOf(l);
   parent.remove(l); parent.add(r, i);
   if (doc.active === l) doc.active = r;
+  strays.push({ doc, r, l, step: doc.history.steps[doc.history.index], ver: r.version, tool: app.tool, n: ++strayN, t: performance.now() });
   return r;
 }
+
+// Red de seguridad: varias herramientas convierten el texto o la forma en píxeles al EMPEZAR (pincel, títere, mover
+// con selección…). Si la operación se cancela (Esc, otra herramienta, un segundo dedo para hacer zoom) no se guarda
+// ningún paso y el texto se quedaba convertido sin poder deshacerlo. Aquí se vuelve a poner el texto o la forma original
+// si no se ha guardado nada ni se ha pintado nada en la capa desde que se convirtió.
+const strays: { doc: EditorDocument; r: RasterLayer; l: RasterLayer; step: unknown; ver: number; tool: unknown; n: number; t: number }[] = [];
+let strayN = 0;
+/** Marca para revertStrayRasters(…, desde): las ventanas (Licuar…) la toman al abrirse. Cuenta también lo convertido
+ *  justo antes de abrirse (la acción que abre la ventana suele convertir la capa y luego mostrarla). */
+export function strayMark(lag = 0) { const t = performance.now() - lag - 400; let n = strayN; for (const s of strays) if (s.t >= t) n = Math.min(n, s.n - 1); return n; }
+/** `force`: la operación de la herramienta actual se ha cancelado. Si no, solo las de otras herramientas.
+ *  `since`: solo las convertidas después de esa marca (al cerrarse una ventana, lo que convirtió ella). */
+export function revertStrayRasters(force = false, since = -1) {
+  for (let k = strays.length - 1; k >= 0; k--) {
+    const s = strays[k], d = s.doc;
+    if (s.n <= since) continue;
+    const committed = d.history.steps[d.history.index] !== s.step;
+    if (committed || !s.r.parent || s.r.version !== s.ver || d.overrides.has(s.r)) { if (committed || !s.r.parent || s.r.version !== s.ver) strays.splice(k, 1); continue; }
+    if (!force && s.tool === app.tool) continue; // la herramienta que la convirtió sigue trabajando
+    const parent = s.r.parent, i = parent.children.indexOf(s.r);
+    parent.remove(s.r); parent.add(s.l, i); s.l.mask = s.r.mask;
+    if (d.active === s.r) d.active = s.l;
+    strays.splice(k, 1); d.invalidate(); d.changed();
+  }
+}
+app.on('tool', () => revertStrayRasters());
 
 /**
  * Lienzo sobre el que pintar ahora mismo. Muestra un aviso y devuelve null si
@@ -129,7 +157,8 @@ export function editInPlace(t: PaintTarget, region: Rect | null | undefined, dra
 
 /** Aplica la previsualización temporal al compositor. */
 export function setPreview(t: PaintTarget, c: HTMLCanvasElement | null) {
-  const doc = app.doc!;
+  // sin documento (se cerró el último con la herramienta a medias) no hay vista previa que quitar
+  const doc = app.doc; if (!doc) return;
   if (t.quick) { doc.quickPreview = c; return; }
   const ov = doc.overrides.get(t.layer) ?? {};
   if (t.isMask) ov.mask = c ?? undefined; else ov.canvas = c ?? undefined;
@@ -224,6 +253,32 @@ function borrowBuffer(w: number, h: number): HTMLCanvasElement {
   return makeCanvas(w, h);
 }
 function returnBuffer(c: HTMLCanvasElement, dirty: Rect | null) { spareBuf = { c, dirty }; }
+/** Dibuja solo la zona `r` de `img` en el mismo sitio. Con un recorte (clip) y la imagen entera, el navegador procesa
+ *  igualmente toda la imagen (12 MP en cada fotograma del trazo); así solo trabaja con lo que cambia. */
+function drawSub(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, r: Rect) {
+  const x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y)), x1 = Math.min(img.width, Math.ceil(r.x + r.w)), y1 = Math.min(img.height, Math.ceil(r.y + r.h));
+  if (x1 > x && y1 > y) ctx.drawImage(img, x, y, x1 - x, y1 - y, x, y, x1 - x, y1 - y);
+}
+
+// El primer trazo sobre una foto grande se paraba un momento (≈0,4 s en un móvil medio con 12 MP): el navegador crea
+// y prepara por primera vez los lienzos de trabajo del tamaño de la foto. Con una herramienta de pintar elegida, se
+// preparan antes, en un momento libre, para que el primer trazo salga tan fluido como los demás.
+let warmTimer = 0;
+function prewarm() {
+  clearTimeout(warmTimer);
+  warmTimer = window.setTimeout(() => {
+    const d = app.doc, t = app.tool; if (!d || !t || typeof app.opt('size', t.id) !== 'number') return;
+    const go = () => {
+      if (app.doc !== d || (spareBuf && spareBuf.c.width === d.width && spareBuf.c.height === d.height)) return;
+      const c = makeCanvas(d.width, d.height), x = ctx2d(c); x.fillRect(0, 0, 1, 1); x.clearRect(0, 0, 1, 1);
+      spareBuf = { c, dirty: null };
+      const tmp = borrowCanvas(d.width, d.height); ctx2d(tmp).fillRect(0, 0, 1, 1); returnCanvas(tmp);
+    };
+    const ric = (window as any).requestIdleCallback as ((f: () => void, o?: { timeout: number }) => number) | undefined;
+    if (ric) ric(go, { timeout: 800 }); else go();
+  }, 250);
+}
+app.on('tool', prewarm); app.on('docs', prewarm);
 
 export class Stroke {
   buffer: HTMLCanvasElement;
@@ -338,7 +393,7 @@ export class Stroke {
     ctx.save();
     ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
     // sobre la propia capa (al terminar el trazo) ya está lo de debajo; en la vista previa hay que copiarlo
-    if (dest !== this.original) { ctx.globalCompositeOperation = 'copy'; ctx.drawImage(this.original, 0, 0); }
+    if (dest !== this.original) { ctx.globalCompositeOperation = 'copy'; drawSub(ctx, this.original, r); }
     // Búfer recortado por la selección
     let src = this.buffer;
     if (this.sel) { this.clipToSelection(r); src = this.tmp!; }
@@ -351,13 +406,13 @@ export class Stroke {
         kx.drawImage(this.original, -rx, -ry); kx.globalAlpha = this.opacity; kx.globalCompositeOperation = this.blend; kx.drawImage(src, -rx, -ry);
         if (this.target.lockAlpha) { kx.globalAlpha = 1; kx.globalCompositeOperation = 'destination-in'; kx.drawImage(this.original, -rx, -ry); }
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'copy'; ctx.drawImage(k, rx, ry);
-      } else { ctx.globalCompositeOperation = this.target.lockAlpha ? 'source-atop' : 'source-over'; ctx.drawImage(src, 0, 0); }
+      } else { ctx.globalCompositeOperation = this.target.lockAlpha ? 'source-atop' : 'source-over'; drawSub(ctx, src, r); }
     } else if (this.mode === 'erase') {
-      ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(src, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out'; drawSub(ctx, src, r);
     } else {
-      ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(src, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out'; drawSub(ctx, src, r);
       ctx.globalAlpha = this.opacity * this.maskValue;
-      ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(src, 0, 0);
+      ctx.globalCompositeOperation = 'lighter'; drawSub(ctx, src, r);
     }
     ctx.restore();
   }
@@ -404,7 +459,7 @@ export class Stroke {
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
     ctx.globalAlpha = this.opacity; ctx.globalCompositeOperation = this.mode === 'erase' ? 'destination-out' : 'source-over';
-    ctx.drawImage(src, 0, 0);
+    drawSub(ctx, src, r);
     ctx.restore();
   }
   cancel() {

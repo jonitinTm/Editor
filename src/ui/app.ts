@@ -74,13 +74,17 @@ class App {
     if (!t || t === this.tool) return;
     if (!temporary) this.returnTool = null;
     else this.returnTool = this.tool?.id ?? null;
-    this.tool?.deactivate?.();
+    this.safe(() => this.tool?.deactivate?.());
     this.tool = t;
     if (t.group) this.groupChoice[t.group] = t.id;
-    t.activate?.();
+    this.safe(() => t.activate?.());
     this.emit('tool');
     this.viewport?.requestRender();
   }
+  /** Activar o soltar una herramienta sin documento abierto (se cerró el último con ella elegida, o se elige antes de
+   *  abrir nada) no puede romper la app: las herramientas dan por hecho que hay documento. Con documento, los errores
+   *  se ven como siempre. */
+  safe(fn: () => void) { try { fn(); } catch (e) { if (this.doc) throw e; } }
   /** Sale de un modo temporal y vuelve a la herramienta anterior. */
   restoreTool() {
     const id = this.returnTool ?? 'move';
@@ -122,12 +126,12 @@ class App {
   }
   setDocument(doc: EditorDocument | null) {
     if (this.doc === doc) return;
-    this.tool?.deactivate?.();
+    this.safe(() => this.tool?.deactivate?.());
     this.docUnsub?.();
     this.doc = doc;
     this.docUnsub = doc ? doc.onChange(() => { this.emit('doc'); this.viewport?.requestRender(); }) as any : null;
     if (doc && !doc.viewInitialized) this.viewport?.fit(true);
-    this.tool?.activate?.();
+    this.safe(() => this.tool?.activate?.());
     this.emit('docs'); this.emit('doc'); this.emit('view');
     this.viewport?.requestRender();
   }

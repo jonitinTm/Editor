@@ -619,7 +619,7 @@ export class Viewport {
   /** Anula el trazo que empezó un dedo o la palma (al apoyar el lápiz). */
   private cancelTouchStroke() {
     this.toolActive = false; this.strokeTouch = false;
-    app.tool?.cancel?.();
+    app.tool?.cancel?.(); import('../tools/paint').then(m => m.revertStrayRasters(true));
     for (const id of [...this.pointers.keys()]) if (id !== -1) this.pointers.delete(id);
     this.tap = null; this.requestRender();
   }
@@ -678,7 +678,7 @@ export class Viewport {
       if (this.pointers.size >= 2 && touch) {
         // Gesto de pellizco: cancela el trazo en curso.
         this.dropPending(); clearTimeout(this.holdTimer); this.touchPick = null; this.panning = null;
-        if (this.toolActive) { this.toolActive = false; app.tool?.cancel?.(); if (this.springMove) { this.springMove = false; app.restoreTool(); } }
+        if (this.toolActive) { this.toolActive = false; app.tool?.cancel?.(); import('../tools/paint').then(m => m.revertStrayRasters(true)); if (this.springMove) { this.springMove = false; app.restoreTool(); } }
         if (this.pointers.size === 2) this.startPinch();
         return;
       }

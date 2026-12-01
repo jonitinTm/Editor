@@ -222,7 +222,7 @@ export function buildLayersPanel(parent: HTMLElement) {
       ops.setLayerProp(l, 'visible', !l.visible);
     };
     const arrow = l instanceof GroupLayer
-      ? h('button', { class: 'arrow', html: icon(l.expanded ? 'chevronDown' : 'chevronRight'), onclick: (e: Event) => { e.stopPropagation(); l.expanded = !l.expanded; render(); } })
+      ? h('button', { class: 'arrow', type: 'button', title: l.expanded ? 'Plegar el grupo' : 'Desplegar el grupo', 'aria-expanded': String(!!l.expanded), html: icon(l.expanded ? 'chevronDown' : 'chevronRight'), onclick: (e: Event) => { e.stopPropagation(); l.expanded = !l.expanded; render(); } })
       : h('span', { class: 'arrow-space' });
     const clipMark = l.clip ? h('span', { class: 'clip-mark', title: 'Recortada por la capa de debajo' }, '↳') : null;
     const lt = layerThumb(l);

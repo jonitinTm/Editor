@@ -31,7 +31,7 @@ import { buildAdjustmentsPanel } from './ui/adjpanel';
 import { dialogOpen } from './ui/dialog';
 import { recentGrid } from './ui/widgets';
 const newDocumentDialog = () => { import('./ui/dialogs').then(m => m.newDocumentDialog()); };
-import { keyString } from './ui/keys';
+import { keyString, keyStringByChar } from './ui/keys';
 import * as io from './io/files';
 const uniq = lazyModule(() => import('./ui/unique'));
 import * as more from './ui/more';
@@ -423,7 +423,7 @@ window.addEventListener('keydown', e => {
     if (ops.hasFreshClipboard()) { e.preventDefault(); ops.pasteInternal(mode); } else ops.setPasteMode(mode);
     return;
   }
-  const a = keymap.get(ks);
+  const a = keymap.get(ks) ?? keymap.get(keyStringByChar(e) ?? '');
   if (a) {
     e.preventDefault();
     if (!a.enabled || a.enabled()) a.run();
@@ -466,7 +466,7 @@ window.addEventListener('keydown', e => {
     }
     return;
   }
-  if (e.key === 'Escape') { app.tool?.cancel?.(); return; }
+  if (e.key === 'Escape') { app.tool?.cancel?.(); import('./tools/paint').then(m => m.revertStrayRasters(true)); return; }
   if (e.key === 'Enter' && app.tool?.id === 'text') return;
   // Letras de herramientas
   const tools = [...app.tools.values()].filter(t => t.key === key);

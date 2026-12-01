@@ -43,7 +43,7 @@ export function buildOptionsBar(parent: HTMLElement) {
       }
       bar.append(pins);
     }
-    if (t.extraFirst) t.extraOptions?.(bar);
+    if (t.extraFirst) app.safe(() => t.extraOptions?.(bar));
     for (const d of t.options ?? []) {
       if ((d as any).pin) continue;
       const get = () => app.opt(d.key, t.id);
@@ -97,7 +97,7 @@ export function buildOptionsBar(parent: HTMLElement) {
         bar.append(group);
       }
     }
-    if (!t.extraFirst) t.extraOptions?.(bar);
+    if (!t.extraFirst) app.safe(() => t.extraOptions?.(bar));
     requestAnimationFrame(fitOverflow);
   };
   /** Si las opciones no caben (pantallas pequeñas), las últimas pasan a un desplegable «Más». */

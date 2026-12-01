@@ -76,7 +76,15 @@ export interface Pixels { data: ArrayBuffer; w: number; h: number }
 export interface Out { data: ArrayBuffer; w: number; h: number; channels: number }
 const outOf = (img: any): Out => { const a = img.data instanceof Uint8Array || img.data instanceof Uint8ClampedArray ? img.data : Uint8Array.from(img.data); const c = new Uint8Array(a.length); c.set(a); return { data: c.buffer, w: img.width, h: img.height, channels: img.channels }; };
 
-export async function run(op: string, a: any, prog: Prog): Promise<Out> {
+/** Los trabajos de IA van de uno en uno: el motor no deja usar un modelo mientras otro trabajo lo está usando
+ *  («Session already started»), y eso pasaba al tocar dos veces seguidas con la selección por IA. */
+let queue: Promise<unknown> = Promise.resolve();
+export function run(op: string, a: any, prog: Prog): Promise<Out> {
+  const job = queue.then(() => runNow(op, a, prog));
+  queue = job.catch(() => { /* el siguiente trabajo sigue aunque este falle */ });
+  return job;
+}
+async function runNow(op: string, a: any, prog: Prog): Promise<Out> {
   if (op === 'bg') {
     const seg = await pipe('bg', 'background-removal', prog); prog({ status: 'run' });
     const o = (await seg([await raw(a.data, a.w, a.h)]))[0]; return outOf(o);

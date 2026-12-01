@@ -76,7 +76,9 @@ function prepare(): Session | null {
       union = rectUnion(union, rect);
       continue;
     }
-    if (isParametric(layer)) layer = rasterizeLayer(layer as RasterLayer);
+    // texto y formas: se rasterizan al APLICAR, no al empezar (si se cancela, o si no hay nada que transformar en la
+    // selección, el texto sigue siendo texto; antes quedaba convertido en píxeles y sin paso para deshacerlo)
+    const toRaster = isParametric(layer);
     const l = layer as RasterLayer;
     // Sin selección se usa el contenido completo (incluido lo que esté fuera del lienzo)
     let f: { canvas: HTMLCanvasElement; x: number; y: number }, pixels: HTMLCanvasElement;
@@ -94,7 +96,7 @@ function prepare(): Session | null {
     if (sel) { hc.globalCompositeOperation = 'destination-out'; hc.drawImage(sel, 0, 0); hc.globalCompositeOperation = 'source-over'; }
     else hc.clearRect(0, 0, hole.width, hole.height);
     const rect = { x: b.x + f.x, y: b.y + f.y, w: b.w, h: b.h };
-    items.push({ layer: l, src, rect, hole, from: selBox ?? undefined });
+    items.push({ layer: l, src, rect, hole, from: selBox ?? undefined, toRaster });
     union = rectUnion(union, rect);
   }
   if (!items.length || !union) { app.toast('No hay píxeles que transformar', 'warn'); return null; }
@@ -275,6 +277,7 @@ export class TransformTool implements Tool {
   /** Centro de la caja al empezar: mientras no se mueva, gire ni escale nada, la capa se ve tal cual. */
   private c0: { cx: number; cy: number } | null = null;
   activate() {
+    if (!app.doc) { this.s = null; setTimeout(() => app.restoreTool(), 0); return; }
     this.s = prepare();
     this.c0 = this.s ? { cx: this.s.st.cx, cy: this.s.st.cy } : null;
     this.warp = 'free';

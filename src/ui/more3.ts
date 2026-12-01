@@ -52,14 +52,14 @@ export class VanishingTool {
   id = 'vanish'; name = 'Punto de fuga'; icon = icon('perspCrop'); cursor = 'crosshair';
   private q: P[] = []; private drag = -1; private src: RasterLayer | null = null; private fit: 'fill' | 'fit' = 'fill'; private layer: RasterLayer | null = null;
   activate() {
-    const d = app.doc!; const W = d.width, H = d.height;
+    const d = app.doc; if (!d) return; const W = d.width, H = d.height;
     this.q = [{ x: W * 0.3, y: H * 0.25 }, { x: W * 0.7, y: H * 0.3 }, { x: W * 0.7, y: H * 0.7 }, { x: W * 0.3, y: H * 0.75 }];
     const a = d.active; this.src = a && isRaster(a) ? a as RasterLayer : null; this.layer = null;
     app.toast('Coloca las 4 esquinas sobre la pared, el suelo o la pantalla donde quieras pegar la imagen; elige la imagen arriba y pulsa ✓');
     app.emit('tool');
   }
   extraOptions(bar: HTMLElement) {
-    const d = app.doc!; const ls = d.allLayers().filter(l => isRaster(l)) as RasterLayer[];
+    const d = app.doc; if (!d) return; const ls = d.allLayers().filter(l => isRaster(l)) as RasterLayer[];
     const sel = h('select', { title: 'Imagen que se pega en el plano' }, ...ls.map(l => h('option', { value: String(l.id), selected: l === this.src }, l.name))) as HTMLSelectElement;
     sel.onchange = () => { this.src = ls.find(l => String(l.id) === sel.value) ?? null; this.preview(); };
     const fit = h('select', {}, h('option', { value: 'fill' }, 'Llenar el plano'), h('option', { value: 'fit' }, 'Encajar sin deformar')) as HTMLSelectElement;

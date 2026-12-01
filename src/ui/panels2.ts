@@ -202,7 +202,7 @@ export function buildActionsPanel(parent: HTMLElement) {
     list.innerHTML = '';
     M.macros().forEach((m, i) => {
       const isRec = M.recording === m;
-      const arrow = h('button', { class: 'arrow', html: icon(open.has(m.name) ? 'chevronDown' : 'chevronRight') });
+      const arrow = h('button', { class: 'arrow', type: 'button', title: open.has(m.name) ? 'Ocultar los pasos' : 'Ver los pasos', 'aria-expanded': String(open.has(m.name)), html: icon(open.has(m.name) ? 'chevronDown' : 'chevronRight') });
       arrow.onclick = e => { e.stopPropagation(); open.has(m.name) ? open.delete(m.name) : open.add(m.name); render(); };
       const row = h('div', { class: 'layer-row act-row' + (i === sel ? ' active' : '') }, arrow, h('span', { class: 'lname' }, m.name), isRec ? h('span', { class: 'rec-dot', title: 'Grabando' }, '●') : null, m.builtin ? h('span', { class: 'hint' }, 'incluida') : null);
       row.onclick = () => { sel = i; render(); };

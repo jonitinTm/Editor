@@ -36,7 +36,12 @@ export function showDialog(o: DialogOptions) {
   // los deslizadores y casillas de número llevan su etiqueta al lado pero no unida: se les da como nombre accesible
   nameControls(form);
   const mo = new MutationObserver(() => nameControls(form)); mo.observe(form, { childList: true, subtree: true });
-  const close = () => { mo.disconnect(); overlay.remove(); open--; document.removeEventListener('keydown', onKey, true); };
+  // lo que esta ventana convierta en píxeles (texto, formas) y no llegue a guardar se devuelve a como estaba al cerrarla
+  const opened = performance.now(); let mark = -1; import('../tools/paint').then(m => { mark = m.strayMark(performance.now() - opened); }).catch(() => {});
+  const close = () => {
+    mo.disconnect(); overlay.remove(); open--; document.removeEventListener('keydown', onKey, true);
+    if (mark >= 0) setTimeout(() => import('../tools/paint').then(m => m.revertStrayRasters(true, mark)).catch(() => {}), 0);
+  };
   let asking = false;
   const cancel = () => {
     if (asking) return;
