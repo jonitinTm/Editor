@@ -183,3 +183,23 @@ Leyenda de la misión: **Terminado y probado** · **Terminado, pendiente de prue
 
 - **Capacitor** (licencia MIT): reutiliza todo el código web y añade AdMob, Google Play Billing y el guardado de archivos del sistema. TWA descartada (sin AdMob nativo ni Billing sencillo). Detalle y pasos en `docs/ANDROID.md`; modelo de negocio en `docs/MONETIZACION.md`.
 - Coste de servicios: **0 €** (sin servidores; la IA es local). La cuota de Play Console la paga el propietario.
+
+## 7. Revisión completa de funciones, atajos y botones (01-12-2026)
+
+Todo automatizado (navegador sin pantalla), en ordenador (1366×768) y en móvil (Pixel 7 y 412×900 con el dedo):
+
+| Qué | Cuánto | Resultado |
+|---|---|---|
+| Funciones de la app ejecutadas de verdad (aceptando su ventana) y deshechas | 572, también con texto, máscara y objeto inteligente activos | Sin errores; deshacer devuelve la imagen exacta |
+| Atajos de teclado y letras de herramientas | 129 + 58 | Todos lanzan su función; escribiendo en un campo no salta ninguno |
+| Herramientas con ratón y con el dedo | 72 + 72 | Sin errores; deshacer exacto |
+| Botones visibles pulsados (barras, opciones de cada herramienta, todas las pestañas) | 784 ordenador, 645 móvil | Sin errores; todos con nombre |
+| Ventanas que caben en la pantalla | 525 | Sin problemas |
+| 40 acciones al azar, deshacer y rehacer todo | 4 semillas, una en un móvil de 2 GB | Imagen idéntica en cada paso |
+| Contraste de los textos (WCAG 4,5:1) | 3 temas | Todo cumple |
+
+**Fallos encontrados y corregidos en esta revisión**: el texto (o la forma) se quedaba convertido en píxeles sin poder deshacerlo si la operación se cancelaba (transformar con una selección fuera del texto, Ctrl+T y Esc, pincel y luego pellizcar, títere, Licuar, Mover sin desplazar); distorsionar/perspectiva/sesgar/deformar sin mover nada emborronaba la imagen y dejaba un paso; error al cerrar el último documento con algunas herramientas; error de la IA al tocar dos veces seguidas; atajos con signos (Mayús+Ctrl+; y «/» en teclado español); botones sin nombre; poco contraste en los temas claro y medio; controles demasiado pequeños para el dedo; la barra superior no cabía en móviles de 360-412 px.
+
+**Fluidez** (móvil medio simulado: procesador 4 veces más lento, foto de 12 MP): arranque 1,2 s; abrir la foto 0,8 s; pincel 50 fotogramas/s; mover y ampliar con dos dedos 56 fotogramas/s; el primer trazo ya no se para (0,19 s, antes 0,43 s); abrir Niveles 0,7 s (antes 2 s). Queda: soltar un trazo largo tarda ≈0,5 s en esa simulación (es el trabajo de mezclar la zona pintada).
+
+**Pendiente**: girar o voltear la imagen entera convierte los textos en píxeles (se puede deshacer; mantenerlos editables necesitaría que el texto admita giro). Nada de esto se ha probado en un móvil físico.
