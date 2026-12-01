@@ -1194,8 +1194,8 @@ function getQuickWorker(): Worker | null {
 export class FilterSession {
   t: PaintTarget;
   region: Rect;
-  private orig: ImageData;
-  private sel: ImageData | null;
+  private orig: ImageData | null = null;
+  private sel: ImageData | null = null;
   // copia de la capa para enseñar la vista previa: solo se hace si hay vista previa (aplicar sin ventana no la necesita)
   private _preview: HTMLCanvasElement | null = null;
   private get preview(): HTMLCanvasElement { return this._preview ??= cloneCanvas(this.t.canvas); }
@@ -1211,35 +1211,49 @@ export class FilterSession {
     const d = doc()!;
     this.t = t;
     this.region = (!t.quick && d.selection.bounds) || { x: 0, y: 0, w: d.width, h: d.height };
-    this.orig = getPixels(t.canvas, this.region);
-    if (t.isMask) { // máscara -> imagen en grises
-      const a = this.orig.data;
-      for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = a[i + 3]; a[i + 3] = 255; }
-    }
-    this.sel = d.selection.mask && !t.quick ? getPixels(d.selection.mask, this.region) : null;
-    if (useWorker && this.region.w * this.region.h > 400_000) {
-      this.worker = getFilterWorker();
-      if (this.worker) {
-        // sin ventana (sin vista previa ni histogramas) los píxeles se pasan al hilo sin copiarlos
-        const give = !quickPreview, data = give ? this.orig.data.buffer : this.orig.data.buffer.slice(0), sb = this.sel ? (give ? this.sel.data.buffer : this.sel.data.buffer.slice(0)) : null;
-        this.worker.postMessage({ type: 'init', session: this.id, w: this.orig.width, h: this.orig.height, data, sel: sb, filterId: def.id, isMask: !!t.isMask, lockAlpha: !!t.lockAlpha }, give ? [data as ArrayBuffer, ...(sb ? [sb as ArrayBuffer] : [])] : []);
-        if (give) this.given = true;
-        this.worker.addEventListener('message', this.onMsg);
-        // imagen grande: además, una copia reducida para enseñar algo al momento mientras se calcula la de verdad
-        const area = this.region.w * this.region.h, qw = quickPreview && area > 2_500_000 ? getQuickWorker() : null;
-        if (qw) {
-          const k = Math.sqrt(1_000_000 / area), w = Math.max(1, Math.round(this.region.w * k)), hh = Math.max(1, Math.round(this.region.h * k));
-          const shrink = (src: HTMLCanvasElement) => { const c = makeCanvas(w, hh), x = ctx2d(c); x.imageSmoothingQuality = 'medium'; x.drawImage(src, this.region.x, this.region.y, this.region.w, this.region.h, 0, 0, w, hh); return x.getImageData(0, 0, w, hh); };
-          const small = shrink(t.canvas);
-          if (t.isMask) { const a = small.data; for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = a[i + 3]; a[i + 3] = 255; } }
-          const ssel = this.sel ? shrink(d.selection.mask!) : null;
-          this.quick = { worker: qw, k, w, h: hh, job: 0, canvas: makeCanvas(w, hh) };
-          qw.postMessage({ type: 'init', session: this.id, w, h: hh, data: small.data.buffer, sel: ssel ? ssel.data.buffer : null, filterId: def.id, isMask: !!t.isMask, lockAlpha: !!t.lockAlpha }, [small.data.buffer, ...(ssel ? [ssel.data.buffer] : [])]);
-          qw.addEventListener('message', this.onQuick);
-        }
+    const r = this.region, isMask = !!t.isMask, lockAlpha = !!t.lockAlpha, selMask = d.selection.mask && !t.quick ? d.selection.mask : null;
+    const read = () => { // los píxeles en este hilo
+      const o = getPixels(t.canvas, r);
+      if (isMask) { const a = o.data; for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = a[i + 3]; a[i + 3] = 255; } } // máscara -> grises
+      this.orig = o; this.sel = selMask ? getPixels(selMask, r) : null;
+    };
+    this.worker = useWorker && r.w * r.h > 400_000 ? getFilterWorker() : null;
+    if (!this.worker) { read(); return; }
+    this.worker.addEventListener('message', this.onMsg);
+    const base = { session: this.id, filterId: def.id, isMask, lockAlpha };
+    // imagen grande: además, una copia reducida para enseñar algo al momento mientras se calcula la de verdad
+    const area = r.w * r.h, qw = quickPreview && area > 2_500_000 ? getQuickWorker() : null;
+    const k = Math.sqrt(1_000_000 / area), w = Math.max(1, Math.round(r.w * k)), hh = Math.max(1, Math.round(r.h * k));
+    if (qw) { this.quick = { worker: qw, k, w, h: hh, job: 0, canvas: makeCanvas(w, hh) }; qw.addEventListener('message', this.onQuick); }
+    this.given = true; // los píxeles originales van al hilo de fondo: el resultado tiene que venir de él
+    const sendArrays = () => {
+      // los píxeles se pasan al hilo sin copiarlos; el histograma de Niveles y Curvas sale de una muestra (ver source())
+      read(); const o = this.orig!, data = o.data.buffer, sb = this.sel ? this.sel.data.buffer : null;
+      this.orig = null; this.sel = null;
+      this.worker!.postMessage({ type: 'init', ...base, w: r.w, h: r.h, data, sel: sb }, [data, ...(sb ? [sb] : [])]);
+      if (qw) {
+        const shrink = (src: HTMLCanvasElement) => { const c = makeCanvas(w, hh), x = ctx2d(c); x.imageSmoothingQuality = 'medium'; x.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, w, hh); return x.getImageData(0, 0, w, hh); };
+        const small = shrink(t.canvas);
+        if (isMask) { const a = small.data; for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = a[i + 3]; a[i + 3] = 255; } }
+        const ssel = selMask ? shrink(selMask) : null;
+        qw.postMessage({ type: 'init', ...base, w, h: hh, data: small.data.buffer, sel: ssel ? ssel.data.buffer : null }, [small.data.buffer, ...(ssel ? [ssel.data.buffer] : [])]);
       }
-    }
+    };
+    // Leer los píxeles de una foto de 12 MP tarda en un móvil ~0,2-0,3 s y paraba la app al abrir cada filtro: se manda
+    // al hilo una instantánea de la imagen (casi inmediata) y los píxeles se leen allí. Si no se puede, como antes.
+    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas !== 'function') { sendArrays(); return; }
+    const snap = (src: HTMLCanvasElement, small = false) => createImageBitmap(src, r.x, r.y, r.w, r.h, small ? { resizeWidth: w, resizeHeight: hh, resizeQuality: 'medium' } : {});
+    let snaps: Promise<ImageBitmap[]>;
+    try { snaps = Promise.all([snap(t.canvas), selMask ? snap(selMask) : null, qw ? snap(t.canvas, true) : null, qw && selMask ? snap(selMask, true) : null] as Promise<ImageBitmap>[]); }
+    catch { sendArrays(); return; }
+    this.gate = snaps.then(([img, sel, simg, ssel]) => {
+      this.worker!.postMessage({ type: 'init', ...base, w: r.w, h: r.h, bitmap: img, selBitmap: sel }, [img, ...(sel ? [sel] : [])]);
+      if (qw) qw.postMessage({ type: 'init', ...base, w, h: hh, bitmap: simg, selBitmap: ssel }, [simg, ...(ssel ? [ssel] : [])]);
+    }, () => sendArrays());
   }
+  /** Mientras la instantánea de la imagen no ha llegado al hilo, los encargos esperan (en el mismo orden). */
+  private gate: Promise<void> | null = null;
+  private post(wk: Worker, msg: any) { if (this.gate) this.gate.then(() => wk.postMessage(msg)); else wk.postMessage(msg); }
   /** Los píxeles originales se pasaron al hilo (ya no están aquí): el resultado tiene que venir de él. */
   private given = false;
   private quick: { worker: Worker; k: number; w: number; h: number; job: number; canvas: HTMLCanvasElement } | null = null;
@@ -1257,26 +1271,36 @@ export class FilterSession {
   private onMsg = (e: MessageEvent) => {
     const m = e.data; if (m.session !== this.id) return;
     const done = this.waiting.get(m.job); this.waiting.delete(m.job);
-    done?.(new ImageData(new Uint8ClampedArray(m.data), this.orig.width, this.orig.height));
+    done?.(new ImageData(new Uint8ClampedArray(m.data), this.region.w, this.region.h));
   };
   static start(def: FilterDef, useWorker = true, quickPreview = true): FilterSession | null {
     const t = getPaintTarget(); if (!t) return null;
     return new FilterSession(t, def, useWorker, quickPreview);
   }
-  /** Imagen original de la zona (para histogramas). */
-  source() { return this.orig; }
+  /** Imagen original de la zona (para histogramas). Si los píxeles ya se pasaron al hilo de fondo, una muestra de
+   *  ~1 MP sin suavizar (el histograma ya muestrea ~400 000 píxeles: sale igual). */
+  private histSrc: ImageData | null = null;
+  source(): ImageData {
+    if (!this.given) return this.orig!;
+    if (this.histSrc) return this.histSrc;
+    const r = this.region, k = Math.min(1, Math.sqrt(1_000_000 / (r.w * r.h))), w = Math.max(1, Math.round(r.w * k)), hh = Math.max(1, Math.round(r.h * k));
+    const c = makeCanvas(w, hh), x = ctx2d(c); x.imageSmoothingEnabled = false; x.drawImage(this.t.canvas, r.x, r.y, r.w, r.h, 0, 0, w, hh);
+    const img = x.getImageData(0, 0, w, hh);
+    if (this.t.isMask) { const a = img.data; for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = a[i + 3]; a[i + 3] = 255; } }
+    return this.histSrc = img;
+  }
   private compute(params: any): Promise<ImageData> | ImageData {
     const p = { ...params, seed: this.seed }, key = JSON.stringify(p);
     if (this.last?.key === key) return this.last.img;
     if (!this.worker) {
-      const img = computeFilter(this.orig, this.sel?.data ?? null, this.def.apply, p, !!this.t.isMask, !!this.t.lockAlpha);
+      const img = computeFilter(this.orig!, this.sel?.data ?? null, this.def.apply, p, !!this.t.isMask, !!this.t.lockAlpha);
       this.last = { key, img }; return img;
     }
     if (this.pending?.key === key) return this.pending.promise; // ya se está calculando esto mismo
     const job = ++this.job;
     const promise = new Promise<ImageData>(res => {
       this.waiting.set(job, img => { this.last = { key, img }; if (this.pending?.promise === promise) this.pending = null; res(img); });
-      this.worker!.postMessage({ type: 'run', session: this.id, job, params: p });
+      this.post(this.worker!, { type: 'run', session: this.id, job, params: p });
     });
     this.pending = { key, promise };
     return promise;
@@ -1296,7 +1320,7 @@ export class FilterSession {
       if (this.quick && this.shownJob !== job) {
         const q = this.quick, qp: any = { ...params, seed: this.seed };
         for (const pd of this.def.params ?? []) if (pd.type === 'range' && pd.unit === 'px' && typeof qp[pd.key] === 'number') qp[pd.key] = qp[pd.key] * q.k;
-        q.worker.postMessage({ type: 'run', session: this.id, job, params: qp });
+        this.post(q.worker, { type: 'run', session: this.id, job, params: qp });
       }
       r.then(img => { if (job === this.job && !this.ended) { this.shownJob = job; show(img); } });
     }
@@ -1304,8 +1328,8 @@ export class FilterSession {
   private ended = false;
   private end() {
     this.ended = true;
-    if (this.worker) { this.worker.removeEventListener('message', this.onMsg); this.worker.postMessage({ type: 'end', session: this.id }); }
-    if (this.quick) { this.quick.worker.removeEventListener('message', this.onQuick); this.quick.worker.postMessage({ type: 'end', session: this.id }); this.quick = null; }
+    if (this.worker) { this.worker.removeEventListener('message', this.onMsg); this.post(this.worker, { type: 'end', session: this.id }); }
+    if (this.quick) { this.quick.worker.removeEventListener('message', this.onQuick); this.post(this.quick.worker, { type: 'end', session: this.id }); this.quick = null; }
   }
   clearPreview() {
     this.end();
@@ -1319,7 +1343,7 @@ export class FilterSession {
     // en imágenes grandes se espera al hilo de fondo (la pantalla no se congela mientras tanto)
     if (this.last?.key !== key && this.worker && !this.ended) await this.compute(params);
     if (this.last?.key !== key && this.given) { this.end(); setPreview(this.t, null); return; } // se canceló a medias
-    const r = this.last?.key === key ? this.last.img : computeFilter(this.orig, this.sel?.data ?? null, this.def.apply, p, !!this.t.isMask, !!this.t.lockAlpha);
+    const r = this.last?.key === key ? this.last.img : computeFilter(this.orig!, this.sel?.data ?? null, this.def.apply, p, !!this.t.isMask, !!this.t.lockAlpha);
     this.end();
     setPreview(this.t, null);
     // el resultado se escribe directamente en la capa, solo en su zona (sin copiar la capa entera); el historial guarda

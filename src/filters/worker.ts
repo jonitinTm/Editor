@@ -16,7 +16,10 @@ const sessions = new Map<number, Session>();
 self.onmessage = (e: MessageEvent) => {
   const m = e.data;
   if (m.type === 'init') {
-    sessions.set(m.session, { orig: new ImageData(new Uint8ClampedArray(m.data), m.w, m.h), sel: m.sel ? new Uint8ClampedArray(m.sel) : null, filterId: m.filterId, isMask: m.isMask, lockAlpha: m.lockAlpha });
+    // la imagen puede llegar como instantánea (ImageBitmap): sus píxeles se leen aquí, sin parar la ventana
+    const orig = m.bitmap ? readBitmap(m.bitmap, m.w, m.h, m.isMask) : new ImageData(new Uint8ClampedArray(m.data), m.w, m.h);
+    const sel = m.selBitmap ? readBitmap(m.selBitmap, m.w, m.h, false).data : m.sel ? new Uint8ClampedArray(m.sel) : null;
+    sessions.set(m.session, { orig, sel, filterId: m.filterId, isMask: m.isMask, lockAlpha: m.lockAlpha });
   } else if (m.type === 'end') sessions.delete(m.session);
   else if (m.type === 'run') {
     // Solo se calcula el último encargo de cada sesión: si el usuario sigue moviendo
@@ -25,6 +28,13 @@ self.onmessage = (e: MessageEvent) => {
     if (!scheduled) { scheduled = true; setTimeout(work, 0); }
   }
 };
+function readBitmap(b: ImageBitmap, w: number, h: number, isMask: boolean): ImageData {
+  const x = new OffscreenCanvas(w, h).getContext('2d')!; x.drawImage(b, 0, 0); b.close();
+  const img = x.getImageData(0, 0, w, h);
+  // máscara -> imagen en grises
+  if (isMask) { const a = img.data; for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = a[i + 3]; a[i + 3] = 255; } }
+  return img;
+}
 const pending = new Map<number, any>();
 let scheduled = false;
 function work() {
