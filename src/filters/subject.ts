@@ -39,11 +39,32 @@ export function selectSubject(src: HTMLCanvasElement): HTMLCanvasElement | null 
   // Capa con transparencia: el sujeto son los píxeles opacos
   let transp = 0; for (let i = 0; i < n; i++) if (alpha[i] < 128) transp++;
   const fg = new Uint8Array(n);
+  // puntos del borde desde los que se rellena el fondo (solo los bordes que son fondo)
+  let edgeSeed = (_x: number, _y: number) => true;
   if (transp > n * 0.05) for (let i = 0; i < n; i++) fg[i] = alpha[i] >= 128 ? 1 : 0;
   else {
     const band = Math.max(2, Math.round(Math.min(w, h) * 0.04));
-    const isBorder = (x: number, y: number) => x < band || y < band || x >= w - band || y >= h - band;
+    // ¿Qué bordes son fondo? En un retrato la persona toca el borde de abajo (y a veces un lado): ese borde no vale
+    // como muestra del fondo (antes se tomaba y el cuerpo, del mismo color, se quedaba fuera: solo salía la cabeza).
+    // Un borde con muchos colores que no aparecen en los otros bordes es que lo toca el sujeto.
+    const sidePts: Record<'t' | 'b' | 'l' | 'r', V3[]> = { t: [], b: [], l: [], r: [] };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = lab[y * w + x];
+      if (y < band) sidePts.t.push(p); if (y >= h - band) sidePts.b.push(p); if (x < band) sidePts.l.push(p); if (x >= w - band) sidePts.r.push(p);
+    }
+    // se parte de los dos bordes que más se parecen entre sí (casi siempre fondo) y se añade cada uno de los otros
+    // solo si sus colores están en esos dos
+    const SIDES = ['t', 'b', 'l', 'r'] as const, sub = (q: V3[]) => q.filter((_, i) => i % 2 === 0);
+    const models = Object.fromEntries(SIDES.map(sd => [sd, kmeans(sub(sidePts[sd]), 5)])) as Record<typeof SIDES[number], V3[]>;
+    const farFrac = (pts: V3[], model: V3[]) => { const q = sub(pts); return q.filter(v => near(v, model) > 18).length / Math.max(1, q.length); };
+    let seed: [typeof SIDES[number], typeof SIDES[number]] = ['t', 'l'], best = Infinity;
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) { const a = SIDES[i], b = SIDES[j], f = farFrac(sidePts[a], models[b]) + farFrac(sidePts[b], models[a]); if (f < best) { best = f; seed = [a, b]; } }
+    const ref = kmeans(sub([...sidePts[seed[0]], ...sidePts[seed[1]]]), 6);
+    const bgSide = { t: true, b: true, l: true, r: true };
+    for (const sd of SIDES) if (!seed.includes(sd) && farFrac(sidePts[sd], ref) > 0.22) bgSide[sd] = false;
+    const isBorder = (x: number, y: number) => (bgSide.l && x < band) || (bgSide.t && y < band) || (bgSide.r && x >= w - band) || (bgSide.b && y >= h - band);
     const inCenter = (x: number, y: number) => ((x - w / 2) / (w * 0.28)) ** 2 + ((y - h / 2) / (h * 0.32)) ** 2 < 1;
+    edgeSeed = (x, y) => (bgSide.l && x === 0) || (bgSide.t && y === 0) || (bgSide.r && x === w - 1) || (bgSide.b && y === h - 1);
     const bgP: V3[] = [], fgP: V3[] = [];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (isBorder(x, y)) bgP.push(lab[y * w + x]); else if (inCenter(x, y)) fgP.push(lab[y * w + x]); }
     let bgC = kmeans(bgP, 6);
@@ -77,7 +98,7 @@ export function selectSubject(src: HTMLCanvasElement): HTMLCanvasElement | null 
   }
   // Relleno de huecos: lo que no conecta con el borde es parte del sujeto
   const out = new Uint8Array(n), st: number[] = [];
-  for (let x = 0; x < w; x++) { st.push(x, (h - 1) * w + x); } for (let y = 0; y < h; y++) { st.push(y * w, y * w + w - 1); }
+  for (let x = 0; x < w; x++) { if (edgeSeed(x, 0)) st.push(x); if (edgeSeed(x, h - 1)) st.push((h - 1) * w + x); } for (let y = 0; y < h; y++) { if (edgeSeed(0, y)) st.push(y * w); if (edgeSeed(w - 1, y)) st.push(y * w + w - 1); }
   while (st.length) { const j = st.pop()!; if (out[j] || fg[j]) continue; out[j] = 1; const x = j % w; if (x > 0) st.push(j - 1); if (x < w - 1) st.push(j + 1); if (j >= w) st.push(j - w); if (j < n - w) st.push(j + w); }
   let count = 0;
   const m = sc.createImageData(w, h);

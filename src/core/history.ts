@@ -36,23 +36,35 @@ export interface HistoryStep { name: string; icon?: string; snap: DocSnap; }
 export type FrozenRef =
   | { kind: 'full'; canvas: HTMLCanvasElement }
   | { kind: 'blank'; w: number; h: number }
-  | { kind: 'patch'; base: FrozenRef; rect: { x: number; y: number; w: number; h: number }; patch: HTMLCanvasElement; w: number; h: number; depth: number; /** píxeles de antes en esa zona (para deshacer sin reconstruir) */ before?: HTMLCanvasElement };
+  | { kind: 'patch'; base: FrozenRef; rect: { x: number; y: number; w: number; h: number }; patch: HTMLCanvasElement; w: number; h: number; depth: number; /** píxeles de antes en esa zona (para deshacer sin reconstruir) */ before?: HTMLCanvasElement }
+  /** todo de un color (una máscara recién creada en blanco): no ocupa memoria */
+  | { kind: 'fill'; w: number; h: number; color: string }
+  /** el estado anterior desplazado (Mover): no se copia la capa; los bordes que quedan vacíos, transparentes o `fill` */
+  | { kind: 'shift'; base: FrozenRef; dx: number; dy: number; w: number; h: number; fill?: string; depth: number };
 const MAX_DEPTH = 40;
 const refSize = (r: FrozenRef) => r.kind === 'full' ? { w: r.canvas.width, h: r.canvas.height } : { w: r.w, h: r.h };
+const depthOf = (r: FrozenRef) => r.kind === 'patch' || r.kind === 'shift' ? r.depth : 0;
 /** Lienzo nuevo con el estado guardado. */
 export function materialize(r: FrozenRef): HTMLCanvasElement {
   if (r.kind === 'full') return cloneCanvas(r.canvas);
   if (r.kind === 'blank') return makeCanvas(r.w, r.h);
+  if (r.kind === 'fill') { const c = makeCanvas(r.w, r.h), x = c.getContext('2d')!; x.fillStyle = r.color; x.fillRect(0, 0, r.w, r.h); return c; }
+  if (r.kind === 'shift') {
+    // igual que al mover: lienzo nuevo, relleno de los bordes y el estado anterior encima, desplazado
+    const src = materialize(r.base), c = makeCanvas(r.w, r.h), x = c.getContext('2d')!;
+    if (r.fill) { x.fillStyle = r.fill; x.fillRect(0, 0, r.w, r.h); x.clearRect(r.dx, r.dy, src.width, src.height); }
+    x.drawImage(src, r.dx, r.dy); return c;
+  }
   const c = materialize(r.base), x = c.getContext('2d')!;
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   x.clearRect(r.rect.x, r.rect.y, r.rect.w, r.rect.h); x.drawImage(r.patch, r.rect.x, r.rect.y); x.restore();
   return c;
 }
 function refCanvases(r: FrozenRef, out: Set<HTMLCanvasElement>) {
-  for (let q: FrozenRef | null = r; q; q = q.kind === 'patch' ? q.base : null) { if (q.kind === 'full') out.add(q.canvas); else if (q.kind === 'patch') { out.add(q.patch); if (q.before) out.add(q.before); } }
+  for (let q: FrozenRef | null = r; q; q = q.kind === 'patch' || q.kind === 'shift' ? q.base : null) { if (q.kind === 'full') out.add(q.canvas); else if (q.kind === 'patch') { out.add(q.patch); if (q.before) out.add(q.before); } }
 }
 /** Lo que se ha copiado de cada capa o máscara viva (versión y estado guardado). */
-type PixelOwner = { canvas: HTMLCanvasElement; version: number; dirty: { x: number; y: number; w: number; h: number } | 'all' | null; pendingBefore: { rect: { x: number; y: number; w: number; h: number }; canvas: HTMLCanvasElement } | null };
+export type PixelOwner = { canvas: HTMLCanvasElement; version: number; dirty: { x: number; y: number; w: number; h: number } | 'all' | null; pendingBefore: { rect: { x: number; y: number; w: number; h: number }; canvas: HTMLCanvasElement } | null };
 const frozenL = new WeakMap<object, { version: number; ref: FrozenRef }>();
 function freezeLayer(l: PixelOwner): FrozenRef {
   const f = frozenL.get(l), c = l.canvas;
@@ -60,7 +72,7 @@ function freezeLayer(l: PixelOwner): FrozenRef {
   const dirty = l.dirty, before = l.pendingBefore; l.dirty = null; l.pendingBefore = null;
   let ref: FrozenRef;
   if (f && dirty && dirty !== 'all') {
-    const sz = refSize(f.ref), depth = f.ref.kind === 'patch' ? f.ref.depth : 0;
+    const sz = refSize(f.ref), depth = depthOf(f.ref);
     const x0 = Math.max(0, Math.floor(dirty.x)), y0 = Math.max(0, Math.floor(dirty.y)), x1 = Math.min(c.width, Math.ceil(dirty.x + dirty.w)), y1 = Math.min(c.height, Math.ceil(dirty.y + dirty.h));
     if (sz.w === c.width && sz.h === c.height && depth < MAX_DEPTH && x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) < c.width * c.height * 0.5) {
       const patch = makeCanvas(x1 - x0, y1 - y0); patch.getContext('2d')!.drawImage(c, -x0, -y0);
@@ -68,9 +80,29 @@ function freezeLayer(l: PixelOwner): FrozenRef {
       // los píxeles de antes valen si cubren exactamente la zona del parche (un solo trazo desde la última copia)
       if (before && before.rect.x === x0 && before.rect.y === y0 && before.canvas.width === x1 - x0 && before.canvas.height === y1 - y0) ref.before = before.canvas;
     } else ref = { kind: 'full', canvas: cloneCanvas(c) };
-  } else ref = { kind: 'full', canvas: cloneCanvas(c) };
+  } else if ((l as { isFull?: () => boolean }).isFull?.()) ref = { kind: 'fill', w: c.width, h: c.height, color: '#fff' }; // máscara toda en blanco
+  else ref = { kind: 'full', canvas: cloneCanvas(c) };
   frozenL.set(l, { version: l.version, ref });
   return ref;
+}
+
+/** Estado guardado de una capa o máscara si sus píxeles no han cambiado desde entonces (si no, null). */
+export function currentFrozen(l: PixelOwner): FrozenRef | null { const f = frozenL.get(l); return f && f.version === l.version ? f.ref : null; }
+/** Después de desplazar los píxeles de una capa o máscara (Mover) cuyo estado guardado era `prev`: el historial
+ *  guardará «prev desplazado» en vez de copiar la capa entera (con una foto de 12 MP, 48 MB menos por cada vez). */
+export function markShifted(l: PixelOwner, prev: FrozenRef | null, dx: number, dy: number, fill?: string) {
+  if (!prev || !Number.isInteger(dx) || !Number.isInteger(dy)) return;
+  const sz = refSize(prev), depth = depthOf(prev);
+  if (sz.w !== l.canvas.width || sz.h !== l.canvas.height || depth >= MAX_DEPTH) return;
+  frozenL.set(l, { version: l.version, ref: { kind: 'shift', base: prev, dx, dy, w: sz.w, h: sz.h, fill, depth: depth + 1 } });
+  l.dirty = null; l.pendingBefore = null;
+}
+/** Mueve el contenido de una capa de píxeles (con lo que quede fuera del lienzo) sin que el historial la copie. */
+export function moveRasterContent(l: RasterLayer, dx: number, dy: number) {
+  const f = l.fullContent(), prev = f.canvas === l.canvas ? currentFrozen(l) : null;
+  // si hay copia guardada idéntica, se parte de ella: así lo que queda fuera del lienzo no ocupa memoria otra vez
+  l.placeFull(prev?.kind === 'full' ? prev.canvas : f.canvas, f.x + dx, f.y + dy);
+  markShifted(l, prev, dx, dy);
 }
 
 /** Capa nueva y vacía en la que solo se va a dibujar una zona: el historial la guardará como «vacía + ese trozo», sin
@@ -243,11 +275,20 @@ let warned = false;
 export class History {
   steps: HistoryStep[] = [];
   index = -1;
+  /** Estado de cuando se abrió el documento. Si falta memoria se olvidan los pasos más antiguos (deshacer va
+   *  hacia atrás paso a paso y se para en el más antiguo que queda), pero este se conserva para «Revertir»,
+   *  el pincel de historia y comparar con el original. */
+  origin: HistoryStep | null = null;
+  initial(): HistoryStep | undefined { return this.origin ?? this.steps[0]; }
+  /** Pasos olvidados por memoria desde que se abrió (para avisar al llegar al límite al deshacer). */
+  dropped = 0;
+  private dropOldest() { if (!this.origin) this.origin = this.steps[0]; this.steps.shift(); this.dropped++; }
   get limit() { return historyConfig.limit; }
   /** Aviso (una vez) cuando se recorta el historial por memoria. */
   static onTrim: ((n: number) => void) | null = null;
   /** Memoria que ocupa ahora el historial (MB). */
-  memoryMB() { const set = new Set<HTMLCanvasElement>(); for (const st of this.steps) stepCanvases(st.snap, set); return bytesOf(set) / 1048576; }
+  memoryMB() { return bytesOf(this.canvases()) / 1048576; }
+  private canvases() { const set = new Set<HTMLCanvasElement>(); if (this.origin) stepCanvases(this.origin.snap, set); for (const st of this.steps) stepCanvases(st.snap, set); return set; }
   /** Guarda un paso. Devuelve una zona vacía si solo cambió la selección o los trazados (ningún píxel): no hace falta
    *  recomponer la imagen; null si no se sabe. */
   push(doc: EditorDocument, name: string): { x: number; y: number; w: number; h: number } | null {
@@ -261,15 +302,17 @@ export class History {
   private pushInner(doc: EditorDocument, name: string) {
     this.steps.length = this.index + 1;
     this.steps.push({ name, snap: snapshot(doc) });
-    if (this.steps.length > this.limit) this.steps.splice(1, 1); // conserva el estado inicial
-    // límite de memoria: se olvidan los pasos más antiguos (siempre quedan el inicial y los 3 últimos)
+    if (this.steps.length > this.limit) this.dropOldest();
+    // límite de memoria: se olvidan los pasos más antiguos (siempre quedan los 4 últimos). Antes se conservaba el
+    // primero como paso al que deshacer, y deshacer saltaba de golpe al principio, perdiendo todo lo de en medio.
     const budget = historyBudgetMB() * 1048576;
     let dropped = 0;
     while (this.steps.length > 4) {
-      const set = new Set<HTMLCanvasElement>(); for (const st of this.steps) stepCanvases(st.snap, set);
-      if (bytesOf(set) <= budget) break;
-      this.steps.splice(1, 1); dropped++;
+      if (bytesOf(this.canvases()) <= budget) break;
+      this.dropOldest(); dropped++;
     }
+    // ni así cabe (foto enorme en un móvil): también se olvida la copia de cuando se abrió
+    if (this.origin && this.steps.length <= 4 && bytesOf(this.canvases()) > budget) this.origin = null;
     if (dropped && !warned) { warned = true; History.onTrim?.(this.steps.length); }
     this.index = this.steps.length - 1;
   }

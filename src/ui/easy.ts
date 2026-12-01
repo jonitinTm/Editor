@@ -122,6 +122,7 @@ export const TASKS: Task[] = [
   { label: 'Hacer pixel art', ic: 'pixel', desc: 'Dibujos de píxeles con paletas listas', run: act('newPixelArt') },
   { label: 'Mejorar la foto', ic: 'magic', desc: 'Luz y color automáticos', needDoc: true, run: () => autoEnhance() },
   { label: 'Quitar el fondo (IA)', ic: 'removeBg', desc: 'Deja solo a la persona u objeto', needDoc: true, run: act('aiRemoveBg') },
+  { label: 'Cambiar el fondo', ic: 'image', desc: 'Pon a la persona sobre otra foto o un color', run: act('changeBg') },
   { label: 'Ampliar con IA', ic: 'resize', desc: 'Más grande sin perder nitidez', needDoc: true, run: act('aiUpscale') },
   { label: 'Foto 3D animada', ic: 'magic', desc: 'La foto cobra volumen (IA)', needDoc: true, run: act('aiPhoto3d') },
   { label: 'Borrar algo', ic: 'remove', desc: 'Pinta encima y desaparece (IA)', needDoc: true, run: tool('remove', 'Pinta sobre lo que quieras borrar y suelta') },
@@ -150,6 +151,7 @@ const symmetry = () => () => {
 };
 export const WS_TASKS: Record<string, Task[]> = {
   photo: [
+    { label: 'Cambiar el fondo', ic: 'image', desc: 'Pon a la persona sobre otra foto o un color', run: act('changeBg') },
     { label: 'Todas las redes a la vez', ic: 'share', desc: 'Instagram, TikTok, YouTube… en un ZIP', needDoc: true, run: act('magicResize') },
     { label: 'Pegatina', ic: 'marqueeEllipse', desc: 'Con borde blanco y sombra, en PNG', needDoc: true, run: act('sticker') },
     { label: 'Antes y después', ic: 'swap', desc: 'Las dos versiones lado a lado', needDoc: true, run: act('beforeAfter') },

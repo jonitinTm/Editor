@@ -19,7 +19,7 @@ const psdMod = () => import('../io/psd');
 import { heal, findSource } from '../filters/heal';
 import { computeFilter } from '../filters/compute';
 import { record } from './macros';
-import { snapshot, restore, shareFrozen, startBlank } from '../core/history';
+import { snapshot, restore, shareFrozen, startBlank, currentFrozen, markShifted, moveRasterContent } from '../core/history';
 import { fontUsable } from '../core/fonts';
 import { FILTERS } from '../filters/registry';
 const FILTERS_BY_ID = new Map(FILTERS.map(x => [x.id, x]));
@@ -43,7 +43,12 @@ function track<T>(p: Promise<T>): Promise<T> { const q: Promise<unknown> = p.cat
 export function trackOp<T>(p: Promise<T>): Promise<T> { return track(p); }
 /** Se resuelve cuando no queda ninguna operación calculándose. */
 export function whenIdle(): Promise<void> { return busy ? busy.then(() => whenIdle()) : Promise.resolve(); }
-export function undo() { if (busy) { busy.then(undo); return; } const d = doc(); if (!d) return; app.tool?.cancel?.(); d.undo(); notifyToolDocChanged(); }
+export function undo() {
+  if (busy) { busy.then(undo); return; } const d = doc(); if (!d) return;
+  // algo a medias en la herramienta (puntos de la pluma, una transformación sin aplicar…): se deshace solo eso
+  if (app.tool?.undoStep?.()) return;
+  app.tool?.cancel?.(); d.undo(); notifyToolDocChanged();
+}
 export function redo() { if (busy) { busy.then(redo); return; } const d = doc(); if (!d) return; app.tool?.cancel?.(); d.redo(); notifyToolDocChanged(); }
 export function gotoHistory(i: number) { if (busy) { busy.then(() => gotoHistory(i)); return; } const d = doc(); if (!d) return; app.tool?.cancel?.(); d.gotoHistory(i); notifyToolDocChanged(); }
 
@@ -766,8 +771,8 @@ export function layerBox(l: Layer): Rect | null {
 /** Desplaza una capa con su máscara de píxeles y su máscara vectorial. */
 function shiftLayer(l: Layer, dx: number, dy: number) {
   const d = doc()!; dx = Math.round(dx); dy = Math.round(dy); if (!dx && !dy) return;
-  if (isParametric(l)) l.translate(dx, dy); else if (isRaster(l)) { const f = l.fullContent(); l.placeFull(f.canvas, f.x + dx, f.y + dy); }
-  if (l.mask) { const m = makeCanvas(d.width, d.height), mc = ctx2d(m); mc.fillStyle = '#fff'; mc.fillRect(0, 0, d.width, d.height); mc.clearRect(dx, dy, d.width, d.height); mc.drawImage(l.mask.canvas, dx, dy); l.mask.canvas = m; l.mask.touch(); }
+  if (isParametric(l)) l.translate(dx, dy); else if (isRaster(l)) moveRasterContent(l, dx, dy);
+  if (l.mask) { const prev = currentFrozen(l.mask), m = makeCanvas(d.width, d.height), mc = ctx2d(m); mc.fillStyle = '#fff'; mc.fillRect(0, 0, d.width, d.height); mc.clearRect(dx, dy, d.width, d.height); mc.drawImage(l.mask.canvas, dx, dy); l.mask.canvas = m; l.mask.touch(); markShifted(l.mask, prev, dx, dy, '#fff'); }
   if (l.vmask) for (const sp of l.vmask.subpaths) for (const q of sp.pts) { q.x += dx; q.y += dy; q.ix += dx; q.iy += dy; q.ox += dx; q.oy += dy; }
 }
 /** Alinear: una capa respecto a la selección o al lienzo; varias, entre sí (o a la selección si la hay). */
@@ -1008,9 +1013,9 @@ export function clearSelection(name = 'Borrar') {
   const t = getPaintTarget(); if (!t) return;
   const sel = d.selection.mask!;
   const zone = editInPlace(t, d.selection.bounds, c => {
+    // en una máscara, borrar oculta esa zona (pone la máscara en negro), igual que borrar en la capa la hace desaparecer
+    // (antes se rellenaba con el color de fondo y, con los colores de siempre, en vez de ocultar se volvía a ver todo)
     c.globalCompositeOperation = 'destination-out'; c.drawImage(sel, 0, 0);
-    // En máscaras "borrar" = pintar con el color de fondo
-    if (t.isMask) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = luminanceOf(app.bg); c.drawImage(sel, 0, 0); }
   });
   d.commit(name, zone);
 }
@@ -1386,7 +1391,7 @@ export async function selectSubjectOp() {
   d.commit('Seleccionar sujeto');
 }
 /** Quitar fondo: detecta el sujeto de la capa activa y oculta el resto con una máscara (no destructivo). */
-export async function removeBackground() {
+export async function removeBackground(opts: { ask?: boolean } = {}) {
   const d = doc(); const l = d?.active; if (!d || !l) return;
   if (l instanceof GroupLayer || l.kind === 'adjust') { app.toast('Elige una capa con la imagen', 'warn'); return; }
   app.toast('Quitando el fondo…');
@@ -1401,7 +1406,9 @@ export async function removeBackground() {
   else { const mk = new LayerMask(d.width, d.height, 'white'); mk.canvas = soft; mk.touch(); l.mask = mk; }
   d.editMask = false; d.invalidate();
   d.commit('Quitar fondo');
-  app.toast('Fondo quitado con una máscara: pinta en ella en blanco o negro para retocar el borde');
+  const bs = await import('./bgswap');
+  if (opts.ask !== false && bs.askAfterCutout()) bs.afterCutout(l);
+  else if (opts.ask !== false) app.toast('Fondo quitado con una máscara: pinta en ella en blanco o negro para retocar el borde');
 }
 function hasTransparency(c: HTMLCanvasElement) {
   const k = Math.min(1, 200 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k));
@@ -2008,7 +2015,10 @@ export async function openAsLayers(files: File[]) {
   }
   for (const { name, c } of canv) {
     const l = new RasterLayer(name, d.width, d.height);
-    ctx2d(l.canvas).drawImage(c, Math.round((d.width - c.width) / 2), Math.round((d.height - c.height) / 2)); l.touch();
+    // si la foto es más grande que el lienzo se reduce para que quepa entera (como «Colocar» en Photoshop); antes se
+    // pegaba a su tamaño y de una foto del móvil sobre un lienzo más pequeño solo se veía el centro
+    const k = Math.min(1, d.width / c.width, d.height / c.height), w = Math.round(c.width * k), hh = Math.round(c.height * k);
+    const lx = ctx2d(l.canvas); lx.imageSmoothingQuality = 'high'; lx.drawImage(c, Math.round((d.width - w) / 2), Math.round((d.height - hh) / 2), w, hh); l.touch();
     d.insertAboveActive(l); d.setActive(l, false);
   }
   d.invalidate(); d.commit(canv.length > 1 ? `Abrir ${canv.length} imágenes como capas` : 'Abrir como capa');
@@ -2413,9 +2423,9 @@ export function selectFocusArea(level: number, softness: number, map?: Float32Ar
 /** Archivo › Revertir: vuelve al estado del último guardado (o al de cuando se abrió). Se puede deshacer. */
 export async function revertDocument() {
   const d = doc(); if (!d) return;
-  const snap = d.savedSnap ?? d.history.steps[0]?.snap;
+  const snap = d.savedSnap ?? d.history.initial()?.snap;
   if (!snap) return;
-  if (d.history.index === 0 && !d.savedSnap) { app.toast('No hay cambios que revertir'); return; }
+  if (!d.savedSnap && d.history.steps[d.history.index]?.snap === snap) { app.toast('No hay cambios que revertir'); return; }
   if (!(await confirmDialog('Revertir', `¿Volver al estado ${d.savedSnap ? 'del último guardado' : 'en que se abrió'} «${d.name}»? Podrás deshacerlo con Ctrl+Z.`, 'Revertir'))) return;
   restore(d, snap); d.commit('Revertir'); d.modified = !d.savedSnap; app.viewport.fit(true); app.emit('docs');
 }

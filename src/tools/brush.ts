@@ -709,7 +709,7 @@ export class HistoryBrushTool extends CloneTool {
   down(e: ToolEvent) {
     const d = app.doc!, t = getPaintTarget(); if (!t || t.isMask) return;
     const useSnap = app.opt('origin', this.id) === 'snapshot' && d.snapshots.length;
-    const snap = useSnap ? d.snapshots[d.snapshots.length - 1].snap : d.history.steps[0]?.snap;
+    const snap = useSnap ? d.snapshots[d.snapshots.length - 1].snap : d.history.initial()?.snap;
     const src = snap ? layerCanvasIn(snap, t.layer.id) : null;
     if (!src) { app.toast('Esta capa no existía en ese estado', 'warn'); return; }
     this.srcCanvas = cloneCanvas(src); this.offset = { x: 0, y: 0 };
@@ -838,7 +838,7 @@ export class ArtHistoryBrushTool extends StrokeTool {
     if (e.alt) return;
     const d = app.doc!, t = getPaintTarget(); if (!t || t.isMask) return;
     const useSnap = app.opt('origin', this.id) === 'snapshot' && d.snapshots.length;
-    const snap = useSnap ? d.snapshots[d.snapshots.length - 1].snap : d.history.steps[0]?.snap;
+    const snap = useSnap ? d.snapshots[d.snapshots.length - 1].snap : d.history.initial()?.snap;
     const c = snap ? layerCanvasIn(snap, t.layer.id) : null;
     if (!c) { app.toast('Esta capa no existía en ese estado', 'warn'); return; }
     this.src = ctx2d(c).getImageData(0, 0, c.width, c.height);

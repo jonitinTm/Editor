@@ -542,6 +542,7 @@ export class TransformTool implements Tool {
     }
     applySession(s, s.selOnly ? 'Transformar selección' : s.mesh ? 'Deformar' : 'Transformación libre');
   }
+  undoStep() { if (!this.s) return false; this.cancel(); app.restoreTool(); app.toast('Transformación cancelada'); return true; }
   cancel() {
     const s = this.s; if (!s) return;
     this.s = null;

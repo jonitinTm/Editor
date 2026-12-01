@@ -932,6 +932,28 @@ html.i18n-wait body { visibility: hidden; }
 .pen-chip.on { display: flex; }
 .pen-chip .pc-ico svg { width: 18px; height: 18px; display: block; }
 body.draw-mode .pen-chip { bottom: max(14px, env(safe-area-inset-bottom)); }
+/* barra de la máscara (mientras se pinta en una máscara de capa) */
+.mask-bar { display: none; position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 7; align-items: center; gap: 4px; padding: 4px; border-radius: 12px;
+  border: 1px solid var(--border); background: color-mix(in srgb, var(--panel) 92%, transparent); box-shadow: 0 3px 12px rgba(0,0,0,.35); max-width: calc(100% - 16px); overflow-x: auto; }
+.mask-bar.on { display: flex; }
+.mask-bar .mb-label { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--accent); padding: 0 6px; white-space: nowrap; }
+.mask-bar .mb-btn { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 12px; white-space: nowrap; }
+.mask-bar .mb-btn:hover { background: var(--hover, rgba(255,255,255,.06)); }
+.mask-bar .mb-btn.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.mask-bar .mb-ico svg { width: 16px; height: 16px; display: block; }
+.mask-bar .mb-hide .mb-ico { background: #000; border-radius: 4px; padding: 2px; color: #fff; }
+.mask-bar .mb-show .mb-ico { background: #fff; border-radius: 4px; padding: 2px; color: #000; }
+body.draw-mode .mask-bar { top: calc(max(10px, env(safe-area-inset-top)) + 52px); }
+@media (pointer: coarse) { .mask-bar .mb-btn { height: 40px; padding: 0 12px; } }
+@media (max-width: 560px) { .mask-bar .mb-label .mb-txt, .mask-bar .mb-inv > span:last-child { display: none; } .mask-bar .mb-btn { padding: 0 9px; } .mask-bar .mb-label { padding: 0 4px; } }
+/* ventana «¿Qué pongo detrás?» (cambiar el fondo) */
+.bgs-dlg { max-width: calc(100vw - 16px); }
+.bgs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 4px; }
+.bgs-sec { font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+.bgs-sws { display: flex; flex-wrap: wrap; gap: 8px; }
+.bgs-sw, .bgs-pick { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--border); padding: 0; cursor: pointer; }
+.bgs-pick { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.bgs-ask { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 12px; }
 /* ---- Mini tutorial de gestos (móvil y tableta) ---- */
 .tt-overlay { position: fixed; inset: 0; z-index: 8000; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 16px; }
 .tt-box { width: min(400px, 100%); background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px 0 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5); overflow: hidden; }

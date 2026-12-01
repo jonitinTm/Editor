@@ -49,6 +49,9 @@ export interface Tool {
   hover?(e: ToolEvent): void;
   /** Cancela la operación en curso (Esc o gesto táctil). */
   cancel?(): void;
+  /** Deshacer (Ctrl+Z, botón o dos dedos) con algo a medias en la herramienta: deshace solo eso (el último punto de la
+   *  pluma o del lazo, la transformación sin aplicar…) y devuelve true; así no se pierde además el paso anterior. */
+  undoStep?(): boolean;
   /** Devuelve true si ha consumido la tecla. */
   key_?(e: KeyboardEvent): boolean;
   drawOverlay?(ctx: CanvasRenderingContext2D, vp: Viewport): void;

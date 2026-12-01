@@ -294,6 +294,7 @@ export const ACTIONS: Action[] = [
   { id: 'touchTour', label: 'Guía rápida de gestos (móvil y tableta)', run: () => { import('./touchtour').then(m => m.startTouchTour()); } },
   { id: 'perspWarp', label: 'Deformación de perspectiva', enabled: hasLayer, run: () => app.setTool('perspWarp', true) },
   { id: 'aiRemoveBg', label: 'Quitar fondo (IA)', enabled: hasLayer, run: () => { ai.aiRemoveBackground(); } },
+  { id: 'changeBg', label: 'Cambiar el fondo…', run: () => { import('./bgswap').then(m => m.changeBackground()); } },
   { id: 'aiSubject', label: 'Seleccionar sujeto (IA)', enabled: hasDoc, run: () => { ai.aiSelectSubject(); } },
   { id: 'aiSelTool', label: 'Seleccionar objeto con un clic (IA)', enabled: hasDoc, run: () => app.setTool('aiSel') },
   { id: 'aiDepthBlur', label: 'Desenfoque por profundidad (IA)…', enabled: hasLayer, run: () => { ai.depthBlurDialog(); } },

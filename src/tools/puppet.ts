@@ -116,6 +116,7 @@ export class PuppetTool implements Tool {
     s.layer.canvas = out; s.layer.touch();
     d.invalidate(); d.commit('Deformación de posición libre');
   }
+  undoStep() { if (!this.s) return false; this.cancel(); return true; }
   cancel() { const s = this.s; if (!s) return; this.s = null; app.doc?.overrides.delete(s.layer); app.doc?.invalidate(); app.viewport.requestRender(); }
   drawOverlay(ctx: CanvasRenderingContext2D, vp: Viewport) {
     const s = this.s; if (!s) return;

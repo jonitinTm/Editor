@@ -16,7 +16,7 @@ import { aiSubjectMask, aiSegmentAt, aiDepth, aiUpscale, aiSpeedHint } from './a
 const docKey = () => { const d = app.doc!; return `${(d as any).__aiId ??= Math.random().toString(36).slice(2)}:${d.history.index}:${d.width}x${d.height}`; };
 
 // ---- Quitar fondo con IA -------------------------------------------------------------------------------------
-export async function aiRemoveBackground() {
+export async function aiRemoveBackground(opts: { ask?: boolean } = {}) {
   const d = app.doc, l = d?.active; if (!d || !l || !isRaster(l)) { app.toast('Elige la capa con la foto', 'warn'); return; }
   const m0 = await aiSubjectMask((l as RasterLayer).canvas); if (!m0) return;
   // bordes ajustados a la foto (pelo, pelusa) con el filtro guiado
@@ -26,7 +26,10 @@ export async function aiRemoveBackground() {
   if (l.mask) { const mc = ctx2d(l.mask.canvas); mc.globalCompositeOperation = 'destination-in'; mc.drawImage(m, 0, 0); mc.globalCompositeOperation = 'source-over'; l.mask.enabled = true; l.mask.touch(); }
   else { const mk = new LayerMask(d.width, d.height, 'white'); mk.canvas = m; mk.touch(); l.mask = mk; }
   d.editMask = false; d.invalidate(); d.commit('Quitar fondo (IA)');
-  app.toast('Fondo quitado con una máscara (no se borra nada): pinta en ella en blanco o negro para retocar');
+  // y ahora, ¿qué va detrás? (otra foto, un color, desenfocado…)
+  const bs = await import('../ui/bgswap');
+  if (opts.ask !== false && bs.askAfterCutout()) bs.afterCutout(l);
+  else if (opts.ask !== false) app.toast('Fondo quitado con una máscara (no se borra nada): pinta en ella en blanco o negro para retocar');
 }
 export async function aiSelectSubject() {
   const d = app.doc; if (!d) return;

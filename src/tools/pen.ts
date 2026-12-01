@@ -102,6 +102,7 @@ export class PenTool implements Tool {
     doc.commit('Pluma');
   }
   cancel() { this.pts = []; this.dragging = false; app.viewport?.requestRender(); }
+  undoStep() { if (!this.pts.length) return false; this.pts.pop(); this.dragging = false; app.viewport.requestRender(); return true; }
   deactivate() { if (this.pts.length >= 2) this.finish(false); else this.pts = []; }
   docChanged() { this.pts = []; }
   key_(e: KeyboardEvent) {

@@ -10,8 +10,8 @@ import { cloneCanvas } from '../core/canvas';
 import type { Viewport } from './viewport';
 
 /** Imagen combinada de un paso del historial (sin tocar el documento). */
-export function stateComposite(d: EditorDocument, i: number): HTMLCanvasElement | null {
-  const st = d.history.steps[i]; if (!st) return null;
+export function stateComposite(d: EditorDocument, i: number | 'first'): HTMLCanvasElement | null {
+  const st = i === 'first' ? d.history.initial() : d.history.steps[i]; if (!st) return null;
   const t = new EditorDocument('tmp', st.snap.width, st.snap.height);
   restore(t, st.snap);
   return cloneCanvas(t.getComposite());
@@ -27,10 +27,10 @@ export function compareActive() { return !!cmp && cmp.doc === app.doc; }
 /** Activa la comparación con el estado inicial ('first') o con el paso anterior ('prev'). */
 export function startCompare(what: 'first' | 'prev' = 'first') {
   const d = app.doc; if (!d) return;
-  const i = what === 'first' ? 0 : Math.max(0, d.history.index - 1);
+  const i = what === 'first' ? 'first' as const : Math.max(0, d.history.index - 1);
   const before = stateComposite(d, i);
   if (!before) { app.toast('No hay un estado anterior con el que comparar', 'warn'); return; }
-  if (d.history.index === 0) app.toast('Aún no hay cambios: los dos lados se ven iguales. Edita la foto y vuelve a comparar.');
+  if (d.history.index === 0 && !d.history.origin) app.toast('Aún no hay cambios: los dos lados se ven iguales. Edita la foto y vuelve a comparar.');
   cmp = { doc: d, before, split: cmp?.doc === d ? cmp.split : 0.5, label: what === 'first' ? 'Original' : 'Paso anterior' };
   ensureHandle(); app.viewport.requestRender(); app.emit('view');
 }

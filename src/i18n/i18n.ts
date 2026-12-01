@@ -147,7 +147,7 @@ const KEYS = /^(?:(?:Ctrl|Alt|Mayús|Shift|Cmd|Meta)\+)+[^\s]{1,12}$|^(?:Retroce
 function keyName(k: string) { return k.replace(/Mayús/g, 'Shift').replace(/Retroceso/g, 'Backspace').replace(/Supr/g, 'Del').replace(/Intro/g, 'Enter').replace(/Espacio/g, 'Space'); }
 
 /** Nombres que pone el programa a las capas nuevas («Capa 3», «Fondo», «Grupo 1»…): se crean ya traducidos. */
-const LAYER_NAME = /^(Capa|Grupo|Trazado|Marco|Mesa de trabajo|Cuadro|Forma|Fotograma|Instantánea|Composición) ?\d*$|^(Fondo|Texto|Forma|Vacío|Combinada|Cielo|Panorámica|Fondo generativo|Código QR|Profundidad \(IA\)|Texto en forma|En perspectiva|Iluminación del primer plano|Sustitución de cielo|Fusión de exposiciones|Fusión de enfoque|Separación de frecuencias|Baja frecuencia \(color y luz\)|Alta frecuencia \(textura\)|Calco de imagen|Forma combinada|Sin título)$/;
+const LAYER_NAME = /^(Capa|Grupo|Trazado|Marco|Mesa de trabajo|Cuadro|Forma|Fotograma|Instantánea|Composición) ?\d*$|^(Fondo|Texto|Forma|Vacío|Combinada|Cielo|Panorámica|Fondo generativo|Código QR|Profundidad \(IA\)|Texto en forma|En perspectiva|Iluminación del primer plano|Sustitución de cielo|Fusión de exposiciones|Fusión de enfoque|Separación de frecuencias|Baja frecuencia \(color y luz\)|Alta frecuencia \(textura\)|Calco de imagen|Forma combinada|Sin título|Fondo nuevo|Fondo de color|Fondo desenfocado)$/;
 export function tName(name: string): string { return dict && LAYER_NAME.test(name) ? t(name) : name; }
 
 // ---- Traducción de la interfaz ---------------------------------------------------------------

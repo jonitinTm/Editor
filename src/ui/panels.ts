@@ -190,6 +190,9 @@ export function buildLayersPanel(parent: HTMLElement) {
     footBtn('mask', 'Añadir máscara de capa', () => ops.addMask('reveal')),
     footBtn('folder', 'Nuevo grupo', ops.newGroup),
     footBtn('newLayer', 'Nueva capa', ops.newLayer),
+    // subir y bajar sin arrastrar (con el dedo, arrastrar las filas cuesta mucho)
+    footBtn('chevronUp', 'Subir la capa (queda por delante)', () => ops.arrangeLayer('up')),
+    footBtn('chevronDown', 'Bajar la capa (queda por detrás)', () => ops.arrangeLayer('down')),
     footBtn('duplicate', 'Duplicar capa', ops.duplicateLayer),
     footBtn('trash', 'Eliminar capa', ops.deleteLayers));
   const lockA = h('button', { class: 'btn icon-btn', title: 'Bloquear transparencia (solo se pinta donde ya hay píxeles)', html: icon('lockAlpha') });
@@ -284,7 +287,7 @@ export function buildLayersPanel(parent: HTMLElement) {
     el.addEventListener('contextmenu', e => {
       e.preventDefault();
       if (!d.selectedIds.has(l.id)) d.setActive(l);
-      contextMenu(e.clientX, e.clientY, ['dupLayer', 'delLayer', 'renameLayer', '-', 'label:rojo', 'label:naranja', 'label:amarillo', 'label:verde', 'label:azul', 'label:violeta', 'label:gris', 'label:none', '-', 'layerStyle', 'clearStyle', 'clip', 'refLayer', '-', 'toSmart', 'editSmart', 'rasterize', '-', 'group', 'ungroup', '-', 'mergeDown', 'mergeVisible', 'flatten']);
+      contextMenu(e.clientX, e.clientY, ['dupLayer', 'delLayer', 'renameLayer', '-', 'bringForward', 'sendBackward', '-', 'label:rojo', 'label:naranja', 'label:amarillo', 'label:verde', 'label:azul', 'label:violeta', 'label:gris', 'label:none', '-', 'layerStyle', 'clearStyle', 'clip', 'refLayer', '-', 'toSmart', 'editSmart', 'rasterize', '-', 'group', 'ungroup', '-', 'mergeDown', 'mergeVisible', 'flatten']);
     });
     el.addEventListener('dblclick', e => { if ((e.target as HTMLElement).closest('.lname, .thumb-wrap, .eye, .arrow')) return; d.setActive(l); layerStyleDialog(); });
     // Arrastrar para reordenar

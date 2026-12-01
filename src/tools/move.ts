@@ -11,6 +11,7 @@ import { snapRect, snapTargets, layerBounds, clearSnap } from './snap';
 import type { Rect } from '../core/canvas';
 import type { Viewport } from '../ui/viewport';
 import { rasterizeLayer } from './paint';
+import { currentFrozen, markShifted, moveRasterContent } from '../core/history';
 
 /** Desplaza el contenido de un lienzo (los bordes que quedan vacíos se rellenan con `fill`). */
 export function shiftCanvas(c: HTMLCanvasElement, dx: number, dy: number, fill?: string) {
@@ -188,8 +189,8 @@ export class MoveTool implements Tool {
         doc.overrides.delete(l);
         if (!dx && !dy) continue;
         if (isParametric(l)) l.translate(dx, dy);
-        else if (isRaster(l)) { const f = l.fullContent(); l.placeFull(f.canvas, f.x + dx, f.y + dy); }
-        if (l.mask) { l.mask.canvas = shiftCanvas(l.mask.canvas, dx, dy, '#fff'); l.mask.touch(); }
+        else if (isRaster(l)) moveRasterContent(l, dx, dy);
+        if (l.mask) { const prev = currentFrozen(l.mask); l.mask.canvas = shiftCanvas(l.mask.canvas, dx, dy, '#fff'); l.mask.touch(); markShifted(l.mask, prev, dx, dy, '#fff'); }
         if (l.vmask) for (const sp of l.vmask.subpaths) for (const q of sp.pts) { q.x += dx; q.y += dy; q.ix += dx; q.iy += dy; q.ox += dx; q.oy += dy; }
       }
     }

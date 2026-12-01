@@ -107,6 +107,7 @@ export const ICONS: Record<string, string> = {
   duplicate: S('<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0014.5 4h-9A1.5 1.5 0 004 5.5v9A1.5 1.5 0 005.5 16H8"/>'),
   chevronRight: S('<path d="M9 6l6 6-6 6"/>'),
   chevronDown: S('<path d="M6 9l6 6 6-6"/>'),
+  chevronUp: S('<path d="M6 15l6-6 6 6"/>'),
   swap: S('<path d="M7 4L4 7l3 3M4 7h11a4 4 0 014 4v2M17 20l3-3-3-3M20 17H9a4 4 0 01-4-4v-2"/>', 'width="12" height="12"'),
   check: S('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   close: S('<path d="M6 6l12 12M18 6L6 18"/>'),

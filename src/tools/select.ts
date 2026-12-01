@@ -220,6 +220,7 @@ export class PolyLassoTool implements Tool {
     doc.commit('Lazo poligonal');
   }
   cancel() { this.pts = []; app.viewport?.requestRender(); }
+  undoStep() { if (!this.pts.length) return false; this.pts.pop(); app.viewport.requestRender(); return true; }
   deactivate() { this.pts = []; }
   key_(e: KeyboardEvent) {
     if (!this.pts.length) return false;

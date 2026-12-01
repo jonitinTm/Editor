@@ -3,7 +3,7 @@ import { isNative } from './platform/native';
 import './core/polyfills';
 import { prefs, applyPrefs, fmtUnit } from './ui/prefs';
 applyPrefs();
-import { startI18n, LANGS, lang, langChosen, keepLang, browserLang, setLang } from './i18n/i18n';
+import { startI18n, LANGS, lang, langChosen, keepLang, browserLang, setLang, t as tr } from './i18n/i18n';
 startI18n();
 // Punto de entrada: monta la interfaz y conecta teclado, arrastrar y pegar.
 
@@ -13,6 +13,7 @@ import { h } from './ui/dom';
 import { icon } from './ui/icons';
 import { Viewport, isTyping } from './ui/viewport';
 import { buildSideSliders, buildPenChip } from './ui/drawing';
+import { buildMaskBar } from './ui/maskbar';
 import { buildQuickButton } from './ui/quickbtn';
 import { projectsStrip, continueCard } from './ui/projects';
 import { installTouchTips } from './ui/touchtips';
@@ -150,8 +151,9 @@ app.viewport = new Viewport(viewHost);
 buildSideSliders(viewHost);
 buildQuickButton(viewHost);
 buildPenChip(viewHost);
+buildMaskBar(viewHost);
 installTouchTips();
-History.onTrim = () => app.toast('Imagen grande: se guardan menos pasos de deshacer para que todo siga fluido');
+History.onTrim = n => app.toast(`Imagen grande: para no quedarse sin memoria solo se guardan los últimos ${n} pasos de deshacer`);
 const welcome = buildWelcome();
 viewHost.append(welcome);
 if (!langChosen()) askLanguage();
@@ -267,7 +269,8 @@ app.setTool('move');
 /** Título de pestaña: nombre @ zoom (capa activa, modo). */
 function tabTitle(d: NonNullable<typeof app.doc>) {
   const z = Math.round(d.view.zoom * 1000) / 10;
-  return `${d.name}${d.modified ? ' *' : ''} @ ${String(z).replace('.', ',')} % (${d.active ? d.active.name + ', ' : ''}RGB/8)`;
+  // como en Photoshop: si se está pintando en la máscara, lo dice
+  return `${d.name}${d.modified ? ' *' : ''} @ ${String(z).replace('.', ',')} % (${d.active ? d.active.name + ', ' : ''}${d.editMask && d.active?.mask ? tr('Máscara de capa') : 'RGB'}/8)`;
 }
 // ---- Pestañas de documentos ----------------------------------------------------------
 function renderTabs() {
@@ -424,6 +427,7 @@ window.addEventListener('keydown', e => {
   if (a) {
     e.preventDefault();
     if (!a.enabled || a.enabled()) a.run();
+    else if (a.id === 'undo' && app.doc?.history.dropped && !e.repeat) app.toast('No se puede deshacer más: los pasos más antiguos se han liberado para ahorrar memoria');
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;

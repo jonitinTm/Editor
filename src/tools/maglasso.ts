@@ -139,6 +139,7 @@ export class MagneticLassoTool implements Tool {
     doc.commit('Lazo magnético');
   }
   cancel() { this.fixed = []; this.anchors = []; this.live = []; app.viewport?.requestRender(); }
+  undoStep() { if (!this.anchors.length) return false; return this.key_(new KeyboardEvent('keydown', { key: 'Backspace' })); }
   deactivate() { this.cancel(); }
   key_(e: KeyboardEvent) {
     if (!this.anchors.length) return false;

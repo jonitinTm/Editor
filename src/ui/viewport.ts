@@ -84,9 +84,11 @@ export class Viewport {
       if (n === 2 ? !h.canUndo() : !h.canRedo()) return;
       t.held = true; count++;
       import('./ops').then(o => { if (n === 2) o.undo(); else o.redo(); app.toast(n === 2 ? `Deshacer ×${count} (mantén 2 dedos)` : `Rehacer ×${count} (mantén 3 dedos)`); });
-      this.holdRepeat = window.setTimeout(() => tick(Math.max(60, delay * 0.82)), delay);
+      // sin pasar de unos 6 pasos por segundo: antes llegaba a 16 y, al dejar dos dedos quietos un momento para hacer
+      // zoom, se deshacía casi todo sin querer
+      this.holdRepeat = window.setTimeout(() => tick(Math.max(160, delay * 0.85)), delay);
     };
-    this.holdRepeat = window.setTimeout(() => tick(320), 650);
+    this.holdRepeat = window.setTimeout(() => tick(420), 900);
   }
   /** Mantener pulsado con el dedo (en modo lápiz): cuentagotas. */
   private holdTimer = 0;
