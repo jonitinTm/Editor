@@ -46,6 +46,8 @@ export interface FilterDef {
   noLayer?: boolean;
   /** Capa de relleno: genera los píxeles en vez de modificar los de debajo. */
   fill?: boolean;
+  /** De uso interno: no tiene orden propia en los menús ni en la búsqueda. */
+  hidden?: boolean;
   /** Se llama justo antes de abrir el diálogo (p. ej. para rellenar opciones que dependen de lo abierto). */
   prepare?: () => void;
   apply(img: ImageData, p: any): void;
@@ -212,6 +214,8 @@ export const FILTERS: FilterDef[] = [
   { id: 'autotone', name: 'Tono automático', group: 'ajuste', shortcut: 'Shift+Ctrl+L', noLayer: true, apply: img => A.autoAdjust(img, 'tone') },
   { id: 'autocontrast', name: 'Contraste automático', group: 'ajuste', shortcut: 'Alt+Shift+Ctrl+L', noLayer: true, apply: img => A.autoAdjust(img, 'contrast') },
   { id: 'autocolor', name: 'Color automático', group: 'ajuste', shortcut: 'Shift+Ctrl+B', noLayer: true, apply: img => A.autoAdjust(img, 'color') },
+  // «Mejorar la foto»: tono y color automáticos y un poco de intensidad, en una sola pasada (y un solo paso del historial)
+  { id: 'autoenhance', name: 'Mejorar la foto', group: 'ajuste', inMenu: false, hidden: true, noLayer: true, apply: img => { A.autoAdjust(img, 'tone'); A.autoAdjust(img, 'color'); A.vibrance(img, 20, 0); } },
   {
     id: 'gblur', name: 'Desenfoque gaussiano…', group: 'filtro', submenu: 'Desenfocar',
     params: [{ key: 'radius', label: 'Radio', type: 'range', min: 0.1, max: 100, step: 0.1, default: 4, unit: 'px' }],

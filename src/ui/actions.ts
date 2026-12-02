@@ -484,7 +484,7 @@ export const ACTIONS: Action[] = [
 ];
 
 // Ajustes y filtros desde el registro
-for (const f of FILTERS) {
+for (const f of FILTERS) if (!f.hidden) {
   ACTIONS.push({ id: 'filter:' + f.id, label: f.name, keys: f.shortcut ? [f.shortcut] : undefined, enabled: hasLayer, run: () => { f.prepare?.(); dlg.filterDialog(f); } });
 }
 

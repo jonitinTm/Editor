@@ -13,7 +13,7 @@ import { embedInPng, shareOrSave, extractFromPng } from '../io/transfer';
 
 /** Miniatura del documento (JPEG pequeño en una data URL). */
 async function thumbOf(d: EditorDocument): Promise<string> {
-  const src = d.flatten(), k = Math.min(1, 320 / Math.max(src.width, src.height));
+  const src = d.readComposite(), k = Math.min(1, 320 / Math.max(src.width, src.height));
   let cur: HTMLCanvasElement = src;
   const tw = Math.max(1, Math.round(src.width * k)), th = Math.max(1, Math.round(src.height * k));
   while (cur.width / 2 >= tw * 1.5) { const n = document.createElement('canvas'); n.width = Math.ceil(cur.width / 2); n.height = Math.ceil(cur.height / 2); n.getContext('2d')!.drawImage(cur, 0, 0, n.width, n.height); cur = n; }
@@ -192,7 +192,7 @@ export function projectsDialog() {
 // ---- Pasar proyectos a otro dispositivo -------------------------------------------------------------------
 /** Vista previa (PNG de hasta 2048 px) de un documento. */
 async function previewPng(d: EditorDocument): Promise<Blob> {
-  const src = d.flatten(), k = Math.min(1, 2048 / Math.max(src.width, src.height));
+  const src = d.readComposite(), k = Math.min(1, 2048 / Math.max(src.width, src.height));
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
   const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('No se ha podido crear la imagen')), 'image/png'));

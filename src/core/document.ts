@@ -275,6 +275,9 @@ export class EditorDocument {
     }
     return c;
   }
+  /** Imagen combinada solo para leerla (miniaturas, vistas previas): la que ya tiene la vista si no hay ninguna vista
+   *  previa a medias, sin combinar otra vez toda la imagen (en 12 MP era ~0,2 s en un móvil). No se debe modificar. */
+  readComposite(): HTMLCanvasElement { return this.overrides.size || this.quickPreview ? this.flatten() : this.getComposite(); }
   flatten(): HTMLCanvasElement {
     const c = makeCanvas(this.width, this.height);
     renderComposite(this.root, c, {});

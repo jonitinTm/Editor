@@ -41,7 +41,7 @@ export async function shareImage() {
   const d = app.doc; if (!d) return;
   const io = await import('../io/files'), base = d.name.replace(/\.[^.]+$/, '') || 'Photocap';
   try {
-    const flat = d.flatten(), s = document.createElement('canvas'), k = Math.min(1, 200 / Math.max(flat.width, flat.height));
+    const flat = d.readComposite(), s = document.createElement('canvas'), k = Math.min(1, 200 / Math.max(flat.width, flat.height));
     s.width = Math.max(1, Math.round(flat.width * k)); s.height = Math.max(1, Math.round(flat.height * k));
     const sx = s.getContext('2d')!; sx.drawImage(flat, 0, 0, s.width, s.height);
     const a = sx.getImageData(0, 0, s.width, s.height).data; let transp = false; for (let i = 3; i < a.length; i += 4) if (a[i] < 250) { transp = true; break; }

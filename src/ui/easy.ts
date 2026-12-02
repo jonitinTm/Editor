@@ -223,11 +223,9 @@ export async function autoEnhance() {
   const d = app.doc; if (!d) return;
   const { FILTERS } = await import('../filters/registry'); const ops = await import('./ops');
   const l = d.activeRaster(); if (!l) { app.toast('Elige una capa de imagen', 'warn'); return; }
-  const n0 = d.history.index;
-  for (const id of ['autotone', 'autocolor']) await ops.applyFilterDirect(FILTERS.find(f => f.id === id)!);
-  const vib = FILTERS.find(f => f.id === 'vibrance'); if (vib) await ops.applyFilterDirect(vib, { vibrance: 20, sat: 0 });
-  // los pasos quedan como uno solo
-  const hs = d.history; if (hs.index > n0 + 1) { const last = hs.steps[hs.index]; hs.steps.splice(n0 + 1, hs.index - n0); hs.steps.splice(n0 + 1, 0, { ...last, name: 'Mejorar la foto' }); hs.index = n0 + 1; app.emit('doc'); }
+  // tono, color e intensidad en una sola pasada por la imagen (antes eran tres, cada una leyendo y escribiendo la foto
+  // entera y guardando un paso del historial)
+  await ops.applyFilterDirect(FILTERS.find(f => f.id === 'autoenhance')!);
   app.toast('Foto mejorada. Usa Vista › Comparar antes/después para verlo (o Ctrl+Z para deshacer)');
 }
 /** Efecto retrato: el sujeto queda nítido y el fondo se desenfoca, en una capa aparte. */
