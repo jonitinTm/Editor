@@ -1416,7 +1416,7 @@ export async function selectSubjectOp() {
   const src = l && isRaster(l) && !(l as any).full && hasTransparency(l.canvas) ? l.canvas : d.getComposite();
   const m = selectSubject(src);
   if (!m) { app.toast('No se ha encontrado un sujeto claro', 'warn'); return; }
-  d.selection.setMask(m);
+  d.selection.setMaskShared(m); // lienzo recién hecho: no hace falta copiarlo (en 12 MP son 48 MB más)
   d.commit('Seleccionar sujeto');
 }
 /** Quitar fondo: detecta el sujeto de la capa activa y oculta el resto con una máscara (no destructivo). */
@@ -1427,12 +1427,11 @@ export async function removeBackground(opts: { ask?: boolean } = {}) {
   await new Promise(r => setTimeout(r, 30));
   const { selectSubject } = await import('../filters/subject');
   const src = isRaster(l) ? l.canvas : d.getComposite();
-  const m = selectSubject(src);
-  if (!m) { app.toast('No se ha encontrado un sujeto claro: prueba con Selección rápida', 'warn'); return; }
-  // borde algo suavizado para que no quede dentado
-  const soft = makeCanvas(m.width, m.height), sx = ctx2d(soft); sx.filter = 'blur(0.8px)'; sx.drawImage(m, 0, 0); sx.filter = 'none';
+  // borde algo suavizado para que no quede dentado (se hace en el mismo paso que la máscara)
+  const soft = selectSubject(src, { soften: 0.8 });
+  if (!soft) { app.toast('No se ha encontrado un sujeto claro: prueba con Selección rápida', 'warn'); return; }
   if (l.mask) { const mc = ctx2d(l.mask.canvas); mc.globalCompositeOperation = 'destination-in'; mc.drawImage(soft, 0, 0); mc.globalCompositeOperation = 'source-over'; l.mask.enabled = true; l.mask.touch(); }
-  else { const mk = new LayerMask(d.width, d.height, 'white'); mk.canvas = soft; mk.touch(); l.mask = mk; }
+  else { const mk = new LayerMask(d.width, d.height, 'black'); mk.canvas = soft; mk.touch(); l.mask = mk; } // (sin rellenarla: se cambia su lienzo)
   d.editMask = false; d.invalidate();
   d.commit('Quitar fondo');
   const bs = await import('./bgswap');

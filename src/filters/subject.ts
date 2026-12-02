@@ -29,7 +29,7 @@ function kmeans(pts: V3[], k: number, iters = 8): V3[] {
 const near = (p: V3, cs: V3[]) => { let bd = Infinity; for (const c of cs) { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (d < bd) bd = d; } return Math.sqrt(bd); };
 
 /** Devuelve una máscara (lienzo del tamaño de la imagen, blanco = sujeto) o null si no hay nada claro. */
-export function selectSubject(src: HTMLCanvasElement): HTMLCanvasElement | null {
+export function selectSubject(src: HTMLCanvasElement, opts: { soften?: number } = {}): HTMLCanvasElement | null {
   const W = src.width, H = src.height, k = Math.min(1, 360 / Math.max(W, H));
   const w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k));
   const sm = makeCanvas(w, h), sc = ctx2d(sm); sc.imageSmoothingQuality = 'high'; sc.drawImage(src, 0, 0, w, h);
@@ -105,10 +105,46 @@ export function selectSubject(src: HTMLCanvasElement): HTMLCanvasElement | null 
   for (let i = 0; i < n; i++) { const v = out[i] ? 0 : 255; if (v) count++; m.data[i * 4] = m.data[i * 4 + 1] = m.data[i * 4 + 2] = 255; m.data[i * 4 + 3] = v; }
   if (count < n * 0.005) return null;
   const small = makeCanvas(w, h); ctx2d(small).putImageData(m, 0, 0);
-  // Se amplía con suavizado y se endurece el borde (queda un borde limpio pero no dentado)
-  const big = makeCanvas(W, H), bc = ctx2d(big); bc.imageSmoothingEnabled = true; bc.imageSmoothingQuality = 'high'; bc.filter = `blur(${Math.max(0.5, 0.6 / k)}px)`; bc.drawImage(small, 0, 0, W, H); bc.filter = 'none';
-  const id = bc.getImageData(0, 0, W, H), a = id.data;
-  for (let i = 3; i < a.length; i += 4) a[i] = Math.max(0, Math.min(255, (a[i] - 128) * 3 + 128));
-  bc.putImageData(id, 0, 0);
+  // Se amplía con suavizado y se endurece el borde (queda un borde limpio pero no dentado). En fotos grandes el borde se
+  // calcula a una resolución intermedia (hasta 1440 px de lado) y se amplía suavizado: el borde sale igual (unos pocos
+  // píxeles de transición) y no hay que desenfocar ni recorrer una máscara de 12 MP, que tardaba segundos en un móvil.
+  const sc2 = Math.min(1, 4 * k), mw = Math.max(1, Math.round(W * sc2)), mh = Math.max(1, Math.round(H * sc2));
+  const blur = `blur(${Math.max(0.5, 0.6 / k) * sc2}px)`;
+  const mid = makeCanvas(mw, mh), mc = ctx2d(mid); mc.imageSmoothingEnabled = true; mc.imageSmoothingQuality = 'high';
+  if (hardenFilter()) { mc.filter = blur + ' url(#pc-harden)'; mc.drawImage(small, 0, 0, mw, mh); mc.filter = 'none'; }
+  else {
+    mc.filter = blur; mc.drawImage(small, 0, 0, mw, mh); mc.filter = 'none';
+    const id = mc.getImageData(0, 0, mw, mh), a = id.data;
+    for (let i = 3; i < a.length; i += 4) a[i] = Math.max(0, Math.min(255, (a[i] - 128) * 3 + 128));
+    mc.putImageData(id, 0, 0);
+  }
+  // suavizado final pedido (al ampliar ya se suaviza: solo hace falta si no se amplía)
+  const soft = opts.soften && sc2 > 0.75 ? `blur(${opts.soften}px)` : '';
+  if (sc2 === 1 && !soft) return mid;
+  const big = makeCanvas(W, H), bc = ctx2d(big); bc.imageSmoothingEnabled = true; bc.imageSmoothingQuality = 'high';
+  if (soft) bc.filter = soft; bc.drawImage(mid, 0, 0, W, H); bc.filter = 'none';
   return big;
+}
+
+/** Filtro SVG que endurece el borde de la máscara (alfa: (a − 128) × 3 + 128). Se comprueba una vez que el navegador
+ *  lo aplica bien en un lienzo; si no, se hace a mano. */
+let hardenOk: boolean | null = null;
+function hardenFilter(): boolean {
+  if (hardenOk !== null) return hardenOk;
+  hardenOk = false;
+  try {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', '0'); svg.setAttribute('height', '0'); svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+    svg.innerHTML = '<filter id="pc-harden" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncA type="linear" slope="3" intercept="-1.003922"/></feComponentTransfer></filter>';
+    document.body.append(svg);
+    // prueba: 4 píxeles blancos con alfa 0, 100, 128 y 200 → 0, 44, 128, 255
+    const a = makeCanvas(4, 1), ax = ctx2d(a), img = ax.createImageData(4, 1);
+    [0, 100, 128, 200].forEach((v, i) => { img.data.set([255, 255, 255, v], i * 4); }); ax.putImageData(img, 0, 0);
+    const b = makeCanvas(4, 1), bx = ctx2d(b); bx.filter = 'url(#pc-harden)'; bx.drawImage(a, 0, 0); bx.filter = 'none';
+    const q = bx.getImageData(0, 0, 4, 1).data, want = [0, 44, 128, 255];
+    hardenOk = want.every((v, i) => Math.abs(q[i * 4 + 3] - v) <= 3);
+    if (!hardenOk) svg.remove();
+  } catch { hardenOk = false; }
+  return hardenOk;
 }

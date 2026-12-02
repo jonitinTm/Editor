@@ -265,16 +265,18 @@ export class WandTool implements Tool {
     const res = floodMask(px, e.x, e.y, app.opt('tolerance', this.id), app.opt('contiguous', this.id));
     if (!res) { if (mode === 'new') { doc.selection.clear(); doc.commit('Deseleccionar'); } return; }
     let m = res.canvas;
-    if (app.opt('antialias', this.id) !== false) {
-      // bordes suavizados: los píxeles de fuera que tocan el borde quedan a medias (según cuántos vecinos estén dentro)
-      const c = makeCanvas(m.width, m.height), x = ctx2d(c), W = m.width, H = m.height;
-      const md = ctx2d(m).getImageData(0, 0, W, H), d = x.createImageData(W, H), A = md.data, O = d.data;
-      for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) {
-        const i = (y * W + xx) * 4; if (A[i + 3] >= 128) { O[i + 3] = 255; continue; }
-        let n = 0; if (xx > 0 && A[i - 1] >= 128) n++; if (xx < W - 1 && A[i + 7] >= 128) n++; if (y > 0 && A[i - W * 4 + 3] >= 128) n++; if (y < H - 1 && A[i + W * 4 + 3] >= 128) n++;
+    if (app.opt('antialias', this.id) !== false && res.bounds) {
+      // bordes suavizados: los píxeles de fuera que tocan el borde quedan a medias (según cuántos vecinos estén dentro);
+      // solo se recorre la caja de la zona (más un píxel), no la imagen entera
+      const A = res.mask, W = px.width, H = px.height, b = res.bounds;
+      const x0 = Math.max(0, b.x - 1), y0 = Math.max(0, b.y - 1), x1 = Math.min(W - 1, b.x + b.w), y1 = Math.min(H - 1, b.y + b.h), bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      const d = new ImageData(bw, bh), O = d.data;
+      for (let y = y0; y <= y1; y++) for (let xx = x0; xx <= x1; xx++) {
+        const p = y * W + xx, i = ((y - y0) * bw + (xx - x0)) * 4; if (A[p]) { O[i + 3] = 255; continue; }
+        let n = 0; if (xx > 0 && A[p - 1]) n++; if (xx < W - 1 && A[p + 1]) n++; if (y > 0 && A[p - W]) n++; if (y < H - 1 && A[p + W]) n++;
         O[i + 3] = n >= 2 ? Math.min(170, 56 * n) : 0; // solo en los escalones (dos o más vecinos dentro), los bordes rectos quedan nítidos
       }
-      x.putImageData(d, 0, 0); m = c;
+      const c = makeCanvas(W, H); ctx2d(c).putImageData(d, x0, y0); m = c;
     }
     doc.selection.combineCanvas(mode, m);
     doc.commit('Varita mágica');

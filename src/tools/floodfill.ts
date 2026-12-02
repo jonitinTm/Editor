@@ -3,7 +3,20 @@
 
 import { makeCanvas, ctx2d } from '../core/canvas';
 
-export function floodMask(src: ImageData, sx: number, sy: number, tolerance: number, contiguous: boolean): { canvas: HTMLCanvasElement; count: number; bounds: { x: number; y: number; w: number; h: number } | null } | null {
+export interface FloodResult { canvas: HTMLCanvasElement; count: number; bounds: { x: number; y: number; w: number; h: number } | null; /** 1 = dentro (w × h) */ mask: Uint8Array; }
+
+/** Lienzo blanco opaco donde la máscara vale 1. Solo se escribe la caja que ocupa (en una foto de 12 MP recorrer y
+ *  subir la imagen entera tardaba casi un segundo en un móvil, aunque se rellenara una zona pequeña). */
+function maskCanvas(out: Uint8Array, w: number, h: number, bx0: number, by0: number, bx1: number, by1: number): HTMLCanvasElement {
+  const c = makeCanvas(w, h);
+  if (bx1 < bx0) return c;
+  const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, img = new ImageData(bw, bh), o = new Uint32Array(img.data.buffer);
+  for (let y = 0; y < bh; y++) { const row = (by0 + y) * w + bx0, orow = y * bw; for (let x = 0; x < bw; x++) if (out[row + x]) o[orow + x] = 0xffffffff; }
+  ctx2d(c).putImageData(img, bx0, by0);
+  return c;
+}
+
+export function floodMask(src: ImageData, sx: number, sy: number, tolerance: number, contiguous: boolean): FloodResult | null {
   const { width: w, height: h, data: d } = src;
   sx = Math.floor(sx); sy = Math.floor(sy);
   if (sx < 0 || sy < 0 || sx >= w || sy >= h) return null;
@@ -16,9 +29,13 @@ export function floodMask(src: ImageData, sx: number, sy: number, tolerance: num
     return Math.abs(d[i] - r0) <= tol && Math.abs(d[i + 1] - g0) <= tol && Math.abs(d[i + 2] - b0) <= tol && Math.abs(a - a0) <= tol;
   };
   const out = new Uint8Array(w * h);
-  let count = 0;
+  let count = 0, bx0 = w, by0 = h, bx1 = -1, by1 = -1;
   if (!contiguous) {
-    for (let p = 0; p < w * h; p++) if (match(p * 4)) { out[p] = 1; count++; }
+    for (let y = 0; y < h; y++) {
+      const row = y * w; let any = false;
+      for (let x = 0; x < w; x++) if (match((row + x) * 4)) { out[row + x] = 1; count++; any = true; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; }
+      if (any) { if (y < by0) by0 = y; by1 = y; }
+    }
   } else {
     // Relleno por líneas (scanline) con pila explícita
     const stack: number[] = [sx, sy];
@@ -28,6 +45,7 @@ export function floodMask(src: ImageData, sx: number, sy: number, tolerance: num
       const row = y * w;
       if (out[row + x] || !match((row + x) * 4)) continue;
       while (x > 0 && !out[row + x - 1] && match((row + x - 1) * 4)) x--;
+      if (x < bx0) bx0 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
       let upOpen = false, downOpen = false;
       for (; x < w && !out[row + x] && match((row + x) * 4); x++) {
         out[row + x] = 1; count++;
@@ -40,15 +58,10 @@ export function floodMask(src: ImageData, sx: number, sy: number, tolerance: num
           if (m && !downOpen) { stack.push(x, y + 1); downOpen = true; } else if (!m) downOpen = false;
         }
       }
+      if (x - 1 > bx1) bx1 = x - 1;
     }
   }
-  const c = makeCanvas(w, h);
-  const img = ctx2d(c).createImageData(w, h);
-  const o = img.data;
-  let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
-  for (let p = 0; p < w * h; p++) if (out[p]) { const j = p * 4; o[j] = o[j + 1] = o[j + 2] = o[j + 3] = 255; const x = p % w, y = (p - x) / w; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
-  ctx2d(c).putImageData(img, 0, 0);
-  return { canvas: c, count, bounds: bx1 >= 0 ? { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 } : null };
+  return { canvas: maskCanvas(out, w, h, bx0, by0, bx1, by1), count, mask: out, bounds: bx1 >= 0 ? { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 } : null };
 }
 
 /** Distancia ≤ r a algún píxel marcado (cuadrado), en O(n): pasada por filas y luego por columnas. */
@@ -72,7 +85,7 @@ function dilate(m: Uint8Array, w: number, h: number, r: number): Uint8Array {
 
 /** Relleno que «cierra huecos»: las líneas se engordan `gap` píxeles para que el color no se escape por
  *  pequeñas aberturas del dibujo; luego el relleno se vuelve a ensanchar hasta tocar las líneas reales. */
-export function floodMaskGaps(src: ImageData, sx: number, sy: number, tolerance: number, gap: number): { canvas: HTMLCanvasElement; count: number; bounds: { x: number; y: number; w: number; h: number } | null } | null {
+export function floodMaskGaps(src: ImageData, sx: number, sy: number, tolerance: number, gap: number): FloodResult | null {
   if (gap <= 0) return floodMask(src, sx, sy, tolerance, true);
   const { width: w, height: h, data: d } = src;
   sx = Math.floor(sx); sy = Math.floor(sy);
@@ -97,10 +110,11 @@ export function floodMaskGaps(src: ImageData, sx: number, sy: number, tolerance:
     if (p < n - w && !reg[p + w] && !thick[p + w]) { reg[p + w] = 1; stack.push(p + w); }
   }
   const grown = dilate(reg, w, h, gap);
-  const c = makeCanvas(w, h), img = ctx2d(c).createImageData(w, h), o = img.data;
-  let count = 0;
-  let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
-  for (let p = 0; p < n; p++) if (grown[p] && !wall[p]) { const j = p * 4; o[j] = o[j + 1] = o[j + 2] = o[j + 3] = 255; count++; const x = p % w, y = (p - x) / w; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
-  ctx2d(c).putImageData(img, 0, 0);
-  return { canvas: c, count, bounds: bx1 >= 0 ? { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 } : null };
+  let count = 0, bx0 = w, by0 = h, bx1 = -1, by1 = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w; let any = false;
+    for (let x = 0; x < w; x++) { const p = row + x; if (grown[p] && !wall[p]) { count++; any = true; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; } else grown[p] = 0; }
+    if (any) { if (y < by0) by0 = y; by1 = y; }
+  }
+  return { canvas: maskCanvas(grown, w, h, bx0, by0, bx1, by1), count, mask: grown, bounds: bx1 >= 0 ? { x: bx0, y: by0, w: bx1 - bx0 + 1, h: by1 - by0 + 1 } : null };
 }

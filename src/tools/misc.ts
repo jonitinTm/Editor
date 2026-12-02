@@ -4,7 +4,7 @@ import { app } from '../ui/app';
 import { Tool, ToolEvent } from './tool';
 import { icon } from '../ui/icons';
 import type { Viewport } from '../ui/viewport';
-import { getPaintTarget, setPreview, setTargetCanvas, strokeSetup, PaintTarget, clipMask } from './paint';
+import { getPaintTarget, setPreview, setTargetCanvas, strokeSetup, PaintTarget, clipMask, editInPlace } from './paint';
 import { floodMask, floodMaskGaps } from './floodfill';
 import { cloneCanvas, ctx2d, getPixels, makeCanvas, rgbToHex, hexToRgb } from '../core/canvas';
 import { gradientEditor, GradStop } from '../ui/gradienteditor';
@@ -63,10 +63,20 @@ export class BucketTool implements Tool {
     fc.globalCompositeOperation = 'source-in';
     if (pat) { fc.fillStyle = fc.createPattern(pat.canvas, 'repeat')!; } else fc.fillStyle = st.color;
     fc.fillRect(0, 0, fill.width, fill.height);
-    // solo cambia la zona rellenada: el historial guarda esa zona y solo se recompone ella
-    const zone = res.bounds ?? undefined;
-    setTargetCanvas(t, applyOnTarget(t, t.canvas, fill, app.opt<number>('opacity', this.id) / 100, st.maskValue), zone);
-    doc.commit('Bote de pintura', zone);
+    // solo cambia la zona rellenada: se pinta directamente en la capa, solo en esa zona (sin copiar la capa entera), y
+    // el historial guarda solo esa zona
+    const zone = res.bounds ?? undefined, op = app.opt<number>('opacity', this.id) / 100;
+    if (!zone) { setTargetCanvas(t, applyOnTarget(t, t.canvas, fill, op, st.maskValue), zone); doc.commit('Bote de pintura', zone); return; }
+    fc.globalCompositeOperation = 'source-over';
+    const sel = clipMask(t);
+    if (sel) { fc.globalCompositeOperation = 'destination-in'; fc.drawImage(sel, 0, 0); fc.globalCompositeOperation = 'source-over'; }
+    const z = editInPlace(t, zone, (c, r) => {
+      const put = () => c.drawImage(fill, r.x, r.y, r.w, r.h, r.x, r.y, r.w, r.h);
+      c.globalAlpha = op;
+      if (t.isMask) { c.globalCompositeOperation = 'destination-out'; put(); c.globalAlpha = op * st.maskValue; c.globalCompositeOperation = 'lighter'; put(); }
+      else { if (t.lockAlpha) c.globalCompositeOperation = 'source-atop'; put(); }
+    });
+    doc.commit('Bote de pintura', z ?? zone);
   }
 }
 

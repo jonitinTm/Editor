@@ -199,13 +199,14 @@ export class Selection {
         else if (!edge && start >= 0) { p.moveTo(b.x + start - 1, b.y + y - 1); p.lineTo(b.x + x - 1, b.y + y - 1); start = -1; }
       }
     }
-    // bordes verticales: entre la columna x-1 y la columna x
-    for (let x = 1; x <= bw + 1; x++) {
-      let start = -1;
-      for (let y = 1; y <= bh + 1; y++) {
-        const edge = y <= bh && ins[y * PW + x - 1] !== ins[y * PW + x];
-        if (edge && start < 0) start = y;
-        else if (!edge && start >= 0) { p.moveTo(b.x + x - 1, b.y + start - 1); p.lineTo(b.x + x - 1, b.y + y - 1); start = -1; }
+    // bordes verticales: entre la columna x-1 y la columna x (recorriendo por filas, con el inicio de cada tramo por
+    // columna: leer la máscara por columnas era muy lento en fotos grandes)
+    const vs = new Int32Array(bw + 2).fill(-1);
+    for (let y = 1; y <= bh + 1; y++) {
+      const r = y * PW, inside = y <= bh;
+      for (let x = 1; x <= bw + 1; x++) {
+        if (inside && ins[r + x - 1] !== ins[r + x]) { if (vs[x] < 0) vs[x] = y; }
+        else if (vs[x] >= 0) { p.moveTo(b.x + x - 1, b.y + vs[x] - 1); p.lineTo(b.x + x - 1, b.y + y - 1); vs[x] = -1; }
       }
     }
     this.outline = p; this.outlineVersion = this.version;
