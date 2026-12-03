@@ -110,7 +110,7 @@ cerrado (Crear versión › subir). Las actualizaciones no reinician los 14 día
 | Seguridad de los datos | copia las respuestas de `docs/play-store/seguridad-datos.md` |
 | ID de publicidad | **Sí**, se usa para **Publicidad o marketing** |
 | Apps gubernamentales, financieras, de salud, noticias | No |
-| Ficha principal | textos de `docs/play-store/ficha.md` (español) y `listing-en.md` (añádelo como traducción al inglés) |
+| Ficha principal | textos de `docs/play-store/ficha.md` (español) y `listing-en.md` (añádelo como traducción al inglés); las demás traducciones están en `fichas-traducidas.md` (revísalas antes de publicarlas) |
 | Gráficos | icono `icono-512.png`, gráfico destacado `grafico-destacado.png`, capturas `movil-*.png` (teléfono) y `tableta-*.png` (tablets de 7 y 10 pulgadas) |
 | Categoría | Fotografía. Correo de contacto: el del paso 4 |
 

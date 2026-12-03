@@ -21,7 +21,7 @@ HERRAMIENTAS
 • 140 filtros y ajustes: curvas, niveles, tono/saturación, revelado tipo cámara, desenfoques, efectos artísticos…
 
 INTELIGENCIA ARTIFICIAL EN TU DISPOSITIVO
-• Quitar el fondo con un toque.
+• Quitar el fondo con un toque y cambiarlo por otra foto, un color o el mismo fondo desenfocado.
 • Seleccionar cualquier objeto tocándolo.
 • Desenfocar el fondo como una cámara profesional.
 • Foto 3D animada.
@@ -33,6 +33,7 @@ FÁCIL PARA TODOS
 • Tareas rápidas: mejorar la foto, recortar para redes, añadir texto, cambiar el cielo…
 • Buscador: escribe lo que quieres hacer con tus palabras («quitar fondo», «más brillo»).
 • Plantillas, collages, efectos de texto, códigos QR y fondos.
+• Abre fotos compartidas desde la galería u otras apps (también HEIC del iPhone en Android 9 o superior) y comparte el resultado directamente.
 
 ILUSTRACIÓN, PIXEL ART, ANIMACIÓN Y VIDEOJUEGOS
 • Pinceles con presión e inclinación del lápiz, estabilizador y simetría.
@@ -53,5 +54,6 @@ siempre.
 - El icono de la ficha es `icono-512.png` (512×512, generado con `npm run android:icons` a partir de `docs/logo/photocap-logo.png`).
 - Respuestas del formulario de seguridad de los datos: `seguridad-datos.md`.
 - Ficha en inglés (idioma por defecto recomendado para la publicación internacional): `listing-en.md`.
+- Fichas en francés, portugués (Brasil), italiano, alemán, ruso, chino simplificado, japonés, coreano y neerlandés: `fichas-traducidas.md` (traducción propia, sin revisión nativa; conviene que la revise un hablante antes de publicarla).
 
 Todas las imágenes están hechas con la propia app; no usan fotos de terceros.

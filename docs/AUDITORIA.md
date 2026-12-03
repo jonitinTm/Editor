@@ -49,7 +49,8 @@ Leyenda: ✅ hecho y con prueba automática · 🟡 hecho con limitaciones · �
 - ✅ Pantalla «¿Qué quieres crear hoy?» con Fotografía, Ilustración, Animación 2D, Pixel art y Diseño de videojuegos; cada espacio filtra la barra de herramientas y da formas rápidas de empezar. Especificación completa por módulos, con requisitos y pruebas de aceptación, en `docs/ESTUDIO.md`.
 - ✅ Animación: reproducir en bucle, ida y vuelta, al revés, una vez o solo una animación con nombre; probador a tamaño real sobre fondos.
 - ✅ Juegos: pivote y cajas de colisión por fotograma (en el JSON de la hoja) e interfaz del juego (botones con 4 estados, barras de vida, paneles, corazones).
-- ⬜ Pendiente (ver `docs/ESTUDIO.md`): audio en la animación, cámara 2D, autotiles, esqueleto 2D (huesos, mallas, cinemática inversa), nube y colaboración.
+- ✅ Audio en la animación, cámara 2D, autotiles y esqueleto 2D (huesos, mallas, cinemática inversa).
+- ⬜ Pendiente (ver `docs/ESTUDIO.md`): nube y colaboración.
 
 ### Videojuegos y animación
 - ✅ **Generador de texturas** repetibles (12 tipos: ladrillo, piedra, baldosas, madera, hierba, tierra, hormigón, asfalto, metal, tejas, agua, mármol), realista o pixel art, comprobado que no hay costuras; «Hacer repetible» para cualquier foto; vista en mosaico; **mapas normal/relieve/rugosidad/oclusión** (OpenGL o DirectX) en ZIP.
@@ -111,7 +112,8 @@ Leyenda: ✅ hecho y con prueba automática · 🟡 hecho con limitaciones · �
 
 ### Idiomas
 - ✅ 11 idiomas: español, inglés, francés, portugués (Brasil), italiano, alemán, ruso, chino simplificado, japonés y, desde el 30-11-2026, **coreano** y **neerlandés** (los 4287 textos, con terminología de editores de imagen; comprobado automáticamente que no falta ninguno y que las partes variables {0} coinciden).
-- 🟡 Coreano y neerlandés: traducción completa, pero sin revisión de un hablante nativo ni rastreo visual en el móvil todavía.
+- 🟡 Coreano y neerlandés: traducción completa y rastreo visual en el móvil hecho (526 ventanas en cada idioma, sin textos cortados ni sin traducir); falta la revisión de un hablante nativo.
+- 🔧 Corregido: 46 textos cortos (Color, Normal, Original, Radial…) salían en español en coreano y neerlandés; «Ui-schil» → «Uienschil» (neerlandés); en portugués «Sujeto» se había traducido como «tema» en vez de «assunto».
 - 🔧 Corregido: el aviso de fuentes que faltan mostraba «T:» delante en todos los idiomas.
 - ✅ Portugués adaptado a Brasil (pt-BR: «arquivo», «tela», «salvar», «câmera», trato de «você»).
 - ❌ Árabe (requiere diseño de derecha a izquierda) e hindi: no incluidos en esta versión.
@@ -202,4 +204,4 @@ Todo automatizado (navegador sin pantalla), en ordenador (1366×768) y en móvil
 
 **Fluidez** (móvil medio simulado: procesador 4 veces más lento, foto de 12 MP): arranque 1,2 s; abrir la foto 0,8 s; pincel 50 fotogramas/s; mover y ampliar con dos dedos 56 fotogramas/s; el primer trazo ya no se para (0,19 s, antes 0,43 s); abrir la ventana de un filtro (Niveles, Tono/saturación, Desenfoque…) 0,09-0,14 s (antes 0,6-0,7 s, y 2 s al principio): la imagen se manda al hilo de fondo como instantánea y los píxeles se leen allí, sin copiarlos; el histograma sale de una muestra de 1 MP. Aplicar el desenfoque a 12 MP: ≈1,9 s calculando en el hilo de fondo (la pantalla no se para). «Quitar fondo» en 12 MP: la app se paraba ≈4 s, ahora ≈1,7 s (el borde de la máscara se calcula a resolución intermedia y se endurece con un filtro de la tarjeta gráfica; mismo resultado: como mucho 27/255 de diferencia en algunos píxeles del borde); «Sujeto»: de ≈3,8 s a ≈2 s; bote de pintura y varita mágica: ≈15-35 % menos (solo se recorre la zona rellenada y se pinta en la capa sin copiarla), con resultado idéntico. «Mejorar la foto»: de 3,2 s (1,8 s con la app parada) a 1,4 s (0,4 s parada), con el mismo resultado: tono, color e intensidad en una sola pasada. Guardar en Mis proyectos: la miniatura usa la imagen que ya tiene la vista (de ≈0,7 s a ≈0,45 s). Queda: soltar un trazo largo tarda ≈0,5 s en esa simulación (es el trabajo de mezclar la zona pintada).
 
-**Pendiente**: girar o voltear la imagen entera convierte los textos en píxeles (se puede deshacer; mantenerlos editables necesitaría que el texto admita giro). Nada de esto se ha probado en un móvil físico.
+**Pendiente**: nada de esto se ha probado en un móvil físico.
