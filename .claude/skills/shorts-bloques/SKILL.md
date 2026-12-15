@@ -1,0 +1,149 @@
+---
+name: shorts-bloques
+description: Crea shorts verticales (9:16, 1080x1920) de historietas animadas en 3D con personajes de bloques originales estilo juego (Roblox-like) — historias "En mi ciudad…", parodias de hechos históricos, cuentos, comedia y vídeos de motivación — con narración por voz (TTS en español), subtítulos palabra a palabra, música, efectos de sonido, partículas y sombras. Úsala cuando pidan un short/reel/TikTok de este estilo, o editar uno hecho con ella.
+---
+
+# Shorts de bloques
+
+Motor propio (OpenGL por software, sin GPU) que convierte un **guion JSON** en un MP4 vertical listo para subir.
+Todo es original: personajes, escenarios, música y efectos se generan por código. **No uses material de Roblox**
+(logos, nombres, capturas, assets del catálogo): el estilo "de bloques" es libre, sus assets no.
+
+## Flujo de trabajo
+
+1. **Instalar** (una vez por máquina): `bash .claude/skills/shorts-bloques/scripts/setup.sh`
+2. **Escribir el guion** en `guiones/<nombre>.json` siguiendo el formato de abajo. Antes de escribir, piensa la historia:
+   - Gancho en la primera línea (≤ 2 s): plano `cara` + `fx: "zoom"` + `sfx: "boom"`.
+   - Frases cortas (5–12 palabras por línea). Cada línea es un plano: cambia de cámara a menudo (cada 2–3 s).
+   - Giro o chiste cada 3–4 líneas. Cierre con remate o "Sígueme para la parte 2".
+   - Duración ideal: 30–60 s (≈ 12–25 líneas).
+3. **Borrador rápido** (540x960) y revisar fotogramas:
+   `python3 .claude/skills/shorts-bloques/scripts/render_short.py guion.json borrador.mp4 --rapido --fotos fotos/`
+   Mira las imágenes de `fotos/` (una por línea): encuadres, que nadie atraviese paredes, expresiones.
+4. **Versión final** (1080x1920, ~0,3 s por fotograma → 1 min de vídeo ≈ 10 min):
+   `python3 .claude/skills/shorts-bloques/scripts/render_short.py guion.json final.mp4 --miniatura mini.png`
+   Lánzalo en segundo plano si es largo.
+
+## Formato del guion
+
+```json
+{
+  "titulo": "En mi ciudad LEER es ilegal",        // para la miniatura
+  "musica": "misterio",          // misterio | alegre | tension | triste | comedia | epica | ninguna | ruta a un mp3 propio
+  "volumen_musica": 0.28,
+  "estilo_subtitulos": "normal", // normal (1 palabra, grande) | mayusculas (estilo "Food Names")
+  "palabras_por_subtitulo": 1,   // 1–3
+  "etiquetas": false,            // nombre encima de cada personaje
+  "cabecera": null,              // texto fijo arriba (opcional)
+  "narrador": {"voz": "es_MX-ald-medium", "velocidad": 1.08, "tono": 0.95},
+  "personajes": { "<id>": { ...ver Personajes... } },
+  "escenas": [ { ...ver Escenas... } ]
+}
+```
+
+### Personajes
+| campo | valores |
+|---|---|
+| `nombre` | texto de la etiqueta |
+| `piel` | `clara`, `media`, `morena`, `oscura`, `amarilla` o `#hex` |
+| `pelo` | `despeinado`, `corto`, `largo`, `moño`, `coletas`, `afro`, `punta`, `rapado`, `calvo` |
+| `color_pelo`, `color_camisa`, `color2`, `pantalon`, `zapatos` | `#hex` (`color2` = rayas, corbata, detalles) |
+| `camisa` | `camiseta`, `rayas`, `deporte`, `sudadera`, `camisa`, `traje`, `policia`, `vestido`, `delantal`, `doctor` |
+| `mangas` | `cortas` / `largas` |
+| `sombrero` | `gorra`, `policia`, `chef`, `corona`, `casco`, `capucha` (+ `color_sombrero`) |
+| `accesorios` | lista: `lentes`, `bigote`, `mascara`, `pecas`, `mochila` |
+| `escala` | 0.7 = niño, 1.15 = grandullón |
+| `voz` | `{"voz": "...", "velocidad": 1.0, "tono": 1.0, "hablante": 0}` |
+
+Voces: `es_MX-ald-medium` (narrador grave), `es_MX-claude-high` (chico), `es_AR-daniela-high` (mujer),
+`es_ES-sharvard-medium` (`hablante` 0 = hombre, 1 = mujer). `tono` > 1 = más agudo (niños), < 1 = más grave.
+
+### Escenas
+```json
+{
+  "lugar": "barrio",      // barrio | calle | parque | casa | habitacion | escuela | tienda
+  "hora": "dia",          // dia | tarde | noche
+  "clima": null,          // lluvia | nieve
+  "pizarra": "2+2=?",     // texto de la pizarra (escuela)    "letrero": "SUPER" (tienda)
+  "actores": {"leo": {"pos": [0, 0], "mira": 0, "accion": "quieto", "cara": "feliz", "objeto": "libro"}},
+  "props": [{"tipo": "cartel", "pos": [3, -1], "mira": -20, "texto": "PROHIBIDO LEER"}],
+  "lineas": [ ... ]
+}
+```
+Coordenadas en metros. `pos: [x, z]`; el escenario está pensado para actuar en x∈[-6,6], z∈[-2,3]
+(en interiores: x∈[-5,5], z∈[-4,4]). `mira` en grados: 0 = mirando a +z (hacia la cámara por defecto), 90 = hacia +x;
+o el id de otro personaje para mirarlo.
+
+**Props**: `auto`, `patrulla`, `arbol`, `pino`, `banca`, `cartel` (texto con postes), `letrero` (texto de pared),
+`dinero`, `regalo`, `pelota`, `cono`, `basurero`, `caja`, `mesa`, `silla`, `cama`, `puerta`, `muro`, `libro`.
+Campos: `pos`, `mira`, `color`, `escala`, `texto`, `ancho`, `alto`, `y`, `fondo`, `letra`.
+Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. ej. una patrulla que llega).
+
+### Líneas (cada una = un plano)
+```json
+{"quien": "narrador",                 // narrador | <id> | nadie (sin voz)
+ "texto": "En mi ciudad leer es **ilegal.**",   // **amarillo**  ##rojo##  ++verde++
+ "camara": {"plano": "cara", "de": "leo", "angulo": -30, "mov": "acercar"},
+ "hacer": {"leo": {"accion": "correr", "a": [-20, 0], "despues": "quieto", "mira": "poli", "objeto": "libro"}},
+ "cara": {"leo": "shock"},
+ "fx": ["zoom", "flash"], "sfx": "boom",
+ "particulas": {"tipo": "confeti", "en": "leo"},
+ "rotulo": "AL DÍA SIGUIENTE...", "duracion": 1.5, "pausa": 0.12,
+ "burbuja": false, "musica": "parar", "fundido_salida": false}
+```
+- **Planos**: `cara` (primer plano, el más usado), `medio`, `cuerpo`, `amplio`, `picado`, `contrapicado`, `lado`,
+  `espalda`, `hombro` (de `de` hacia `a`), `dos` (dos personajes), `aereo`, `pov`,
+  `fija` (`pos` y `mira` explícitos). Ajustes: `angulo` (grados alrededor del personaje), `dist` (multiplicador),
+  `altura`, `fov`. Si una línea no trae cámara, se mantiene la anterior.
+- **Movimiento de cámara** `mov`: `suave` (por defecto), `acercar`, `alejar`, `orbita`, `subir`, `fijo`.
+- **Acciones**: `quieto`, `caminar`, `correr`, `correr_asustado`, `saludar`, `saltar`, `bailar`, `sorpresa`, `asustado`,
+  `llorar`, `sentado`, `tumbado`, `dormir`, `caer`, `señalar`, `enojado`, `reir`, `pensar`, `celebrar`, `leer`, `temblar`.
+  Con `"a": [x,z]` el personaje camina/corre hasta ahí y luego hace `despues`.
+- **Caras**: `normal`, `feliz`, `risa`, `shock`, `miedo`, `triste`, `llorar`, `enojado`, `sospecha`, `presumido`,
+  `amor`, `muerto`, `dormido`, `pensativo`, `nervioso` (+ alias como `cansado`, `sorprendido`, `furioso`…).
+  La boca se sincroniza sola con la voz del personaje que habla.
+- **Objetos en la mano**: `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`.
+- **fx**: `zoom` (golpe de zoom), `temblor`, `flash`, `rojo`, `bn` (blanco y negro, para recuerdos), `fundido`.
+- **sfx**: `boom`, `whoosh`, `pop`, `ding`, `golpe`, `sirena`, `error`, `dinero`, `grillos`, `latido`, `suspenso`,
+  `campana`, `toc`, `risa`, `fallo`, `exito` (lista o `{"nombre": "boom", "t": 0.5, "vol": 0.7}`).
+- **Partículas**: `confeti`, `polvo`, `chispas`, `explosion`, `dinero`, `corazones`, `humo`, `lagrimas`, `estrellas`,
+  `agua` (`en`: id o `[x,z]`/`[x,y,z]`, `duracion`, `cantidad`, `color`). Al correr sale polvo automáticamente.
+
+- **Actores**: `altura` sube al personaje (p. ej. `"accion": "sentado", "altura": 0.42` para sentarse en el sofá de `casa`,
+  que está en x≈0.85, z≈-3.75). En primeros planos usa `angulo` entre -30 y 30 (más allá solo se ve pelo).
+
+## Formato "paneles" (motivación / comparación)
+Varios personajes afrontan el mismo reto a la vez, cada uno en su franja con etiqueta de color
+(como "¿QUIÉN PUEDE LEVANTAR LA PUERTA?"). Escenario: pasillo con pinchos a la izquierda y puerta de metal a la derecha.
+`python3 .claude/skills/shorts-bloques/scripts/panels.py guion.json salida.mp4 [--rapido] [--fotos carpeta]`
+```json
+{"formato": "paneles", "titulo": ["¿QUIÉN PUEDE", "LEVANTAR LA PUERTA?"], "duracion": 34, "musica": "epica",
+ "final": "¿QUIÉN LO HIZO MEJOR?",
+ "narracion": [{"t": 0.5, "texto": "Cuatro mentes. Una puerta."}],
+ "paneles": [{"etiqueta": "Disciplina", "color": "#3d8bff", "personaje": {"pelo": "rapado"},
+              "guion": [{"t": 0, "accion": "levantar", "x": 2.75, "puerta": 0.15, "en": 2},
+                        {"t": 24, "puerta": 1.5, "en": 3, "dice": "¡Lo logré!", "particulas": "estrellas"}]}]}
+```
+Claves del `guion` de cada panel (se aplican en el segundo `t`; los números se interpolan durante `en` segundos):
+`accion`, `cara`, `x` (posición; la puerta está en x=3.3), `puerta` (altura 0–2.5), `grieta` (0–3), `romper`,
+`dice` (texto en el panel), `sfx`, `particulas`, `fx` (`temblor`, `rojo`, `flash`), `zoom` + `foco_x`/`foco_y`.
+Acciones de esfuerzo: `levantar`, `levantar_fuerte`, `empujar`, `golpear`, `jadear`, `arrodillado` (+ todas las demás).
+Idea de arquetipos: Motivación (empieza fuerte y abandona), Disciplina (lenta pero constante, gana),
+Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excusas, Miedo...
+
+## Consejos de estilo (lo que funciona en este formato)
+- Narrador en primera persona ("En mi ciudad…", "Ayer me pasó…") y frases que cortan con suspense.
+- Primeros planos de caras con expresiones exageradas (`shock`, `miedo`, `risa`) en los momentos clave.
+- Resalta 1–2 palabras por línea con color; usa `boom` + `zoom` solo en los golpes fuertes (no en todas).
+- Historia/parodias: personajes con `corona`, `casco`, `traje`; lugares `calle`/`parque`; narra con humor y datos reales.
+- Revisa siempre los fotogramas del borrador antes del render final.
+
+## Archivos
+- `scripts/render_short.py` — guion → vídeo (cámara, línea de tiempo, subtítulos, mezcla de audio)
+- `scripts/engine.py` — motor 3D (mallas, sombras, cielo, iluminación)
+- `scripts/world.py` — personajes, caras, ropa, escenarios y props
+- `scripts/particles.py` — partículas y clima
+- `scripts/audio.py` — voces Piper, música sintetizada y efectos
+- `scripts/panels.py` — formato paneles (motivación)
+- `ejemplos/` — guiones de ejemplo: `leer_es_ilegal.json` (historia), `motivacion_puerta.json` (paneles)
+- `fuentes/` — Lilita One (licencia OFL)

@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""Genera un short vertical (9:16) de historieta con personajes de bloques a partir de un guion JSON.
+
+Uso:  python3 render_short.py guion.json salida.mp4 [--rapido] [--miniatura miniatura.png] [--desde N --hasta M]
+"""
+import argparse, json, math, os, re, subprocess, sys, time
+from collections import defaultdict
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from engine import Renderer, T, Ry, hexcol
+from world import (Character, build_set, build_prop, pose_for, root_matrix, ENVS, ACTION_FACE, FONT, merge)
+import audio as A
+from particles import Emitter, Weather
+
+PI = math.pi
+SPEEDS = {"caminar": 1.7, "correr": 4.6, "correr_asustado": 5.0}
+
+# ================================================================ texto con colores
+MARKS = {"**": (255, 214, 10), "##": (255, 64, 64), "++": (90, 235, 110)}
+
+def tokenize(text):
+    """Divide en palabras y asigna color según marcas **amarillo** ##rojo## ++verde++."""
+    words = []; active = None
+    for raw in text.split():
+        w = raw; col = active
+        for m in MARKS:
+            if w.startswith(m):
+                active = m; col = m; w = w[len(m):]
+                break
+        closing = None
+        for m in MARKS:
+            idx = w.find(m)
+            if idx >= 0:
+                closing = m; w = w[:idx] + w[idx + len(m):]
+        if closing:
+            col = closing; active = None
+        if w:
+            words.append((w, MARKS[col] if col else (255, 255, 255)))
+    return words
+
+def word_times(words, dur):
+    weights = []
+    for w, _ in words:
+        k = len(re.sub(r"[^\wáéíóúñü]", "", w.lower())) + 1.5
+        if re.search(r"[.!?…]$", w): k += 4
+        elif re.search(r"[,;:]$", w): k += 2
+        weights.append(k)
+    tot = sum(weights) or 1
+    out = []; acc = 0.0
+    for k in weights:
+        out.append(acc / tot * dur); acc += k
+    return out
+
+# ================================================================ overlays
+class Overlay:
+    def __init__(self, W, H):
+        self.W, self.H = W, H
+        self.fonts = {}
+        yy, xx = np.mgrid[0:H, 0:W]
+        d = np.sqrt(((xx - W / 2) / (W * 0.75)) ** 2 + ((yy - H / 2) / (H * 0.75)) ** 2)
+        self.vig = np.clip(1.0 - 0.35 * np.clip(d - 0.35, 0, 1) ** 1.6, 0, 1)[..., None].astype(np.float32)
+
+    def font(self, sz, path=FONT):
+        k = (sz, path)
+        if k not in self.fonts:
+            self.fonts[k] = ImageFont.truetype(path, sz)
+        return self.fonts[k]
+
+    def text_img(self, text, sz, fill, stroke=14):
+        f = self.font(sz)
+        tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        bb = tmp.textbbox((0, 0), text, font=f, stroke_width=stroke)
+        w, h = bb[2] - bb[0] + 40, bb[3] - bb[1] + 40
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        # sombra
+        d.text((20 - bb[0] + 6, 20 - bb[1] + 8), text, font=f, fill=(0, 0, 0, 120), stroke_width=stroke, stroke_fill=(0, 0, 0, 120))
+        d.text((20 - bb[0], 20 - bb[1]), text, font=f, fill=fill + (255,), stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
+        return im
+
+    def caption(self, img, words_cols, age, y_frac=0.69, sz=118):
+        """words_cols: lista de (palabra, color). age: segundos desde que apareció (para el 'pop')."""
+        if not words_cols: return
+        # dibuja cada palabra con su color, en una línea (o dos si es largo)
+        parts = [self.text_img(w, sz, c) for w, c in words_cols]
+        space = int(sz * 0.18)
+        lines = [[]]; lw = 0
+        for p in parts:
+            if lines[-1] and lw + p.width > self.W * 0.9:
+                lines.append([]); lw = 0
+            lines[-1].append(p); lw += p.width + space
+        k = 1.0 + 0.22 * math.exp(-age * 22) if age < 0.4 else 1.0
+        y = self.H * y_frac - (len(lines) * sz * 1.05) / 2
+        for ln in lines:
+            tw = sum(p.width for p in ln) + space * (len(ln) - 1)
+            hh = max(p.height for p in ln)
+            row = Image.new("RGBA", (tw, hh), (0, 0, 0, 0)); x = 0
+            for p in ln:
+                row.alpha_composite(p, (x, (hh - p.height) // 2)); x += p.width + space
+            if abs(k - 1) > 0.01:
+                row = row.resize((int(row.width * k), int(row.height * k)), Image.BICUBIC)
+            img.alpha_composite(row, (int((self.W - row.width) / 2), int(y - (row.height - hh) / 2)))
+            y += sz * 1.05
+
+    def card(self, img, text, age, color=(255, 214, 10)):
+        """Rótulo grande centrado (p. ej. 'AL DÍA SIGUIENTE...')."""
+        a = min(1.0, age / 0.15)
+        dim = Image.new("RGBA", img.size, (0, 0, 0, int(110 * a)))
+        img.alpha_composite(dim)
+        lines = text.upper().split("\n")
+        y = self.H * 0.45 - len(lines) * 75
+        for ln in lines:
+            im = self.text_img(ln, 128, color, stroke=16)
+            if im.width > self.W * 0.92:
+                im = im.resize((int(self.W * 0.92), int(im.height * self.W * 0.92 / im.width)), Image.BICUBIC)
+            img.alpha_composite(im, (int((self.W - im.width) / 2), int(y))); y += 150
+
+    def header(self, img, text):
+        im = self.text_img(text, 78, (255, 255, 255), stroke=10)
+        img.alpha_composite(im, (int((self.W - im.width) / 2), int(self.H * 0.09)))
+
+    def nametag(self, img, text, x, y, sz=46):
+        im = self.text_img(text, sz, (255, 255, 255), stroke=7)
+        img.alpha_composite(im, (int(x - im.width / 2), int(y - im.height)))
+
+    def bubble(self, img, text, x, y):
+        f = self.font(52)
+        d0 = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        words = text.split(); lines = []; cur = ""
+        for w in words:
+            t = (cur + " " + w).strip()
+            if d0.textlength(t, font=f) < 620: cur = t
+            else: lines.append(cur); cur = w
+        lines.append(cur)
+        tw = max(d0.textlength(l, font=f) for l in lines) + 60
+        th = len(lines) * 62 + 40
+        x0 = int(min(max(30, x - tw / 2), self.W - tw - 30)); y0 = int(max(40, y - th - 50))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([x0, y0, x0 + tw, y0 + th], 30, fill=(255, 255, 255, 235), outline=(0, 0, 0, 255), width=5)
+        cx = min(max(x, x0 + 40), x0 + tw - 40)
+        d.polygon([(cx - 22, y0 + th - 3), (cx + 22, y0 + th - 3), (cx, y0 + th + 35)], fill=(255, 255, 255, 235))
+        d.line([(cx - 22, y0 + th), (cx, y0 + th + 35), (cx + 22, y0 + th)], fill=(0, 0, 0, 255), width=5)
+        for i, l in enumerate(lines):
+            d.text((x0 + 30, y0 + 20 + i * 62), l, font=f, fill=(20, 20, 20, 255))
+
+    def grade(self, img, bw=False, tint=None):
+        arr = np.asarray(img, dtype=np.float32)
+        if bw:
+            g = arr @ np.array([0.3, 0.59, 0.11], np.float32)
+            arr = np.repeat(g[..., None], 3, -1) * np.array([1.05, 1.0, 0.9], np.float32)
+        else:
+            g = arr.mean(-1, keepdims=True)
+            arr = g + (arr - g) * 1.12
+        arr = (arr - 128) * 1.04 + 128
+        arr *= self.vig
+        if tint is not None:
+            c, a = tint
+            arr = arr * (1 - a) + np.array(c, np.float32) * a
+        return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+# ================================================================ cámara
+def smoothstep(a, b, x):
+    t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+
+def head_pos(st, ch):
+    sc = ch.scale
+    ly = st.get("lying", 0.0)
+    f = np.array([math.sin(st["yaw"]), 0, math.cos(st["yaw"])])
+    up = np.array([st["x"], 2.09 * sc + st.get("bob", 0) + st.get("sit", 0) + st.get("y", 0.0), st["z"]])
+    down = np.array([st["x"], 0.45, st["z"]]) - f * 2.09 * sc
+    return up * (1 - ly) + down * ly
+
+def camera_for(spec, states, chars, elapsed, default_actor):
+    spec = spec or {}
+    plano = spec.get("plano", "medio")
+    who = spec.get("de", default_actor)
+    ang = math.radians(spec.get("angulo", 0))
+    distk = spec.get("dist", 1.0)
+    alt = spec.get("altura", 0.0)
+    mov = spec.get("mov", "suave")
+    fov = spec.get("fov", 50)
+    e = elapsed
+    if mov == "suave": distk *= 1 - min(0.12, 0.03 * e)
+    elif mov == "acercar": distk *= 1 - min(0.45, 0.16 * e)
+    elif mov == "alejar": distk *= 1 + min(0.8, 0.22 * e)
+    elif mov == "orbita": ang += math.radians(min(60, 14 * e))
+    elif mov == "subir": alt += min(2.0, 0.5 * e)
+    if plano == "fija":
+        return np.array(spec["pos"], float), np.array(spec["mira"], float), fov
+    if who not in states:
+        c = np.array([0, 1.6, 0.0]); eye = c + np.array([math.sin(ang), 0, math.cos(ang)]) * 9 * distk + [0, 1.0 + alt, 0]
+        return eye, c, fov
+    st = states[who]; ch = chars[who]
+    yaw = st["yaw"] + ang
+    fd = np.array([math.sin(yaw), 0, math.cos(yaw)])
+    rt = np.array([-math.cos(yaw), 0, math.sin(yaw)])
+    hp = head_pos(st, ch)
+    base = np.array([st["x"], 0, st["z"]])
+    sc = ch.scale
+    if plano == "cara":
+        tgt = hp + [0, -0.2, 0]; eye = hp + fd * 1.85 * distk * sc + [0, -0.06 + alt, 0]; fov = spec.get("fov", 44)
+    elif plano == "medio":
+        tgt = base + [0, 1.62 * sc, 0]; tgt[1] = hp[1] - 0.47 * sc; eye = tgt + fd * 3.0 * distk * sc + [0, 0.15 + alt, 0]
+    elif plano == "cuerpo":
+        tgt = base + [0, 1.2 * sc, 0]; eye = tgt + fd * 5.0 * distk * sc + [0, 0.45 + alt, 0]
+    elif plano == "amplio":
+        tgt = base + [0, 1.5, 0]; eye = tgt + fd * 11.0 * distk + [0, 2.6 + alt, 0]; fov = spec.get("fov", 52)
+    elif plano == "picado":
+        tgt = hp + [0, -0.3, 0]; eye = tgt + fd * 1.9 * distk + [0, 2.4 + alt, 0]
+    elif plano == "contrapicado":
+        tgt = hp + [0, 0.05, 0]; eye = base + fd * 2.3 * distk + [0, 0.5 + alt, 0]; fov = spec.get("fov", 56)
+    elif plano == "lado":
+        fd2 = np.array([math.sin(yaw + PI / 2), 0, math.cos(yaw + PI / 2)])
+        tgt = base + [0, 1.6 * sc, 0]; eye = tgt + fd2 * 3.2 * distk + [0, 0.2 + alt, 0]
+    elif plano == "espalda":
+        tgt = hp + fd * 2.0 + [0, -0.3, 0]; eye = hp - fd * 1.6 * distk + rt * 0.5 + [0, 0.25 + alt, 0]
+    elif plano == "aereo":
+        tgt = base + [0, 0.5, 0]; eye = tgt + fd * 6 * distk + [0, 13 + alt, 0]; fov = spec.get("fov", 55)
+    elif plano in ("hombro", "dos"):
+        other = spec.get("a")
+        if other not in states:
+            others = [k for k in states if k != who and states[k].get("visible", True)]
+            other = others[0] if others else who
+        so = states[other]; ho = head_pos(so, chars[other])
+        if plano == "hombro":
+            d = ho - hp; d[1] = 0; n = np.linalg.norm(d); d = d / n if n > 1e-6 else fd
+            r2 = np.array([-d[2], 0, d[0]])
+            eye = hp - d * 1.1 * distk + r2 * 0.55 + [0, 0.2 + alt, 0]
+            tgt = ho + [0, -0.12, 0]; fov = spec.get("fov", 46)
+        else:
+            mid = (hp + ho) / 2; mid[1] -= 0.35
+            d = ho - hp; d[1] = 0; sep = np.linalg.norm(d)
+            n = np.array([-d[2], 0, d[0]]) / (sep + 1e-9)
+            pref = np.array([math.sin(ang), 0, math.cos(ang)])
+            if np.dot(n, pref) < 0: n = -n
+            eye = mid + n * (sep * 0.9 + 2.6) * distk + [0, 0.3 + alt, 0]; tgt = mid
+    elif plano == "pov":
+        eye = hp + fd * 0.35; tgt = hp + fd * 4 + [0, -0.3, 0]
+    else:
+        raise ValueError(f"Plano desconocido: {plano}")
+    # cámara en mano
+    hh = 0.012 if plano == "cara" else 0.025
+    eye = eye + np.array([math.sin(e * 1.3) * hh, math.sin(e * 1.7 + 1) * hh, 0])
+    return eye, tgt, fov
+
+# ================================================================ guion → línea de tiempo
+def build_timeline(story, fps, fast=False):
+    chars = {cid: Character(cid, spec) for cid, spec in story.get("personajes", {}).items()}
+    narr = story.get("narrador", {})
+    vcfg = {"narrador": narr}
+    for cid, spec in story.get("personajes", {}).items():
+        vcfg[cid] = spec.get("voz", {})
+    lines = []
+    t = 0.0
+    cache = {}
+    for si, sc in enumerate(story["escenas"]):
+        for li, ln in enumerate(sc.get("lineas", [])):
+            who = ln.get("quien", "narrador")
+            text = ln.get("texto", "")
+            wav = None
+            if text and who != "nadie":
+                vc = vcfg.get(who, {}) or {}
+                key = (text, json.dumps(vc, sort_keys=True))
+                if key not in cache:
+                    cache[key] = A.tts(text, vc.get("voz", narr.get("voz", "es_MX-ald-medium")),
+                                       vc.get("velocidad", 1.05), vc.get("tono", 1.0), vc.get("hablante"))
+                wav = cache[key]
+            vdur = len(wav) / A.SR if wav is not None else 0.0
+            dur = max(vdur + ln.get("pausa", 0.12), ln.get("duracion", 0.0), 0.5)
+            words = tokenize(text) if text else []
+            wt = word_times(words, vdur) if words else []
+            lines.append(dict(scene=si, idx=li, t0=t, dur=dur, who=who, wav=wav, vdur=vdur, words=words, wt=wt,
+                              env=A.envelope(wav, fps) if wav is not None else None, spec=ln))
+            t += dur
+    return chars, lines, t
+
+def build_audio(story, lines, total, tmpdir):
+    n = int((total + 0.5) * A.SR)
+    voice = np.zeros(n); fx = np.zeros(n)
+    for L in lines:
+        if L["wav"] is not None:
+            A._place(voice, L["wav"] * L["spec"].get("volumen", 1.0), L["t0"] + 0.03)
+        s = L["spec"].get("sfx")
+        if s:
+            for name in (s if isinstance(s, list) else [s]):
+                delay = 0.0
+                if isinstance(name, dict):
+                    delay = name.get("t", 0.0); vol = name.get("vol", 1.0); name = name["nombre"]
+                else:
+                    vol = 1.0
+                A._place(fx, A.sfx(name) * 0.8 * vol, L["t0"] + delay)
+    mus = story.get("musica", "misterio")
+    if mus and mus != "ninguna":
+        if os.path.exists(str(mus)):
+            m = A.load_audio_file(mus)
+            reps = int(math.ceil(n / len(m)))
+            m = np.tile(m, reps)[:n]
+            m = m / (np.abs(m).max() + 1e-9) * 0.8
+        else:
+            m = A.music(mus, n / A.SR)
+            m = np.pad(m, (0, max(0, n - len(m))))[:n]
+        # ducking bajo la voz
+        env = np.abs(voice)
+        k = int(A.SR * 0.25)
+        env = np.convolve(env, np.ones(k) / k, mode="same")
+        env = np.clip(env / 0.15, 0, 1)
+        vol = story.get("volumen_musica", 0.28)
+        m = m * vol * (1 - 0.45 * env)
+        # silencios de música por línea
+        for L in lines:
+            if L["spec"].get("musica") == "parar":
+                a = int(L["t0"] * A.SR); b = int((L["t0"] + L["dur"]) * A.SR)
+                m[a:b] *= 0.0
+    else:
+        m = np.zeros(n)
+    mix = voice * 1.0 + fx * 0.9 + m
+    mix = mix / max(1.0, np.abs(mix).max() / 0.98)
+    path = os.path.join(tmpdir, "mezcla.wav")
+    A.write_wav(path, mix)
+    return path
+
+# ================================================================ simulación de escena
+def init_states(scene, chars):
+    states = {}
+    for cid, a in scene.get("actores", {}).items():
+        if cid not in chars:
+            raise ValueError(f"Actor '{cid}' no está en 'personajes'")
+        pos = a.get("pos", [0, 0])
+        yaw = a.get("mira", 0)
+        states[cid] = dict(x=float(pos[0]), z=float(pos[1]), yaw=math.radians(yaw) if not isinstance(yaw, str) else 0.0,
+                           look=yaw if isinstance(yaw, str) else None, action=a.get("accion", "quieto"), at0=0.0,
+                           expr=a.get("cara"), hold=a.get("objeto"), visible=a.get("visible", True),
+                           target=None, speed=1.7, after="quieto", lying=0.0, bob=0.0, y=float(a.get("altura", 0.0)))
+    return states
+
+def apply_cmd(st, cmd, t):
+    if "pos" in cmd:
+        st["x"], st["z"] = map(float, cmd["pos"]); st["target"] = None
+    if "accion" in cmd:
+        st["action"] = cmd["accion"]; st["at0"] = t
+    if "a" in cmd:
+        st["target"] = (float(cmd["a"][0]), float(cmd["a"][1]))
+        st["speed"] = cmd.get("velocidad", SPEEDS.get(st["action"], 1.7))
+        if st["action"] not in SPEEDS:
+            st["action"] = "caminar"; st["at0"] = t
+        st["after"] = cmd.get("despues", "quieto")
+    if "cara" in cmd:
+        st["expr"] = cmd["cara"]
+    if "mira" in cmd:
+        m = cmd["mira"]
+        if isinstance(m, str): st["look"] = m
+        else: st["look"] = None; st["yaw_goal"] = math.radians(m)
+    if "objeto" in cmd:
+        st["hold"] = cmd["objeto"]
+    if "altura" in cmd:
+        st["y"] = float(cmd["altura"])
+    if "visible" in cmd:
+        st["visible"] = cmd["visible"]
+
+def step_states(states, dt, t):
+    for cid, st in states.items():
+        goal = st.get("yaw_goal")
+        if st["target"] is not None:
+            tx, tz = st["target"]; dx, dz = tx - st["x"], tz - st["z"]
+            d = math.hypot(dx, dz)
+            if d < 0.05:
+                st["target"] = None; st["action"] = st["after"]; st["at0"] = t
+            else:
+                stp = min(d, st["speed"] * dt)
+                st["x"] += dx / d * stp; st["z"] += dz / d * stp
+                goal = math.atan2(dx, dz)
+        elif st["look"] in states and st["look"] != cid:
+            o = states[st["look"]]
+            goal = math.atan2(o["x"] - st["x"], o["z"] - st["z"])
+        if goal is not None:
+            diff = (goal - st["yaw"] + PI) % (2 * PI) - PI
+            st["yaw"] += diff * min(1.0, dt * 10)
+            if st.get("yaw_goal") is not None and abs(diff) < 0.01:
+                st["yaw_goal"] = None
+
+# ================================================================ principal
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("guion"); ap.add_argument("salida")
+    ap.add_argument("--rapido", action="store_true", help="Borrador: 540x960, menos calidad")
+    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--miniatura", default=None)
+    ap.add_argument("--fotos", default=None, help="Carpeta: guarda un fotograma por línea para revisar")
+    args = ap.parse_args()
+    story = json.load(open(args.guion, encoding="utf-8"))
+    W, H = (540, 960) if args.rapido else (1080, 1920)
+    fps = args.fps
+    tmpdir = os.path.join(os.path.dirname(os.path.abspath(args.salida)), ".tmp_short")
+    os.makedirs(tmpdir, exist_ok=True)
+    t_start = time.time()
+    print("· Generando voces...", flush=True)
+    chars, lines, total = build_timeline(story, fps)
+    print(f"  duración total: {total:.1f}s, {len(lines)} líneas", flush=True)
+    wav = build_audio(story, lines, total, tmpdir)
+    R = Renderer(W, H, samples=4 if not args.rapido else 2, shadow_size=2048 if not args.rapido else 1024)
+    ov = Overlay(W, H)
+    scale_txt = W / 1080
+    nframes = int(math.ceil(total * fps))
+    ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                           "-r", str(fps), "-i", "-", "-i", wav, "-c:v", "libx264", "-preset", "medium",
+                           "-crf", "18" if not args.rapido else "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                           "-shortest", "-movflags", "+faststart", args.salida], stdin=subprocess.PIPE)
+    sets_cache = {}
+    cur_scene = -1; states = {}; props_state = []
+    li = 0; cam_spec = None; cam_t0 = 0.0
+    fx_state = {}
+    last_line = -1
+    emitters = []; dust_t = {}; weather = None
+    if args.fotos: os.makedirs(args.fotos, exist_ok=True)
+    header = story.get("cabecera")
+    for fi in range(nframes):
+        t = fi / fps
+        while li + 1 < len(lines) and t >= lines[li + 1]["t0"]:
+            li += 1
+        L = lines[li]
+        scene = story["escenas"][L["scene"]]
+        if L["scene"] != cur_scene:
+            cur_scene = L["scene"]
+            states = init_states(scene, chars)
+            for st in states.values(): st["at0"] = t
+            props_state = []
+            for p in scene.get("props", []):
+                props_state.append(dict(p=p, pos=np.array(p.get("pos", [0, 0]), float), t_start=None, dist=0.0))
+            cam_spec = None
+            emitters = []; dust_t = {}
+            clima = scene.get("clima")
+            weather = Weather(clima) if clima in ("lluvia", "nieve") else None
+        if li != last_line:
+            last_line = li
+            spec = L["spec"]
+            for cid, cmd in (spec.get("hacer") or {}).items():
+                if cid in states: apply_cmd(states[cid], cmd, t)
+            for cid, ex in (spec.get("cara") or {}).items():
+                if cid in states: states[cid]["expr"] = ex
+            if spec.get("camara") is not None:
+                cam_spec = spec["camara"]; cam_t0 = t
+            elif cam_spec is None:
+                first = next(iter(states), None)
+                cam_spec = {"plano": "amplio" if first is None else "medio", "de": L["who"] if L["who"] in states else first}
+                cam_t0 = t
+            for pi, ps in enumerate(props_state):
+                if ps["p"].get("desde", 0) == L["idx"] and ps["t_start"] is None and "a" in ps["p"]:
+                    ps["t_start"] = t
+            fx_state = {"fx": spec.get("fx"), "t0": t}
+            pl = spec.get("particulas")
+            for pdef in (pl if isinstance(pl, list) else ([pl] if pl else [])):
+                if isinstance(pdef, str): pdef = {"tipo": pdef}
+                en = pdef.get("en", L["who"] if L["who"] in states else next(iter(states), None))
+                tipo = pdef["tipo"]
+                if isinstance(en, str) and en in states:
+                    st_ = states[en]; hp_ = head_pos(st_, chars[en])
+                    if tipo in ("lagrimas",): c = hp_ + [0, -0.05, 0]
+                    elif tipo in ("corazones", "estrellas"): c = hp_ + [0, 0.45, 0]
+                    elif tipo in ("chispas", "explosion", "humo", "agua"): c = np.array([st_["x"], 1.0 if tipo != "humo" else 0.2, st_["z"]])
+                    else: c = np.array([st_["x"], 0.0, st_["z"]])
+                    if tipo == "lagrimas":
+                        f_ = np.array([math.sin(st_["yaw"]), 0, math.cos(st_["yaw"])]); c = c + f_ * 0.2
+                elif isinstance(en, list):
+                    c = np.array(en if len(en) == 3 else [en[0], 0.0, en[1]], float)
+                else:
+                    c = np.array([0, 0, 0.0])
+                emitters.append(Emitter(tipo, t + pdef.get("t", 0.0), c, dur=pdef.get("duracion", 1.5),
+                                        n=pdef.get("cantidad"), seed=len(emitters) + li, color=pdef.get("color"),
+                                        radio=pdef.get("radio", 1.0)))
+            if spec.get("cam_corte_desde_hablante") and L["who"] in states:
+                cam_spec = dict(cam_spec, de=L["who"])
+        step_states(states, 1.0 / fps, t)
+        # --- escenario
+        lugar = scene.get("lugar", "barrio"); hora = scene.get("hora", "dia")
+        opts = {k: scene[k] for k in ("pizarra", "letrero") if k in scene}
+        skey = (lugar, hora == "noche", json.dumps(opts, sort_keys=True))
+        if skey not in sets_cache:
+            sets_cache[skey] = build_set(R, lugar, night=hora == "noche", opts=opts)
+        static, info = sets_cache[skey]
+        env = dict(ENVS["interior"] if info["interior"] else ENVS.get(hora, ENVS["dia"]))
+        if info["interior"] and hora == "noche":
+            env.update(sun_col=(0.35, 0.33, 0.3), amb_sky=(0.32, 0.3, 0.3), amb_gnd=(0.18, 0.15, 0.12),
+                       sky_top=ENVS["noche"]["sky_top"], sky_hor=ENVS["noche"]["sky_hor"], night=1)
+        dyn = defaultdict(list)
+        night = hora == "noche"
+        for ps in props_state:
+            p = ps["p"]; pos = ps["pos"].copy()
+            yaw = math.radians(p.get("mira", 0))
+            if ps["t_start"] is not None:
+                a0 = np.array(p.get("pos", [0, 0]), float); a1 = np.array(p["a"], float)
+                d = np.linalg.norm(a1 - a0); v = p.get("velocidad", 6.0)
+                k = min(d, v * (t - ps["t_start"]))
+                pos = a0 + (a1 - a0) / (d + 1e-9) * k
+                ps["dist"] = k
+                if "mira" not in p: yaw = math.atan2(a1[0] - a0[0], a1[1] - a0[1])
+            p2 = dict(p); p2["_dist"] = ps["dist"]
+            build_prop(R, dyn, p2, t, pos, yaw, night)
+        for cid, st in states.items():
+            if st.get("visible", True) and st["action"] in ("correr", "correr_asustado") and st["target"] is not None:
+                if t - dust_t.get(cid, -9) > 0.22:
+                    dust_t[cid] = t
+                    emitters.append(Emitter("polvo", t, [st["x"], 0.0, st["z"]], dur=0.1, n=5, seed=fi))
+        emitters = [e for e in emitters if e.alive(t)]
+        for e in emitters:
+            e.build(R, dyn, t)
+        speaker = L["who"]
+        for cid, st in states.items():
+            if not st.get("visible", True): continue
+            ch = chars[cid]
+            speaking = (cid == speaker and L["env"] is not None)
+            amp = 0.0
+            if speaking:
+                k = int((t - L["t0"] - 0.03) * fps)
+                if 0 <= k < len(L["env"]): amp = float(L["env"][k])
+            pose = pose_for(st["action"], t, t - st["at0"], speaking, amp)
+            pose["hold"] = st.get("hold")
+            st["lying"] = pose.get("lying", 0.0)
+            st["sit"] = -0.46 if st["action"] == "sentado" else 0.0
+            expr = st["expr"] or ACTION_FACE.get(st["action"], "normal")
+            talk = 1 if (speaking and amp > 0.22 and (fi // 2) % 3 != 2) else 0
+            ch.build(R, dyn, T(0, st.get("y", 0.0), 0) @ root_matrix(st["x"], st["z"], st["yaw"], pose), pose, expr, talk, t)
+        # --- cámara
+        el = t - cam_t0
+        eye, tgt, fov = camera_for(cam_spec, states, chars, el, L["who"] if L["who"] in states else next(iter(states), None))
+        if weather is not None:
+            weather.build(R, dyn, t, eye)
+            env.update(sky_top=(0.42, 0.47, 0.55), sky_hor=(0.66, 0.69, 0.74), cloud=(0.7, 0.72, 0.76),
+                       sun_col=tuple(v * 0.45 for v in env["sun_col"]), fog=env.get("fog", 0.01) + 0.02)
+        fx = fx_state.get("fx"); fxa = t - fx_state.get("t0", t)
+        fxl = fx if isinstance(fx, list) else ([fx] if fx else [])
+        if "zoom" in fxl:
+            fov *= 1 - 0.3 * smoothstep(0, 0.18, fxa)
+        if "temblor" in fxl:
+            a = 0.08 * math.exp(-fxa * 2.5)
+            eye = eye + np.array([math.sin(t * 61) * a, math.sin(t * 47) * a, 0])
+            tgt = tgt + np.array([math.sin(t * 53) * a, math.sin(t * 59) * a, 0])
+        img, vp = R.render(merge(static, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1],
+                           shadow_extent=info["shadow_extent"])
+        tint = None
+        if "rojo" in fxl: tint = ((255, 0, 0), 0.25 * math.exp(-fxa * 1.5))
+        img = ov.grade(img, bw="bn" in fxl, tint=tint).convert("RGBA")
+        if "flash" in fxl and fxa < 0.35:
+            img.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, int(255 * (1 - fxa / 0.35)))))
+        if "fundido" in fxl and fxa < 0.5:
+            img.alpha_composite(Image.new("RGBA", img.size, (0, 0, 0, int(255 * (1 - fxa / 0.5)))))
+        end_left = L["t0"] + L["dur"] - t
+        if L["spec"].get("fundido_salida") and end_left < 0.5:
+            img.alpha_composite(Image.new("RGBA", img.size, (0, 0, 0, int(255 * (1 - end_left / 0.5)))))
+        # --- etiquetas de nombre
+        if story.get("etiquetas", False):
+            for cid, st in states.items():
+                ch = chars[cid]
+                if not st.get("visible", True) or ch.s.get("etiqueta") is False or not ch.nombre: continue
+                hp = head_pos(st, ch) + [0, 0.62 * ch.scale, 0]
+                q = vp @ np.array([*hp, 1.0])
+                if q[3] <= 0.3: continue
+                sx = (q[0] / q[3] * 0.5 + 0.5) * W; sy = (1 - (q[1] / q[3] * 0.5 + 0.5)) * H
+                if -100 < sx < W + 100 and 0 < sy < H:
+                    dist = float(np.linalg.norm(hp - eye))
+                    ov.nametag(img, ch.nombre.upper() if story.get("estilo_subtitulos") == "mayusculas" else ch.nombre,
+                               sx, sy, sz=int(max(30, min(56, 140 / max(dist, 0.5))) * scale_txt))
+        # --- textos
+        if header:
+            ov.header(img, header)
+        spec = L["spec"]
+        if spec.get("rotulo"):
+            ov.card(img, spec["rotulo"], t - L["t0"])
+        elif L["words"] and spec.get("subtitulos", story.get("subtitulos", True)):
+            n = int(story.get("palabras_por_subtitulo", 1))
+            lt = t - L["t0"] - 0.03
+            k = max(0, sum(1 for x in L["wt"] if x <= lt) - 1)
+            g0 = (k // n) * n
+            grp = L["words"][g0:g0 + n]
+            upper = story.get("estilo_subtitulos") == "mayusculas"
+            if upper: grp = [(w.upper(), c) for w, c in grp]
+            age = lt - L["wt"][g0] if lt >= 0 else 0
+            if lt <= L["vdur"] + 0.25:
+                ov.caption(img, grp, age, sz=int((92 if upper else 118) * scale_txt),
+                           y_frac=story.get("altura_subtitulos", 0.69))
+        if spec.get("burbuja") and speaker in states:
+            hp = head_pos(states[speaker], chars[speaker]) + [0, 0.45, 0]
+            q = vp @ np.array([*hp, 1.0])
+            if q[3] > 0:
+                sx = (q[0] / q[3] * 0.5 + 0.5) * W; sy = (1 - (q[1] / q[3] * 0.5 + 0.5)) * H
+                ov.bubble(img, A.clean_text(spec.get("texto", "")), sx, sy)
+        frame = img.convert("RGB")
+        ff.stdin.write(frame.tobytes())
+        if args.miniatura and fi == int(story.get("miniatura_t", 0.6) * fps):
+            th = frame.copy()
+            if story.get("titulo"):
+                th = th.convert("RGBA")
+                ov.card(th, story["titulo"], 1.0)
+                th = th.convert("RGB")
+            th.save(args.miniatura)
+        if args.fotos and abs(t - (L["t0"] + min(L["dur"] * 0.5, 1.0))) < 0.5 / fps:
+            frame.resize((W // 2, H // 2)).save(os.path.join(args.fotos, f"linea_{li:03d}.jpg"), quality=85)
+        if fi % (fps * 2) == 0:
+            el_t = time.time() - t_start
+            print(f"  fotograma {fi}/{nframes}  ({el_t:.0f}s)", flush=True)
+    ff.stdin.close(); ff.wait()
+    print(f"✔ Listo: {args.salida}  ({total:.1f}s de vídeo en {time.time() - t_start:.0f}s)")
+
+if __name__ == "__main__":
+    main()

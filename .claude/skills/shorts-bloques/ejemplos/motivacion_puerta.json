@@ -1,0 +1,56 @@
+{
+  "formato": "paneles",
+  "titulo": ["¿QUIÉN PUEDE", "LEVANTAR LA PUERTA?"],
+  "color_titulo": "#ff9d2e",
+  "duracion": 34,
+  "musica": "epica",
+  "volumen_musica": 0.4,
+  "final": "¿QUIÉN LO HIZO MEJOR?",
+  "narrador": {"voz": "es_MX-ald-medium", "velocidad": 1.0, "tono": 0.9},
+  "narracion": [
+    {"t": 0.5, "texto": "Cuatro mentes. Una puerta."},
+    {"t": 9.0, "texto": "La motivación se acaba."},
+    {"t": 17.0, "texto": "La obsesión te rompe."},
+    {"t": 25.0, "texto": "La disciplina... siempre llega."}
+  ],
+  "paneles": [
+    {"etiqueta": "Locura", "color": "#a8e61d", "personaje": {"pelo": "punta", "color_pelo": "#1c1c1c", "pantalon": "#3c4a1a"},
+     "guion": [
+       {"t": 0, "accion": "golpear", "cara": "enojado", "x": 2.5},
+       {"t": 3, "grieta": 1, "sfx": "golpe", "fx": "temblor"},
+       {"t": 7, "grieta": 2, "sfx": "golpe", "dice": "¡JA, JA!", "fx": "temblor"},
+       {"t": 11, "accion": "levantar_fuerte", "puerta": 0.6, "en": 1.5},
+       {"t": 15, "puerta": 0.1, "en": 0.4, "accion": "jadear", "cara": "nervioso", "sfx": "golpe", "fx": "temblor"},
+       {"t": 19, "accion": "golpear", "cara": "enojado", "grieta": 3, "sfx": "golpe"},
+       {"t": 24, "romper": true, "sfx": "boom", "fx": "temblor", "dice": "¡SÍ!"},
+       {"t": 25, "accion": "correr", "x": 6.5, "en": 2.5, "cara": "risa"}
+     ]},
+    {"etiqueta": "Obsesión", "color": "#ff3b4f", "personaje": {"pelo": "despeinado", "color_pelo": "#2b1a12", "pantalon": "#3a1d22"},
+     "guion": [
+       {"t": 0, "accion": "empujar", "cara": "enojado", "x": 2.55},
+       {"t": 4, "grieta": 1, "sfx": "golpe", "dice": "Debo romperla"},
+       {"t": 9, "accion": "golpear", "grieta": 2, "sfx": "golpe", "fx": "temblor"},
+       {"t": 14, "dice": "¡TENGO QUE PASAR!", "fx": "rojo", "sfx": "latido", "zoom": 1.8, "foco_x": 2.6, "foco_y": 1.9, "en": 0.5},
+       {"t": 17, "romper": true, "sfx": "boom", "fx": "temblor", "zoom": 1.0, "en": 0.4},
+       {"t": 17.2, "accion": "caer", "cara": "muerto", "x": 1.4, "en": 0.5},
+       {"t": 22, "accion": "tumbado"}
+     ]},
+    {"etiqueta": "Disciplina", "color": "#3d8bff", "personaje": {"pelo": "rapado", "color_pelo": "#141414", "pantalon": "#1f2a44"},
+     "guion": [
+       {"t": 0, "accion": "levantar", "cara": "sospecha", "x": 2.75, "puerta": 0.15, "en": 2},
+       {"t": 6, "puerta": 0.4, "en": 4},
+       {"t": 12, "puerta": 0.65, "en": 4, "zoom": 1.6, "foco_x": 2.8, "foco_y": 1.8},
+       {"t": 18, "puerta": 0.95, "en": 4, "zoom": 1.0},
+       {"t": 24, "puerta": 1.5, "en": 3, "accion": "levantar_fuerte"},
+       {"t": 27.5, "accion": "caminar", "x": 6.0, "en": 3, "cara": "feliz", "sfx": "exito", "particulas": "estrellas"}
+     ]},
+    {"etiqueta": "Motivación", "color": "#e8b45a", "personaje": {"pelo": "corto", "color_pelo": "#7a4a22", "pantalon": "#4a3a22"},
+     "guion": [
+       {"t": 0, "accion": "levantar_fuerte", "cara": "feliz", "x": 2.75, "puerta": 0.55, "en": 2.5, "dice": "¡Yo puedo!"},
+       {"t": 5, "accion": "levantar", "cara": "nervioso", "puerta": 0.35, "en": 2},
+       {"t": 9, "accion": "jadear", "cara": "triste", "puerta": 0.0, "en": 0.4, "sfx": "golpe"},
+       {"t": 13, "accion": "arrodillado", "dice": "Mañana sigo..."},
+       {"t": 19, "accion": "tumbado", "cara": "dormido", "x": 2.0, "en": 0.6}
+     ]}
+  ]
+}

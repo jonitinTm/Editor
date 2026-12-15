@@ -1,0 +1,46 @@
+{
+  "titulo": "En mi ciudad LEER es ilegal",
+  "musica": "misterio",
+  "volumen_musica": 0.3,
+  "narrador": {"voz": "es_MX-ald-medium", "velocidad": 1.08, "tono": 0.95},
+  "personajes": {
+    "leo":   {"nombre": "Leo", "pelo": "despeinado", "color_pelo": "#3a2416", "camisa": "sudadera", "color_camisa": "#2f9e57", "pantalon": "#2c3e70",
+              "voz": {"voz": "es_MX-claude-high", "velocidad": 1.1, "tono": 1.08}},
+    "poli":  {"nombre": "Agente Ruiz", "pelo": "moño", "camisa": "policia", "color_camisa": "#4a5f86", "color2": "#141414", "pantalon": "#26355a", "zapatos": "#111111", "sombrero": "policia",
+              "voz": {"voz": "es_AR-daniela-high", "velocidad": 1.05}},
+    "abuela": {"nombre": "Abuela", "pelo": "moño", "color_pelo": "#d9d9d9", "camisa": "vestido", "color_camisa": "#c77dbb", "color2": "#ffffff", "pantalon": "#c77dbb", "zapatos": "#5a3b22", "accesorios": ["lentes"],
+              "voz": {"voz": "es_ES-sharvard-medium", "hablante": 1, "velocidad": 0.95}}
+  },
+  "escenas": [
+    {"lugar": "barrio", "hora": "dia",
+     "actores": {"leo": {"pos": [0, 0], "mira": 0}},
+     "props": [{"tipo": "cartel", "pos": [3.2, -0.6], "mira": -20, "texto": "PROHIBIDO LEER\nPOR ORDEN DEL ALCALDE", "ancho": 3.0, "alto": 1.7}],
+     "lineas": [
+       {"texto": "En mi ciudad, leer es **ilegal.**", "camara": {"plano": "cara", "de": "leo"}, "cara": {"leo": "shock"}, "fx": "zoom", "sfx": "boom"},
+       {"texto": "Si te pillan con un libro, vas directo a la cárcel.", "camara": {"plano": "medio", "de": "leo", "angulo": -25, "mov": "acercar"}, "cara": {"leo": "nervioso"}, "hacer": {"leo": {"mira": 40}}},
+       {"texto": "Y eso me pasó **a mí.**", "camara": {"plano": "cuerpo", "de": "leo", "angulo": 15}, "hacer": {"leo": {"objeto": "libro", "accion": "leer"}}, "cara": {"leo": "feliz"}}
+     ]},
+    {"lugar": "barrio", "hora": "dia",
+     "actores": {"leo": {"pos": [-1.2, 0], "mira": 90, "accion": "leer", "objeto": "libro", "cara": "feliz"},
+                 "poli": {"pos": [6, 0.4], "mira": -90}},
+     "props": [{"tipo": "patrulla", "pos": [14, 3.2], "a": [7.5, 3.2], "velocidad": 9, "mira": -90}],
+     "lineas": [
+       {"texto": "Estaba leyendo tranquilamente cuando...", "camara": {"plano": "lado", "de": "leo", "angulo": 180}, "sfx": "sirena"},
+       {"quien": "poli", "texto": "¡Alto ahí! ¿Eso es un **libro**?", "camara": {"plano": "contrapicado", "de": "poli"}, "hacer": {"poli": {"accion": "señalar", "mira": "leo"}}, "cara": {"poli": "enojado"}},
+       {"quien": "leo", "texto": "¿Esto? No, no... es un ++sándwich++.", "camara": {"plano": "cara", "de": "leo", "angulo": -25}, "hacer": {"leo": {"mira": "poli", "accion": "quieto"}}, "cara": {"leo": "nervioso"}, "sfx": "grillos"},
+       {"quien": "poli", "texto": "Los sándwiches no tienen páginas.", "camara": {"plano": "hombro", "de": "leo", "a": "poli"}, "cara": {"poli": "sospecha"}},
+       {"texto": "Así que hice lo único que podía hacer.", "camara": {"plano": "cara", "de": "leo", "angulo": -20, "mov": "acercar"}, "cara": {"leo": "presumido"}},
+       {"texto": "**¡Correr!**", "camara": {"plano": "amplio", "de": "leo", "angulo": 60}, "hacer": {"leo": {"accion": "correr_asustado", "a": [-25, 0.2]}, "poli": {"accion": "correr", "a": [-22, 0.5]}}, "fx": "temblor", "sfx": "whoosh", "duracion": 2.6}
+     ]},
+    {"lugar": "casa", "hora": "dia",
+     "actores": {"abuela": {"pos": [0.85, -3.75], "mira": 0, "accion": "sentado", "altura": 0.42}, "leo": {"pos": [5, 2], "mira": -120}},
+     "lineas": [
+       {"rotulo": "MÁS TARDE...", "duracion": 1.4, "sfx": "pop", "camara": {"plano": "amplio", "de": "abuela", "dist": 0.6}},
+       {"texto": "Llegué a casa de mi abuela sin aliento.", "camara": {"plano": "cuerpo", "de": "leo", "angulo": 10}, "hacer": {"leo": {"a": [-1.2, -1.6], "accion": "caminar", "despues": "jadear"}}, "cara": {"leo": "cansado"}},
+       {"quien": "abuela", "texto": "Tranquilo, hijo. Yo también tengo un secreto.", "camara": {"plano": "cara", "de": "abuela"}, "cara": {"abuela": "presumido"}, "hacer": {"abuela": {"mira": "leo"}}},
+       {"texto": "Debajo del sofá tenía... **cien libros.**", "camara": {"plano": "cara", "de": "leo", "angulo": 15}, "cara": {"leo": "shock"}, "fx": ["zoom", "flash"], "sfx": "boom"},
+       {"texto": "Y así empezó ##la rebelión## de los lectores.", "camara": {"plano": "dos", "de": "leo", "a": "abuela", "mov": "alejar"}, "hacer": {"leo": {"accion": "celebrar"}, "abuela": {"accion": "reir"}}, "sfx": "exito"},
+       {"texto": "Sígueme para la parte dos.", "camara": {"plano": "cara", "de": "leo", "angulo": 20}, "cara": {"leo": "feliz"}, "hacer": {"leo": {"accion": "saludar"}}, "fundido_salida": true}
+     ]}
+  ]
+}

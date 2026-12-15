@@ -1,0 +1,1037 @@
+"""Personajes de bloques (originales), caras, ropa, accesorios, escenarios y props."""
+import math, os, random
+from collections import defaultdict
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from engine import T, S, Rx, Ry, Rz, inst, hexcol, mesh_rbox, mesh_cyl, mesh_prism
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT = os.path.join(HERE, "..", "fuentes", "LilitaOne-Regular.ttf")
+FONT_SIGN = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
+if not os.path.exists(FONT_SIGN):
+    FONT_SIGN = FONT
+PI = math.pi
+
+# ============================================================ primitivas
+def _r(v):
+    return tuple(round(float(x), 3) for x in v)
+
+def cube(R, out, M, size, col, edge=1.0, **kw):
+    size = np.asarray(size, float)
+    key = R.mesh("cube", lambda: mesh_rbox(1, 1, 1, 0))
+    out[key].append(inst(M @ S(*size), col, half=size / 2, scl=size, edge=edge, **kw))
+
+def rbox(R, out, M, dims, r, col, **kw):
+    dims = _r(dims)
+    r = _r(r if isinstance(r, (tuple, list)) else (r, r, r))
+    rm = max(r)
+    k = 1 if rm < 0.025 else (2 if rm < 0.06 else (3 if rm < 0.2 else 4))
+    key = R.mesh(("rb", dims, r, k), lambda: mesh_rbox(*dims, *r, k=k))
+    out[key].append(inst(M, col, half=np.array(dims) / 2, **kw))
+
+def cyl(R, out, M, r1, r2, h, col, seg=24, **kw):
+    key = R.mesh(("cy", _r((r1, r2, h)), seg), lambda: mesh_cyl(r1, r2, h, seg))
+    rr = max(r1, r2)
+    out[key].append(inst(M, col, half=(rr, h / 2, rr), **kw))
+
+def prism(R, out, M, dims, col, **kw):
+    dims = _r(dims)
+    key = R.mesh(("pr", dims), lambda: mesh_prism(*dims))
+    out[key].append(inst(M, col, half=np.array(dims) / 2, **kw))
+
+def merge(*ds):
+    o = defaultdict(list)
+    for d in ds:
+        for k, v in d.items():
+            o[k].extend(v)
+    return o
+
+# ============================================================ texturas 2D
+def _font(sz, path=FONT):
+    return ImageFont.truetype(path, sz)
+
+def _ell(d, cx, cy, rx, ry, **kw):
+    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], **kw)
+
+def face_img(expr="normal", talk=0, blink=False, extras=()):
+    """Cara en 1024x1024 (transparente). talk: 0 cerrada, 1 abierta."""
+    N = 1024
+    im = Image.new("RGBA", (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    K = (18, 18, 18, 255); W_ = (255, 255, 255, 255); RED = (225, 45, 40, 255); TONG = (255, 120, 120, 255)
+    ex, ey, sep = 512, 470, 118
+    lw = 16
+    big_eyes = expr in ("shock", "miedo", "asustado")
+    closed = blink and expr not in ("shock", "miedo", "amor", "muerto")
+
+    def eye_default(cx, lid=0.0, look=(0, 0)):
+        if closed:
+            d.arc([cx - 46, ey - 20, cx + 46, ey + 40], 200, 340, fill=K, width=lw); return
+        _ell(d, cx + look[0], ey + look[1], 34, 58, fill=K)
+        _ell(d, cx + 12 + look[0], ey - 24 + look[1], 11, 14, fill=W_)
+        if lid > 0:   # párpado (ojos entrecerrados)
+            d.rectangle([cx - 60, ey - 80, cx + 60, ey - 58 + 116 * lid], fill=(0, 0, 0, 0))
+            d.line([cx - 48, ey - 58 + 116 * lid, cx + 48, ey - 58 + 116 * lid], fill=K, width=lw)
+
+    def eye_big(cx, pupil=22):
+        if closed:
+            d.line([cx - 55, ey, cx + 55, ey], fill=K, width=lw); return
+        _ell(d, cx, ey - 5, 82, 92, fill=W_, outline=K, width=lw)
+        _ell(d, cx, ey - 5, pupil, pupil, fill=K)
+
+    def heart(cx, cy, s, col):
+        d.polygon([(cx, cy + s), (cx - s * 1.05, cy - s * 0.1), (cx - s * 0.6, cy - s * 0.75), (cx, cy - s * 0.35),
+                   (cx + s * 0.6, cy - s * 0.75), (cx + s * 1.05, cy - s * 0.1)], fill=col)
+        _ell(d, cx - s * 0.5, cy - s * 0.35, s * 0.55, s * 0.5, fill=col)
+        _ell(d, cx + s * 0.5, cy - s * 0.35, s * 0.55, s * 0.5, fill=col)
+
+    # ---- ojos y cejas
+    L, Rr = ex - sep, ex + sep
+    if expr in ("risa", "celebrar"):
+        for cx in (L, Rr):
+            d.line([cx - 50, ey + 20, cx, ey - 30, cx + 50, ey + 20], fill=K, width=lw + 4, joint="curve")
+    elif expr in ("llorar", "dormido"):
+        for cx in (L, Rr):
+            d.arc([cx - 50, ey - 40, cx + 50, ey + 30], 20, 160, fill=K, width=lw)
+        if expr == "llorar":
+            for cx in (L, Rr):
+                d.rounded_rectangle([cx - 22, ey + 10, cx + 22, ey + 300], 20, fill=(90, 170, 255, 230))
+    elif expr == "muerto":
+        for cx in (L, Rr):
+            d.line([cx - 45, ey - 45, cx + 45, ey + 45], fill=K, width=lw + 4)
+            d.line([cx - 45, ey + 45, cx + 45, ey - 45], fill=K, width=lw + 4)
+    elif expr == "amor":
+        for cx in (L, Rr):
+            heart(cx, ey + 5, 62, (235, 40, 70, 255))
+    elif big_eyes:
+        eye_big(L); eye_big(Rr)
+        if expr == "miedo":
+            d.line([L - 70, ey - 125, L + 40, ey - 150], fill=K, width=lw)
+            d.line([Rr + 70, ey - 125, Rr - 40, ey - 150], fill=K, width=lw)
+    elif expr in ("sospecha", "presumido"):
+        eye_default(L, 0.45); eye_default(Rr, 0.45)
+    elif expr == "pensativo":
+        eye_default(L, look=(18, -22)); eye_default(Rr, look=(18, -22))
+    else:
+        eye_default(L); eye_default(Rr)
+    if expr in ("enojado",):
+        d.line([L - 60, ey - 120, L + 50, ey - 75], fill=K, width=lw + 8)
+        d.line([Rr + 60, ey - 120, Rr - 50, ey - 75], fill=K, width=lw + 8)
+    if expr in ("triste", "nervioso"):
+        d.line([L - 55, ey - 85, L + 45, ey - 115], fill=K, width=lw)
+        d.line([Rr + 55, ey - 85, Rr - 45, ey - 115], fill=K, width=lw)
+    if expr == "sospecha":
+        d.line([L - 55, ey - 100, L + 50, ey - 95], fill=K, width=lw)
+        d.line([Rr + 55, ey - 120, Rr - 50, ey - 95], fill=K, width=lw)
+    if expr == "nervioso":
+        d.polygon([(Rr + 150, ey - 150), (Rr + 120, ey - 60), (Rr + 180, ey - 60)], fill=(110, 190, 255, 255))
+        _ell(d, Rr + 150, ey - 60, 30, 30, fill=(110, 190, 255, 255))
+    if expr == "amor":
+        for cx in (L - 40, Rr + 40):
+            _ell(d, cx, ey + 120, 60, 30, fill=(255, 120, 140, 120))
+
+    # ---- boca
+    my = 690
+    def open_mouth(w=120, h=110, y=my):
+        d.chord([ex - w, y - h, ex + w, y + h], 0, 180, fill=RED, outline=K, width=lw)
+        d.chord([ex - w * 0.55, y + h * 0.25, ex + w * 0.55, y + h * 0.95], 180, 360, fill=TONG)
+        d.chord([ex - w, y - h, ex + w, y + h], 0, 180, outline=K, width=lw)
+        d.line([ex - w, y, ex + w, y], fill=K, width=lw)
+    if expr in ("shock", "miedo", "asustado"):
+        h = 120 if talk else 100
+        _ell(d, ex, my + 20, 78, h, fill=RED, outline=K, width=lw)
+        _ell(d, ex, my + 20 + h * 0.55, 45, h * 0.3, fill=TONG)
+        _ell(d, ex, my + 20, 78, h, outline=K, width=lw)
+    elif expr in ("risa", "celebrar"):
+        open_mouth(150, 150 if talk else 130, my - 40)
+    elif talk:
+        if expr in ("triste", "llorar", "enojado"):
+            w, h = 95, 70
+            d.chord([ex - w, my - h + 30, ex + w, my + h + 30], 180, 360, fill=RED, outline=K, width=lw)
+            d.line([ex - w, my + 30, ex + w, my + 30], fill=K, width=lw)
+            if expr == "enojado":
+                d.rectangle([ex - w + 20, my - 15, ex + w - 20, my + 10], fill=W_)
+        else:
+            open_mouth(105, 85)
+    else:
+        if expr in ("feliz", "amor"):
+            d.arc([ex - 140, my - 170, ex + 140, my + 60], 25, 155, fill=K, width=lw + 4)
+        elif expr in ("triste", "llorar"):
+            d.arc([ex - 110, my - 10, ex + 110, my + 120], 205, 335, fill=K, width=lw + 2)
+        elif expr == "enojado":
+            d.rounded_rectangle([ex - 100, my - 30, ex + 100, my + 30], 12, fill=W_, outline=K, width=lw)
+            for x in (-50, 0, 50):
+                d.line([ex + x, my - 30, ex + x, my + 30], fill=K, width=8)
+        elif expr in ("sospecha", "pensativo"):
+            d.line([ex - 50, my + 10, ex + 70, my - 5], fill=K, width=lw + 2)
+        elif expr == "presumido":
+            d.arc([ex - 30, my - 120, ex + 160, my + 30], 30, 120, fill=K, width=lw + 4)
+        elif expr in ("nervioso", "muerto"):
+            pts = [(ex - 100 + i * 25, my + (14 if i % 2 else -14)) for i in range(9)]
+            d.line(pts, fill=K, width=lw, joint="curve")
+        elif expr == "dormido":
+            _ell(d, ex, my, 26, 30, outline=K, width=lw)
+        else:  # normal
+            d.arc([ex - 110, my - 120, ex + 110, my + 40], 30, 150, fill=K, width=lw + 2)
+
+    # ---- extras
+    if "lentes" in extras:
+        for cx in (L, Rr):
+            d.rounded_rectangle([cx - 92, ey - 80, cx + 92, ey + 70], 34, outline=K, width=22)
+        d.line([L + 92, ey - 20, Rr - 92, ey - 20], fill=K, width=20)
+    if "bigote" in extras:
+        d.chord([ex - 150, my - 140, ex, my - 30], 180, 360, fill=(60, 35, 20, 255))
+        d.chord([ex, my - 140, ex + 150, my - 30], 180, 360, fill=(60, 35, 20, 255))
+    if "mascara" in extras:
+        d.rounded_rectangle([L - 160, ey - 110, Rr + 160, ey + 90], 60, fill=(20, 20, 25, 255))
+        for cx in (L, Rr):
+            _ell(d, cx, ey - 5, 60, 48, fill=(0, 0, 0, 0))
+        im2 = Image.new("RGBA", (N, N), (0, 0, 0, 0)); d2 = ImageDraw.Draw(im2)
+        d2.rounded_rectangle([L - 160, ey - 110, Rr + 160, ey + 90], 60, fill=(20, 20, 25, 255))
+        for cx in (L, Rr):
+            _ell(d2, cx, ey - 5, 62, 50, fill=(0, 0, 0, 0))
+        tmp = Image.new("RGBA", (N, N), (0, 0, 0, 0)); td = ImageDraw.Draw(tmp)
+        face2 = im.copy()
+        im = Image.alpha_composite(face2, im2)
+        # volver a dibujar ojos sobre la máscara
+        d = ImageDraw.Draw(im)
+        if not closed:
+            for cx in (L, Rr):
+                _ell(d, cx, ey, 30, 46, fill=W_); _ell(d, cx, ey, 16, 24, fill=K)
+    if "pecas" in extras:
+        for cx in (L, Rr):
+            for i in range(4):
+                _ell(d, cx + (i - 1.5) * 28, ey + 120 + (i % 2) * 14, 8, 8, fill=(170, 100, 60, 200))
+    return im
+
+def shirt_img(style, col, col2, skin):
+    """Textura frontal del torso (1024x1024). Base del torso = color de camisa."""
+    N = 1024
+    im = Image.new("RGBA", (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    c = tuple(int(v * 255) for v in hexcol(col)); c2 = tuple(int(v * 255) for v in hexcol(col2))
+    sk = tuple(int(v * 255) for v in hexcol(skin))
+    dark = tuple(int(v * 0.72) for v in c) + (255,)
+    fold = (0, 0, 0, 38)
+    # pliegues suaves
+    for x0, x1 in ((300, 360), (660, 720)):
+        d.line([(x0, 700), (x1, 1010)], fill=fold, width=10)
+    if style in ("camiseta", "rayas", "deporte"):
+        d.chord([400, -110, 624, 120], 0, 180, fill=sk + (255,))
+        d.arc([392, -118, 632, 128], 0, 180, fill=dark, width=18)
+        if style == "rayas":
+            for y in range(170, 1000, 150):
+                d.rectangle([0, y, N, y + 60], fill=c2 + (255,))
+        if style == "deporte":
+            f = _font(380)
+            d.text((512, 560), "7", font=f, fill=c2 + (255,), anchor="mm", stroke_width=14, stroke_fill=(255, 255, 255, 255))
+    elif style == "sudadera":
+        d.polygon([(330, 0), (694, 0), (512, 230)], fill=dark)
+        d.polygon([(380, 0), (644, 0), (512, 160)], fill=sk + (255,))
+        d.line([(470, 200), (455, 470)], fill=(245, 245, 245, 255), width=16)
+        d.line([(554, 200), (569, 470)], fill=(245, 245, 245, 255), width=16)
+        d.rounded_rectangle([250, 640, 774, 960], 40, fill=tuple(int(v * 0.9) for v in c) + (255,), outline=dark, width=12)
+        d.line([(512, 640), (512, 960)], fill=dark, width=6)
+    elif style == "camisa":
+        d.polygon([(420, 0), (604, 0), (512, 170)], fill=sk + (255,))
+        d.polygon([(330, 0), (480, 0), (512, 170), (400, 210)], fill=tuple(min(255, int(v * 1.1)) for v in c) + (255,), outline=dark)
+        d.polygon([(694, 0), (544, 0), (512, 170), (624, 210)], fill=tuple(min(255, int(v * 1.1)) for v in c) + (255,), outline=dark)
+        for y in range(260, 1000, 150):
+            _ell(d, 512, y, 16, 16, fill=dark)
+        d.line([(512, 170), (512, 1024)], fill=dark, width=6)
+        d.rectangle([600, 300, 760, 440], outline=dark, width=8)
+    elif style in ("traje", "policia"):
+        shirt = (245, 245, 245, 255) if style == "traje" else tuple(int(v * 1.15) for v in c) + (255,)
+        d.polygon([(380, 0), (644, 0), (512, 560)], fill=shirt)
+        d.polygon([(470, 40), (554, 40), (540, 110), (484, 110)], fill=c2 + (255,))
+        d.polygon([(484, 110), (540, 110), (566, 470), (512, 540), (458, 470)], fill=c2 + (255,))
+        lap = tuple(int(v * 0.85) for v in c) + (255,)
+        d.polygon([(380, 0), (512, 560), (420, 420), (300, 120)], fill=lap)
+        d.polygon([(644, 0), (512, 560), (604, 420), (724, 120)], fill=lap)
+        for y in (650, 820):
+            _ell(d, 512, y, 18, 18, fill=(30, 30, 30, 255))
+        if style == "policia":
+            d.polygon([(700, 300), (790, 300), (800, 380), (745, 430), (690, 380)], fill=(240, 200, 60, 255), outline=(150, 110, 20, 255))
+            _ell(d, 745, 360, 20, 20, outline=(150, 110, 20, 255), width=6)
+            d.rectangle([230, 330, 360, 430], outline=lap, width=10)
+    elif style == "vestido":
+        d.chord([400, -110, 624, 120], 0, 180, fill=sk + (255,))
+        d.rectangle([0, 820, N, 880], fill=c2 + (255,))
+        for (x, y) in ((260, 400), (760, 300), (500, 620), (300, 760), (720, 700)):
+            _ell(d, x, y, 34, 34, fill=c2 + (200,))
+    elif style == "delantal":
+        d.chord([400, -110, 624, 120], 0, 180, fill=sk + (255,))
+        d.rounded_rectangle([280, 250, 744, 1024], 40, fill=(250, 250, 250, 255), outline=(200, 200, 200, 255), width=8)
+        d.rectangle([380, 600, 644, 760], outline=(200, 200, 200, 255), width=8)
+    elif style == "doctor":
+        d.polygon([(400, 0), (624, 0), (512, 380)], fill=c2 + (255,))
+        d.line([(512, 380), (512, 1024)], fill=(200, 200, 200, 255), width=8)
+        d.rectangle([640, 330, 780, 470], outline=(200, 200, 200, 255), width=8)
+        d.line([(380, 120), (330, 520)], fill=(40, 40, 40, 255), width=14)
+        d.line([(644, 120), (690, 520)], fill=(40, 40, 40, 255), width=14)
+        _ell(d, 690, 545, 34, 34, fill=(160, 160, 170, 255))
+    return im
+
+def sign_img(text, w, h, bg="#f4f4f0", fg="#151515", border="#1a1a1a", font=None, emissive=False):
+    """Cartel con texto ajustado automáticamente (aspecto w:h)."""
+    Wp = 1024; Hp = max(64, int(1024 * h / w))
+    im = Image.new("RGBA", (Wp, Hp), hexcol_255(bg) + (255,)); d = ImageDraw.Draw(im)
+    bw = max(10, int(min(Wp, Hp) * 0.04))
+    if border:
+        d.rectangle([bw // 2, bw // 2, Wp - bw // 2, Hp - bw // 2], outline=hexcol_255(border) + (255,), width=bw)
+    lines = text.upper().split("\n")
+    # encuentra tamaño que cabe
+    best = None
+    for sz in range(int(Hp * 0.6), 12, -4):
+        f = _font(sz, font or FONT_SIGN)
+        wrapped = []
+        for ln in lines:
+            words = ln.split(); cur = ""
+            for wd in words:
+                tst = (cur + " " + wd).strip()
+                if d.textlength(tst, font=f) <= Wp * 0.86: cur = tst
+                else:
+                    if cur: wrapped.append(cur)
+                    cur = wd
+            wrapped.append(cur)
+        lh = sz * 1.12
+        if all(d.textlength(x, font=f) <= Wp * 0.88 for x in wrapped) and lh * len(wrapped) <= Hp * 0.8:
+            best = (f, wrapped, lh); break
+    if best:
+        f, wrapped, lh = best
+        y0 = Hp / 2 - lh * len(wrapped) / 2 + lh / 2
+        for i, ln in enumerate(wrapped):
+            d.text((Wp / 2, y0 + i * lh), ln, font=f, fill=hexcol_255(fg) + (255,), anchor="mm")
+    return im
+
+def hexcol_255(c):
+    return tuple(int(round(v * 255)) for v in hexcol(c))
+
+# ============================================================ personaje
+EXPR_ALIAS = {"cansado": "triste", "sorprendido": "shock", "sorpresa": "shock", "contento": "feliz", "alegre": "feliz",
+              "asustado": "miedo", "furioso": "enojado", "enfadado": "enojado", "llorando": "llorar", "riendo": "risa",
+              "enamorado": "amor", "confundido": "pensativo", "pensando": "pensativo", "malvado": "presumido",
+              "serio": "sospecha", "dormida": "dormido", "muerta": "muerto"}
+
+SKINS = {"clara": "#f3d2b3", "media": "#d9a37a", "morena": "#8d5a3b", "oscura": "#5b3a29", "amarilla": "#f5cd30"}
+
+DEFAULT = dict(nombre="", piel="clara", pelo="despeinado", color_pelo="#3a2416", camisa="camiseta",
+               color_camisa="#2f9e57", color2="#1f2f6b", pantalon="#2c3e70", zapatos="#f0f0f0",
+               sombrero=None, color_sombrero=None, accesorios=[], mangas="cortas", escala=1.0)
+
+class Character:
+    # dimensiones (metros)
+    HEAD = (0.62, 0.6, 0.6)
+    TORSO = (0.92, 0.86, 0.46)
+    ARM_W, ARM_D = 0.36, 0.42
+    LEG_W, LEG_D = 0.42, 0.44
+    HIP_Y = 0.92
+
+    def __init__(self, cid, spec):
+        s = dict(DEFAULT); s.update(spec or {})
+        self.id = cid; self.s = s
+        self.nombre = s["nombre"] or cid
+        skin = s["piel"]; self.skin = SKINS.get(skin, skin)
+        self.scale = float(s.get("escala", 1.0))
+        rng = random.Random(hash(cid) & 0xffff)
+        self.hair_var = [(rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2)) for _ in range(8)]
+        self.blink_off = rng.uniform(0, 3)
+
+    def face_layer(self, R, expr, talk, blink):
+        expr = EXPR_ALIAS.get(expr, expr)
+        ex = tuple(a for a in self.s["accesorios"] if a in ("lentes", "bigote", "mascara", "pecas"))
+        key = ("face", expr, int(talk), bool(blink), ex)
+        return R.layer(key, lambda: face_img(expr, talk, blink, ex))
+
+    def shirt_layer(self, R):
+        st = self.s["camisa"]
+        key = ("shirt", st, self.s["color_camisa"], self.s["color2"], self.skin)
+        return R.layer(key, lambda: shirt_img(st, self.s["color_camisa"], self.s["color2"], self.skin))
+
+    # ---------------------------------------------------------------
+    def build(self, R, out, root, pose, expr, talk, t):
+        """root: matriz 4x4 en los pies. pose: dict de ángulos (radianes)."""
+        s = self.s; P = pose.get
+        sc = self.scale
+        root = root @ S(sc, sc, sc) if sc != 1.0 else root
+        skin, shirt, pants, shoes = self.skin, s["color_camisa"], s["pantalon"], s["zapatos"]
+        long_sleeves = s["mangas"] == "largas" or s["camisa"] in ("sudadera", "traje", "policia", "doctor")
+        fab = dict(pat="tela", spec=0.12, shin=20)
+        base = root @ T(0, P("bob", 0.0), 0)
+        # --- piernas
+        for side, sx in (("l", 1), ("r", -1)):
+            hip = base @ T(sx * 0.23, self.HIP_Y, 0) @ Rx(-P("hip_" + side, 0.0)) @ Rz(sx * P("hipz_" + side, 0.0))
+            rbox(R, out, hip @ T(0, -0.23, 0), (self.LEG_W, 0.5, self.LEG_D), 0.07, pants, **fab)
+            knee = hip @ T(0, -0.46, 0) @ Rx(P("knee_" + side, 0.0))
+            rbox(R, out, knee @ T(0, -0.2, 0), (self.LEG_W * 0.97, 0.42, self.LEG_D * 0.97), 0.07, pants, **fab)
+            rbox(R, out, knee @ T(0, -0.39, 0.05), (self.LEG_W * 1.02, 0.14, self.LEG_D * 1.2), 0.06, shoes, spec=0.3)
+        # --- torso
+        tor = base @ T(0, self.HIP_Y, 0) @ Ry(P("twist", 0.0)) @ Rx(P("lean", 0.0)) @ Rz(P("sway", 0.0))
+        tl = self.shirt_layer(R)
+        rbox(R, out, tor @ T(0, self.TORSO[1] / 2, 0), self.TORSO, (0.1, 0.08, 0.1), shirt, tex=tl, **fab)
+        if s["camisa"] == "vestido":   # falda
+            cyl(R, out, tor @ T(0, -0.12, 0), 0.62, 0.48, 0.42, shirt, seg=20, **fab)
+        if s["camisa"] == "sudadera":  # capucha en la espalda
+            rbox(R, out, tor @ T(0, 0.8, -0.3), (0.6, 0.3, 0.2), 0.08, shirt, **fab)
+        if "mochila" in s["accesorios"]:
+            rbox(R, out, tor @ T(0, 0.45, -0.36), (0.7, 0.62, 0.28), 0.08, s.get("color_mochila", "#d94040"), **fab)
+        # --- brazos
+        for side, sx in (("l", 1), ("r", -1)):
+            sh = tor @ T(sx * (self.TORSO[0] / 2 + self.ARM_W / 2 + 0.01), self.TORSO[1] - 0.08, 0) \
+                 @ Rz(sx * P("shz_" + side, 0.06)) @ Rx(-P("sh_" + side, 0.0)) @ Ry(sx * P("shy_" + side, 0.0))
+            rbox(R, out, sh @ T(0, -0.2, 0), (self.ARM_W, 0.46, self.ARM_D), 0.07, shirt, **fab)
+            el = sh @ T(0, -0.42, 0) @ Rx(-P("el_" + side, 0.0))
+            if long_sleeves:
+                rbox(R, out, el @ T(0, -0.15, 0), (self.ARM_W * 0.97, 0.32, self.ARM_D * 0.97), 0.07, shirt, **fab)
+                rbox(R, out, el @ T(0, -0.36, 0), (self.ARM_W * 0.9, 0.14, self.ARM_D * 0.85), 0.06, skin, spec=0.2)
+            else:
+                rbox(R, out, el @ T(0, -0.2, 0), (self.ARM_W * 0.95, 0.44, self.ARM_D * 0.92), 0.07, skin, spec=0.2)
+            if side == "r" and P("hold"):
+                self._held(R, out, el @ T(0, -0.44, 0.08), P("hold"), t)
+        # --- cabeza
+        neck = tor @ T(0, self.TORSO[1], 0) @ Ry(P("head_y", 0.0)) @ Rx(P("head_x", 0.0)) @ Rz(P("head_z", 0.0))
+        head = neck @ T(0, 0.31, 0)
+        blink = ((t + self.blink_off) % 3.3) < 0.12
+        fl = self.face_layer(R, expr, talk, blink)
+        rbox(R, out, head, self.HEAD, (0.25, 0.12, 0.25), skin, tex=fl, spec=0.22, shin=30)
+        self._hair(R, out, head, s["pelo"], s["color_pelo"])
+        if s["sombrero"]:
+            self._hat(R, out, head, s["sombrero"], s.get("color_sombrero"))
+
+    def _hair(self, R, out, H, style, col):
+        if style in (None, "calvo", "ninguno"):
+            return
+        hp = dict(pat="tela", spec=0.18, shin=25)
+        c2 = tuple(min(1, v * 1.25 + 0.03) for v in hexcol(col))
+        v = self.hair_var
+        hat = self.s["sombrero"] in ("gorra", "policia", "chef", "casco")
+        if style == "afro":
+            rbox(R, out, H @ T(0, 0.28, -0.08), (0.9, 0.5, 0.82), (0.25, 0.22, 0.25), col, pat="rizos")
+            rbox(R, out, H @ T(0, 0.04, -0.24), (0.84, 0.55, 0.42), (0.22, 0.2, 0.18), col, pat="rizos")
+            return
+        # casquete
+        if not hat:
+            rbox(R, out, H @ T(0, 0.23, -0.02), (0.68, 0.24, 0.66), (0.14, 0.1, 0.14), col, **hp)
+        rbox(R, out, H @ T(0, 0.04, -0.23), (0.68, 0.48, 0.22), (0.1, 0.1, 0.09), col, **hp)
+        for sx in (1, -1):
+            rbox(R, out, H @ T(sx * 0.32, 0.1, -0.04), (0.08, 0.32, 0.44), 0.035, col, **hp)
+        if style == "rapado":
+            return
+        if style in ("despeinado", "corto", "punta", "moño", "coletas", "largo") and not hat:
+            n = 4 if style == "despeinado" else 3
+            for i in range(n):
+                x = -0.22 + i * (0.44 / (n - 1))
+                a, b = v[i]
+                rbox(R, out, H @ T(x, 0.21, 0.25) @ Rz(a) @ Rx(0.35 + b), (0.24, 0.17, 0.15), 0.06,
+                     col if i % 2 else c2, **hp)
+        if style == "despeinado" and not hat:
+            for i in range(4):
+                a, b = v[4 + i]
+                rbox(R, out, H @ T(-0.18 + i * 0.12, 0.33, -0.02 - 0.06 * (i % 2)) @ Rz(a * 1.4) @ Rx(b * 2),
+                     (0.24, 0.16, 0.3), 0.07, c2 if i % 2 else col, **hp)
+        if style == "punta" and not hat:
+            for i in range(5):
+                ang = (i - 2) * 0.35
+                cyl(R, out, H @ T((i - 2) * 0.12, 0.38, -0.05) @ Rz(-ang) @ Rx(-0.3), 0.11, 0.0, 0.32, col, seg=8, **hp)
+        if style == "largo":
+            rbox(R, out, H @ T(0, -0.22, -0.24), (0.7, 0.62, 0.2), 0.08, col, **hp)
+            for sx in (1, -1):
+                rbox(R, out, H @ T(sx * 0.33, -0.12, 0.02), (0.1, 0.62, 0.34), 0.04, col, **hp)
+        if style == "moño":
+            rbox(R, out, H @ T(0, 0.3, -0.3), (0.3, 0.3, 0.3), 0.14, col, **hp)
+        if style == "coletas":
+            for sx in (1, -1):
+                rbox(R, out, H @ T(sx * 0.42, -0.02, -0.12) @ Rz(sx * 0.25), (0.18, 0.42, 0.18), 0.08, col, **hp)
+
+    def _hat(self, R, out, H, kind, col):
+        if kind == "gorra":
+            c = col or "#d33b3b"
+            rbox(R, out, H @ T(0, 0.27, -0.01), (0.68, 0.22, 0.66), (0.16, 0.1, 0.16), c, pat="tela")
+            rbox(R, out, H @ T(0, 0.2, 0.4) @ Rx(0.08), (0.5, 0.04, 0.32), 0.02, c)
+        elif kind == "policia":
+            c = col or "#26355a"
+            cyl(R, out, H @ T(0, 0.29, 0), 0.34, 0.35, 0.14, "#15192a", seg=28)
+            rbox(R, out, H @ T(0, 0.42, -0.02) @ Rx(-0.06), (0.82, 0.14, 0.8), 0.07, c, pat="tela")
+            rbox(R, out, H @ T(0, 0.23, 0.38) @ Rx(0.12), (0.52, 0.04, 0.26), 0.02, "#111111", spec=0.6)
+            rbox(R, out, H @ T(0, 0.38, 0.38), (0.13, 0.15, 0.03), 0.02, "#f0c23a", spec=0.8, shin=60)
+        elif kind == "chef":
+            cyl(R, out, H @ T(0, 0.33, 0), 0.32, 0.33, 0.16, "#fafafa", seg=28, pat="tela")
+            rbox(R, out, H @ T(0, 0.56, 0), (0.74, 0.38, 0.72), (0.3, 0.17, 0.3), "#ffffff", pat="tela")
+        elif kind == "corona":
+            g = col or "#f2c230"
+            cyl(R, out, H @ T(0, 0.38, 0), 0.3, 0.3, 0.14, g, seg=28, spec=0.9, shin=70)
+            for i in range(6):
+                a = i * PI / 3
+                cyl(R, out, H @ T(math.sin(a) * 0.27, 0.52, math.cos(a) * 0.27), 0.07, 0.0, 0.16, g, seg=8, spec=0.9, shin=70)
+        elif kind == "casco":
+            c = col or "#f2c21b"
+            rbox(R, out, H @ T(0, 0.3, 0), (0.72, 0.3, 0.72), (0.3, 0.2, 0.3), c, spec=0.5)
+            rbox(R, out, H @ T(0, 0.18, 0.08), (0.84, 0.04, 0.84), 0.02, c)
+        elif kind == "capucha":
+            c = col or self.s["color_camisa"]
+            rbox(R, out, H @ T(0, 0.08, -0.06), (0.78, 0.76, 0.72), (0.3, 0.22, 0.3), c, pat="tela")
+
+    def _held(self, R, out, M, item, t):
+        if item == "celular":
+            rbox(R, out, M @ Rx(-0.4), (0.14, 0.26, 0.03), 0.015, "#151515", spec=0.8)
+            rbox(R, out, M @ Rx(-0.4) @ T(0, 0, 0.017), (0.12, 0.22, 0.003), 0.0, "#4fa3ff", emis=0.8)
+        elif item == "libro":
+            rbox(R, out, M @ T(0, -0.05, 0.05), (0.06, 0.36, 0.28), 0.01, "#b03a2e")
+        elif item == "dinero":
+            for i in range(3):
+                rbox(R, out, M @ T(0, -0.02 + i * 0.03, 0.08) @ Ry(i * 0.2), (0.3, 0.025, 0.16), 0.004, "#4caf50")
+        elif item == "helado":
+            cyl(R, out, M @ T(0, 0.08, 0.06) @ Rx(PI), 0.07, 0.0, 0.22, "#d99a4e", seg=12)
+            rbox(R, out, M @ T(0, 0.22, 0.06), (0.17, 0.17, 0.17), 0.08, "#ff9ec7")
+        elif item == "pizza":
+            rbox(R, out, M @ T(0, 0.02, 0.15), (0.5, 0.06, 0.5), 0.02, "#e0c08a")
+        elif item == "taza":
+            cyl(R, out, M @ T(0, 0.05, 0.08), 0.08, 0.08, 0.18, "#f5f5f5", seg=16)
+        elif item == "linterna":
+            cyl(R, out, M @ T(0, 0, 0.1) @ Rx(PI / 2), 0.05, 0.07, 0.3, "#333333", seg=12)
+        elif item == "bolsa":
+            rbox(R, out, M @ T(0, -0.2, 0.05), (0.36, 0.4, 0.2), 0.03, "#c9a26b")
+
+# ============================================================ animación
+def _sw(t, f, a):
+    return math.sin(t * f * 2 * PI) * a
+
+ACTION_FACE = {"sorpresa": "shock", "asustado": "miedo", "correr_asustado": "miedo", "llorar": "llorar",
+               "reir": "risa", "enojado": "enojado", "celebrar": "celebrar", "dormir": "dormido",
+               "pensar": "pensativo", "bailar": "feliz", "tumbado": "muerto", "levantar": "enojado",
+               "levantar_fuerte": "enojado", "empujar": "enojado", "golpear": "enojado", "jadear": "triste"}
+
+def pose_for(action, t, at, speaking=False, amp=0.0):
+    """Devuelve (pose, offset_y). t: tiempo global, at: tiempo desde que empezó la acción."""
+    p = {}
+    br = math.sin(t * 2.2) * 0.012
+    p["bob"] = br
+    p["shz_l"] = p["shz_r"] = 0.07 + math.sin(t * 2.2) * 0.02
+    if action in ("caminar", "correr", "correr_asustado"):
+        run = action != "caminar"
+        f = 1.5 if run else 0.95
+        a = 0.85 if run else 0.5
+        ph = at * f * 2 * PI
+        s = math.sin(ph)
+        p["hip_l"] = s * a; p["hip_r"] = -s * a
+        p["knee_l"] = max(0, -math.cos(ph)) * a * 1.3 + 0.1
+        p["knee_r"] = max(0, math.cos(ph)) * a * 1.3 + 0.1
+        p["sh_l"] = -s * a * 0.9; p["sh_r"] = s * a * 0.9
+        p["el_l"] = p["el_r"] = 0.35 if not run else 1.2
+        p["bob"] = abs(math.cos(ph)) * (0.08 if run else 0.04)
+        p["lean"] = 0.18 if run else 0.03
+        p["twist"] = s * 0.08
+        if action == "correr_asustado":
+            p["sh_l"] = p["sh_r"] = 2.8 + _sw(at, 3, 0.25); p["shz_l"] = p["shz_r"] = 0.35
+            p["el_l"] = p["el_r"] = 0.2
+    elif action == "saludar":
+        p["sh_r"] = 0.3; p["shz_r"] = 2.6; p["el_r"] = 0.3 + _sw(at, 1.6, 0.45)
+        p["head_z"] = 0.06
+    elif action == "saltar":
+        ph = (at * 1.3) % 1.0
+        h = 4 * ph * (1 - ph)
+        p["bob"] = h * 0.9
+        p["sh_l"] = p["sh_r"] = 0.4 + h * 2.2; p["shz_l"] = p["shz_r"] = 0.3
+        p["hip_l"] = p["hip_r"] = 0.3 * h; p["knee_l"] = p["knee_r"] = 0.6 * (1 - h)
+    elif action == "bailar":
+        s = math.sin(at * 2 * PI * 1.1)
+        p["sh_l"] = 1.5 + s * 1.0; p["sh_r"] = 1.5 - s * 1.0
+        p["shz_l"] = p["shz_r"] = 0.5; p["el_l"] = p["el_r"] = 0.9
+        p["sway"] = s * 0.12; p["head_z"] = -s * 0.15; p["bob"] = abs(s) * 0.12
+        p["hip_l"] = max(0, s) * 0.5; p["knee_l"] = max(0, s) * 0.8
+        p["hip_r"] = max(0, -s) * 0.5; p["knee_r"] = max(0, -s) * 0.8
+    elif action == "sorpresa":
+        k = min(1, at * 6)
+        p["sh_l"] = p["sh_r"] = 0.8 * k; p["shz_l"] = p["shz_r"] = 1.3 * k
+        p["el_l"] = p["el_r"] = 1.3 * k; p["lean"] = -0.12 * k; p["head_x"] = -0.12 * k
+        p["bob"] = 0.06 * math.exp(-at * 5) * math.sin(at * 30)
+    elif action in ("asustado",):
+        sh = _sw(at, 9, 0.03)
+        p["sh_l"] = p["sh_r"] = 1.2; p["el_l"] = p["el_r"] = 2.0; p["shz_l"] = p["shz_r"] = 0.25
+        p["lean"] = 0.15; p["sway"] = sh; p["knee_l"] = p["knee_r"] = 0.25; p["hip_l"] = p["hip_r"] = 0.12
+        p["bob"] = -0.04
+    elif action == "llorar":
+        p["sh_l"] = p["sh_r"] = 1.6; p["el_l"] = p["el_r"] = 2.2; p["shz_l"] = p["shz_r"] = -0.15
+        p["head_x"] = 0.25 + _sw(at, 3, 0.05); p["lean"] = 0.12; p["sway"] = _sw(at, 2.5, 0.04)
+    elif action == "sentado":
+        p["hip_l"] = p["hip_r"] = PI / 2; p["knee_l"] = p["knee_r"] = PI / 2
+        p["bob"] = -0.46 + br
+        p["sh_l"] = p["sh_r"] = 0.35; p["el_l"] = p["el_r"] = 0.6
+    elif action in ("tumbado", "dormir"):
+        p["lying"] = 1.0
+        p["sh_l"] = p["sh_r"] = 0.1; p["shz_l"] = p["shz_r"] = 0.25
+    elif action == "caer":
+        k = min(1.0, at / 0.45)
+        p["lying"] = k * k
+        p["sh_l"] = p["sh_r"] = 2.4 * (1 - k); p["shz_l"] = p["shz_r"] = 0.6
+    elif action == "señalar":
+        k = min(1, at * 5)
+        p["sh_r"] = 1.55 * k; p["shz_r"] = 0.05; p["el_r"] = 0.0
+    elif action == "enojado":
+        p["sh_l"] = p["sh_r"] = 0.25; p["shz_l"] = p["shz_r"] = 0.5; p["el_l"] = p["el_r"] = 1.9
+        p["shy_l"] = p["shy_r"] = -0.4
+        p["sway"] = _sw(at, 5, 0.02); p["lean"] = 0.08; p["head_x"] = 0.1
+    elif action == "reir":
+        p["sh_l"] = p["sh_r"] = 0.8; p["el_l"] = p["el_r"] = 1.8; p["shz_l"] = p["shz_r"] = -0.05
+        p["head_x"] = -0.25 + _sw(at, 4, 0.06); p["lean"] = -0.1 + _sw(at, 4, 0.05)
+        p["bob"] = abs(_sw(at, 4, 0.04))
+    elif action == "pensar":
+        p["sh_r"] = 0.9; p["el_r"] = 2.3; p["shz_r"] = -0.1
+        p["sh_l"] = 0.5; p["el_l"] = 1.6; p["shz_l"] = -0.25
+        p["head_z"] = 0.12; p["head_x"] = -0.08
+    elif action == "celebrar":
+        s = abs(math.sin(at * 2 * PI * 1.3))
+        p["sh_l"] = p["sh_r"] = 2.6 + s * 0.4; p["shz_l"] = p["shz_r"] = 0.35
+        p["el_l"] = p["el_r"] = 0.3 + s * 0.6; p["bob"] = s * 0.25
+        p["knee_l"] = p["knee_r"] = (1 - s) * 0.4; p["hip_l"] = p["hip_r"] = (1 - s) * 0.2
+    elif action == "leer":
+        p["sh_l"] = p["sh_r"] = 0.9; p["el_l"] = p["el_r"] = 1.1; p["shz_l"] = p["shz_r"] = -0.12
+        p["head_x"] = 0.3
+    elif action == "levantar":      # sostener/empujar algo por encima de la cabeza
+        f = 0.5 + 0.5 * math.sin(at * 7)
+        p["sh_l"] = p["sh_r"] = 2.75; p["shz_l"] = p["shz_r"] = 0.32; p["el_l"] = p["el_r"] = 0.55 + 0.1 * f
+        p["knee_l"] = p["knee_r"] = 0.55 + 0.1 * f; p["hip_l"] = p["hip_r"] = 0.3; p["bob"] = -0.12 - 0.03 * f
+        p["head_x"] = -0.3; p["sway"] = _sw(at, 6, 0.02)
+    elif action == "levantar_fuerte":
+        f = 0.5 + 0.5 * math.sin(at * 14)
+        p["sh_l"] = p["sh_r"] = 2.85; p["shz_l"] = p["shz_r"] = 0.3; p["el_l"] = p["el_r"] = 0.2
+        p["knee_l"] = 0.2; p["knee_r"] = 0.9; p["hip_l"] = -0.25; p["hip_r"] = 0.6
+        p["bob"] = -0.05 - 0.04 * f; p["head_x"] = -0.4; p["sway"] = _sw(at, 13, 0.035)
+    elif action == "empujar":
+        f = 0.5 + 0.5 * math.sin(at * 8)
+        p["sh_l"] = p["sh_r"] = 1.6; p["shz_l"] = p["shz_r"] = 0.15; p["el_l"] = p["el_r"] = 0.35 + 0.15 * f
+        p["lean"] = 0.45; p["hip_l"] = 0.6; p["knee_l"] = 0.5; p["hip_r"] = -0.45; p["knee_r"] = 0.2
+        p["bob"] = -0.1; p["head_x"] = -0.35
+    elif action == "golpear":
+        ph = (at * 3.2) % 1.0; side = int(at * 3.2) % 2
+        hit = math.sin(ph * PI)
+        p["sh_l"] = 1.5 if side == 0 else 0.9; p["sh_r"] = 0.9 if side == 0 else 1.5
+        p["el_l"] = 0.2 + (1 - hit) * 1.4 if side == 0 else 1.9; p["el_r"] = 1.9 if side == 0 else 0.2 + (1 - hit) * 1.4
+        p["lean"] = 0.2 + 0.1 * hit; p["twist"] = (0.25 if side == 0 else -0.25) * hit
+        p["hip_l"] = 0.35; p["knee_l"] = 0.3; p["hip_r"] = -0.25; p["knee_r"] = 0.2
+    elif action == "jadear":         # manos en las rodillas
+        f = 0.5 + 0.5 * math.sin(at * 5)
+        p["lean"] = 0.75; p["hip_l"] = p["hip_r"] = -0.2; p["knee_l"] = p["knee_r"] = 0.35
+        p["sh_l"] = p["sh_r"] = 0.55; p["el_l"] = p["el_r"] = 0.1; p["bob"] = -0.12 - 0.02 * f
+        p["head_x"] = -0.45 - 0.05 * f
+    elif action == "arrodillado":
+        p["hip_l"] = 1.45; p["knee_l"] = 1.55; p["hip_r"] = -0.1; p["knee_r"] = 1.6
+        p["bob"] = -0.42; p["sh_l"] = p["sh_r"] = 0.25; p["el_l"] = p["el_r"] = 0.4; p["head_x"] = 0.3
+    elif action == "temblar":
+        p["sway"] = _sw(at, 11, 0.04); p["sh_l"] = p["sh_r"] = 0.2; p["el_l"] = p["el_r"] = 0.5
+    if speaking and action in ("quieto", "hablar", "señalar", "enojado", "pensar"):
+        g = math.sin(t * 5.3) * 0.5 + 0.5
+        if action in ("quieto", "hablar"):
+            p["sh_l"] = 0.35 + 0.5 * g * amp; p["el_l"] = 0.9 + 0.6 * g * amp
+            p["sh_r"] = 0.2 + 0.25 * (1 - g); p["el_r"] = 0.6
+        p["head_x"] = p.get("head_x", 0) + math.sin(t * 7) * 0.04 * amp
+        p["head_y"] = p.get("head_y", 0) + math.sin(t * 2.3) * 0.08
+    return p
+
+def root_matrix(x, z, yaw, pose):
+    M = T(x, 0, z) @ Ry(yaw)
+    ly = pose.get("lying", 0.0)
+    if ly > 0:
+        M = M @ T(0, 0.23 * ly, -0.0) @ Rx(-PI / 2 * ly)
+    return M
+
+# ============================================================ entornos
+ENVS = {
+    "dia": dict(sun_dir=(0.45, 0.85, 0.6), sun_col=(1.0, 0.94, 0.84), amb_sky=(0.48, 0.55, 0.68),
+                amb_gnd=(0.3, 0.28, 0.24), sky_top=(0.13, 0.42, 0.88), sky_hor=(0.66, 0.83, 0.98),
+                cloud=(1.0, 1.0, 1.0), fog=0.006, night=0),
+    "tarde": dict(sun_dir=(-0.75, 0.32, 0.55), sun_col=(1.15, 0.72, 0.45), amb_sky=(0.42, 0.38, 0.5),
+                  amb_gnd=(0.28, 0.2, 0.16), sky_top=(0.24, 0.3, 0.62), sky_hor=(1.0, 0.62, 0.42),
+                  cloud=(1.0, 0.78, 0.66), fog=0.01, night=0),
+    "noche": dict(sun_dir=(0.35, 0.7, 0.45), sun_col=(0.24, 0.29, 0.45), amb_sky=(0.13, 0.16, 0.28),
+                  amb_gnd=(0.05, 0.05, 0.07), sky_top=(0.015, 0.025, 0.08), sky_hor=(0.07, 0.09, 0.19),
+                  cloud=(0.12, 0.13, 0.2), fog=0.012, night=1),
+    "interior": dict(sun_dir=(0.25, 0.9, 0.45), sun_col=(0.72, 0.68, 0.6), amb_sky=(0.62, 0.62, 0.66),
+                     amb_gnd=(0.36, 0.32, 0.28), sky_top=(0.3, 0.55, 0.9), sky_hor=(0.75, 0.86, 0.98),
+                     cloud=(1, 1, 1), fog=0.0, night=0),
+}
+
+# ============================================================ elementos de escenario
+PASTEL = ["#9fb7d8", "#e8d9b5", "#c9ddc0", "#e7c4bd", "#d9d4e9", "#f0e6c8", "#b9d3d0", "#e9cfa8"]
+
+def window(R, out, M, w=1.3, h=1.5, frame="#f7f7f7"):
+    rbox(R, out, M, (w, h, 0.14), 0.02, frame)
+    rbox(R, out, M @ T(0, 0, 0.04), (w * 0.82, h * 0.84, 0.1), 0.0, "#7fa8c9", spec=1.0, shin=90)
+    rbox(R, out, M @ T(0, 0, 0.09), (0.06, h * 0.84, 0.04), 0.0, frame)
+    rbox(R, out, M @ T(0, 0.0, 0.09), (w * 0.82, 0.06, 0.04), 0.0, frame)
+    rbox(R, out, M @ T(0, -h / 2 - 0.05, 0.08), (w * 1.1, 0.1, 0.24), 0.02, frame)
+
+def door(R, out, M, col="#7a4a2b", w=1.2, h=2.3):
+    rbox(R, out, M @ T(0, h / 2, 0), (w + 0.25, h + 0.15, 0.12), 0.02, "#f4f4f4")
+    rbox(R, out, M @ T(0, h / 2 - 0.02, 0.05), (w, h, 0.1), 0.01, col, spec=0.3)
+    for yy in (0.6, 1.5):
+        rbox(R, out, M @ T(0, yy, 0.1), (w * 0.7, 0.6, 0.04), 0.01, tuple(v * 0.85 for v in hexcol(col)))
+    rbox(R, out, M @ T(w * 0.36, 1.1, 0.14), (0.08, 0.08, 0.08), 0.03, "#e6c25a", spec=0.9)
+
+def tree(R, out, x, z, s=1.0, kind="redondo", rng=None):
+    rng = rng or random.Random(int(x * 13 + z * 7))
+    M = T(x, 0, z) @ Ry(rng.uniform(0, 6.28)) @ S(s, s, s)
+    if kind == "pino":
+        cyl(R, out, M @ T(0, 0.8, 0), 0.22, 0.18, 1.6, "#5b3b24", seg=10)
+        for i, (r, y) in enumerate(((2.0, 2.4), (1.6, 3.6), (1.1, 4.7))):
+            cyl(R, out, M @ T(0, y, 0), r, 0.05, 2.2, "#2f6b3a" if i % 2 else "#357a41", seg=10, spec=0.05)
+        return
+    cyl(R, out, M @ T(0, 1.4, 0), 0.26, 0.2, 2.8, "#6b4a2f", seg=12, pat="tela")
+    g1, g2 = ("#3f8f3a", "#6cb84a") if rng.random() > 0.3 else ("#4c9a40", "#8cc657")
+    blobs = [((0, 3.6, 0), 2.6), ((0.9, 3.0, 0.4), 1.8), ((-0.8, 3.1, -0.3), 1.9), ((0.2, 4.5, 0.2), 1.8)]
+    for (bx, by, bz), r in blobs:
+        rr = r * rng.uniform(0.9, 1.1)
+        rbox(R, out, M @ T(bx, by, bz), (rr, rr * 0.85, rr), rr * 0.42, g1, col2=g2, pat="follaje", spec=0.05)
+
+def lamp(R, out, x, z, night):
+    cyl(R, out, T(x, 2.2, z), 0.09, 0.07, 4.4, "#2b2f36", seg=10, spec=0.5)
+    rbox(R, out, T(x, 4.45, z + 0.35), (0.12, 0.1, 0.8), 0.03, "#2b2f36")
+    rbox(R, out, T(x, 4.35, z + 0.7), (0.4, 0.18, 0.4), 0.06, "#fff2c0" if night else "#e8e8e0", emis=1.0 if night else 0.2)
+
+def bench(R, out, M):
+    for x in (-0.8, 0.8):
+        rbox(R, out, M @ T(x, 0.25, 0), (0.1, 0.5, 0.5), 0.02, "#2d2d2d")
+    for i in range(3):
+        rbox(R, out, M @ T(0, 0.5, -0.15 + i * 0.16), (1.9, 0.06, 0.13), 0.02, "#a3693c", pat="madera", pp=(0.13, 0, 0))
+    for i in range(2):
+        rbox(R, out, M @ T(0, 0.8 + i * 0.18, -0.3) @ Rx(-0.15), (1.9, 0.12, 0.05), 0.02, "#a3693c")
+
+def car(R, out, M, col="#d23c3c", police=False, t=0.0, night=False, wheel_rot=0.0):
+    body = "#f5f5f5" if police else col
+    rbox(R, out, M @ T(0, 0.65, 0), (1.95, 0.62, 4.3), (0.18, 0.2, 0.25), body, spec=0.8, shin=80)
+    if police:
+        rbox(R, out, M @ T(0, 0.58, 0), (1.97, 0.3, 2.4), 0.08, "#151820", spec=0.8, shin=80)
+    rbox(R, out, M @ T(0, 1.2, -0.2), (1.75, 0.6, 2.2), (0.15, 0.15, 0.3), "#253445", spec=1.2, shin=100)
+    rbox(R, out, M @ T(0, 1.5, -0.2), (1.66, 0.1, 1.8), 0.05, body, spec=0.8)
+    for sx in (1, -1):
+        for zz in (1.35, -1.35):
+            w = M @ T(sx * 0.9, 0.38, zz) @ Rz(PI / 2) @ Rx(0) @ Ry(wheel_rot)
+            cyl(R, out, w, 0.38, 0.38, 0.32, "#1b1b1b", seg=18, spec=0.1)
+            cyl(R, out, w @ T(0, sx * 0.0, 0), 0.2, 0.2, 0.34, "#b8bcc4", seg=12, spec=0.8)
+    for sx in (1, -1):
+        rbox(R, out, M @ T(sx * 0.65, 0.72, 2.14), (0.38, 0.16, 0.06), 0.03, "#fff8d0", emis=1.0 if night else 0.4)
+        rbox(R, out, M @ T(sx * 0.7, 0.75, -2.14), (0.32, 0.14, 0.06), 0.03, "#e02020", emis=0.7)
+    if police:
+        on = int(t * 4) % 2
+        rbox(R, out, M @ T(0.32, 1.62, -0.2), (0.55, 0.14, 0.3), 0.05, "#ff2a2a", emis=1.0 if on else 0.2)
+        rbox(R, out, M @ T(-0.32, 1.62, -0.2), (0.55, 0.14, 0.3), 0.05, "#2a5bff", emis=0.2 if on else 1.0)
+
+def sign(R, out, M, text, w, h, bg="#f4f4f0", fg="#151515", posts=True, border="#1a1a1a", depth=0.12, glow=False):
+    lay = R.layer(("sign", text, w, h, bg, fg, border), lambda: sign_img(text, w, h, bg, fg, border))
+    rbox(R, out, M, (w, h, depth), 0.02, "#2a2a2a" if border else bg, tex=lay, spec=0.15, texemis=0.6 if glow else 0.0)
+    if posts:
+        for sx in (-1, 1):
+            cyl(R, out, M @ T(sx * w * 0.35, -h / 2 - 0.0, -0.08) @ T(0, -1.0, 0), 0.07, 0.07, 2.0 + h * 0.2, "#3a3a3a", seg=8)
+
+def house(R, out, M, col, rng, night, roof="#4a4f5a"):
+    w, h, d = 10.0, 5.6, 8.0
+    cube(R, out, M @ T(0, h / 2, 0), (w, h, d), col, pat="siding", pp=(0.32, 0, 0), edge=0.0)
+    cube(R, out, M @ T(0, 0.25, 0), (w + 0.2, 0.5, d + 0.2), "#cfcac0", edge=1.0)
+    prism(R, out, M @ T(0, h + 1.4, 0), (w + 0.8, 2.8, d + 1.2), roof, pat="tejas")
+    for sx in (-1, 1):  # esquineras
+        cube(R, out, M @ T(sx * (w / 2), h / 2, d / 2), (0.25, h, 0.25), "#f4f4f4")
+    cube(R, out, M @ T(0, h, d / 2 + 0.05), (w + 0.3, 0.25, 0.3), "#f4f4f4")
+    for x in (-3.2, 3.2):
+        window(R, out, M @ T(x, 3.9, d / 2 + 0.05), 1.4, 1.5)
+    window(R, out, M @ T(-3.2, 1.6, d / 2 + 0.05), 1.6, 1.4)
+    window(R, out, M @ T(0, 3.9, d / 2 + 0.05), 1.1, 1.3)
+    door(R, out, M @ T(1.6, 0.5, d / 2 + 0.02), rng.choice(["#7a4a2b", "#2f4f7f", "#8b2f2f", "#2f6b4a"]))
+    # porche
+    cube(R, out, M @ T(1.6, 0.35, d / 2 + 1.0), (3.0, 0.3, 2.0), "#d8d2c6")
+    cube(R, out, M @ T(1.6, 0.12, d / 2 + 2.2), (2.2, 0.24, 0.5), "#d8d2c6")
+    cube(R, out, M @ T(1.6, 3.0, d / 2 + 1.1), (3.4, 0.2, 2.3), "#f4f4f4")
+    for sx in (-1.4, 1.4):
+        cube(R, out, M @ T(1.6 + sx, 1.75, d / 2 + 2.0), (0.2, 2.5, 0.2), "#f4f4f4")
+    cube(R, out, M @ T(-3.4, h + 2.2, -1.5), (0.9, 2.6, 0.9), "#8b4a3a", pat="ladrillo", pp=(0.12, 0, 0),
+         col2="#d9d0c4", edge=0.0)
+
+def fence(R, out, x0, x1, z, col="#f7f7f7"):
+    n = int((x1 - x0) / 0.32)
+    for i in range(n):
+        x = x0 + i * 0.32
+        cube(R, out, T(x, 0.5, z), (0.14, 1.0, 0.05), col, edge=1.0)
+        cube(R, out, T(x, 1.0, z) @ Rz(PI / 4), (0.1, 0.1, 0.05), col, edge=0.0)
+    for y in (0.3, 0.75):
+        cube(R, out, T((x0 + x1) / 2, y, z - 0.05), (x1 - x0, 0.08, 0.04), col)
+
+# ============================================================ escenarios
+def build_set(R, name, night=False, opts=None):
+    """Devuelve (instancias estáticas, info). Los actores se mueven alrededor de x∈[-6,6], z∈[-2,3]."""
+    opts = opts or {}
+    out = defaultdict(list)
+    rng = random.Random(7)
+    info = {"interior": False, "shadow_extent": 18}
+    if name == "barrio":
+        cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#4f8f3c", col2="#6aa84a", pat="cesped", edge=0)
+        cube(R, out, T(0, 0.01, 4.6), (400, 0.04, 7.6), "#3b3d42", pat="carretera", edge=0)
+        cube(R, out, T(0, 0.06, 0.0), (400, 0.12, 1.8), "#c9c6c0", pat="baldosa", pp=(1.5, 0, 0), edge=0)
+        cube(R, out, T(0, 0.06, 9.4), (400, 0.12, 1.8), "#c9c6c0", pat="baldosa", pp=(1.5, 0, 0), edge=0)
+        for i, x in enumerate(range(-64, 65, 16)):
+            col = PASTEL[i % len(PASTEL)]
+            house(R, out, T(x, 0, -9.5), col, rng, night)
+            cube(R, out, T(x + 1.6, 0.03, -3.0), (2.4, 0.06, 4.6), "#bdb8ae", edge=0)  # camino
+            fence(R, out, x - 7.6, x + 0.2, -1.3)
+            fence(R, out, x + 3.0, x + 7.6, -1.3)
+            rbox(R, out, T(x + 4.2, 0.6, -1.0), (0.08, 1.2, 0.08), 0.02, "#333333")
+            rbox(R, out, T(x + 4.2, 1.25, -1.0), (0.32, 0.3, 0.5), (0.12, 0.12, 0.02), "#3d5a99")
+            tree(R, out, x - 6.5, -4.5, rng.uniform(0.9, 1.2), rng=rng)
+            house(R, out, T(x + 8, 0, 19.5) @ Ry(PI), PASTEL[(i + 3) % len(PASTEL)], rng, night)
+            tree(R, out, x + 1.5, 12.5, rng.uniform(0.8, 1.1), rng=rng)
+            if i % 2 == 0:
+                lamp(R, out, x + 6.0, 0.7, night)
+        for i in range(60):
+            a = rng.uniform(0, 2 * PI); rr = rng.uniform(55, 90)
+            tree(R, out, math.cos(a) * rr, math.sin(a) * rr, rng.uniform(1.5, 2.4), kind="pino", rng=rng)
+        info["shadow_extent"] = 20
+    elif name == "calle":
+        cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#8a8f96", pat="baldosa", pp=(2.0, 0, 0), edge=0)
+        cube(R, out, T(0, 0.01, 6.0), (400, 0.04, 8.0), "#36383d", pat="carretera", edge=0)
+        cube(R, out, T(0, 0.08, -0.6), (400, 0.16, 5.2), "#c8c4bc", pat="baldosa", pp=(1.2, 0, 0), edge=0)
+        cube(R, out, T(0, 0.08, 11.6), (400, 0.16, 3.2), "#c8c4bc", pat="baldosa", pp=(1.2, 0, 0), edge=0)
+        for k in range(8):   # paso de cebra
+            cube(R, out, T(9 + k * 0.0, 0.035, 2.6 + k * 0.95), (3.0, 0.02, 0.5), "#f0f0f0", edge=0)
+        shops = ["CAFÉ", "PIZZA", "BANCO", "TIENDA", "LIBROS", "FARMACIA", "PANADERÍA", "JUGUETES"]
+        x = -60
+        i = 0
+        while x < 60:
+            bw = rng.choice([8, 10, 12])
+            bh = rng.choice([9, 12, 15, 18, 22])
+            brick = rng.random() < 0.45
+            col = rng.choice(["#a5503c", "#9b4535", "#b8664a"]) if brick else rng.choice(PASTEL + ["#cfc8b8", "#a9b8c8"])
+            cx = x + bw / 2
+            M = T(cx, 0, -3.2 - 6)
+            cube(R, out, M @ T(0, bh / 2, 0), (bw, bh, 12), col, col2="#e9e4da" if brick else "#f4f4f4",
+                 pat="ladrillo" if brick else "none", pp=(0.11, 0, 0), edge=0)
+            cube(R, out, M @ T(0, bh / 2, 6.01), (bw, bh, 0.02), col, col2="#f2efe8", pat="ventanas",
+                 pp=(2.0, 3.0, 4.2), edge=0)
+            cube(R, out, M @ T(0, bh + 0.3, 6.1), (bw + 0.3, 0.6, 0.4), "#e8e2d6")
+            cube(R, out, M @ T(0, 4.0, 6.1), (bw, 0.35, 0.35), "#e8e2d6")
+            # escaparate
+            rbox(R, out, M @ T(-bw * 0.18, 1.8, 6.05), (bw * 0.45, 2.4, 0.12), 0.02, "#2b2f36")
+            rbox(R, out, M @ T(-bw * 0.18, 1.8, 6.1), (bw * 0.42, 2.2, 0.06), 0.0, "#86aecb", spec=1.0, shin=90,
+                 emis=0.5 if night else 0.0)
+            door(R, out, M @ T(bw * 0.25, 0.16, 6.06), rng.choice(["#2f4f7f", "#6b3a22", "#2b2b2b"]))
+            sign(R, out, M @ T(0, 3.35, 6.25), shops[i % len(shops)], min(bw * 0.7, 6.0), 0.9,
+                 bg=rng.choice(["#1f4e8c", "#a8322d", "#22663f", "#f1c232", "#2b2b2b"]), fg="#ffffff", posts=False,
+                 border=None, glow=night)
+            # toldo
+            aw = rng.choice(["#c0392b", "#27ae60", "#2c3e50", "#e67e22"])
+            rbox(R, out, M @ T(-bw * 0.18, 3.0, 6.6) @ Rx(0.45), (bw * 0.5, 0.08, 1.4), 0.02, aw, col2="#f7f7f7",
+                 pat="siding", pp=(0.0, 0, 0))
+            # edificio de enfrente
+            M2 = T(cx + 3, 0, 13.2 + 6) @ Ry(PI)
+            cube(R, out, M2 @ T(0, bh / 2 + 2, 0), (bw, bh + 4, 12), rng.choice(PASTEL), col2="#f4f4f4", edge=0)
+            cube(R, out, M2 @ T(0, bh / 2 + 2, 6.01), (bw, bh + 4, 0.02), rng.choice(PASTEL), col2="#f4f4f4",
+                 pat="ventanas", pp=(2.0, 3.0, 3.5), edge=0)
+            x += bw + 0.2; i += 1
+        for xx in range(-48, 49, 12):
+            lamp(R, out, xx, 1.6, night)
+            tree(R, out, xx + 6, 1.2, 0.75, rng=rng)
+            rbox(R, out, T(xx + 6, 0.25, 1.2), (1.2, 0.5, 1.2), 0.05, "#9a948a")
+        for xx in (-22, -9, 15, 27):
+            car(R, out, T(xx, 0, 3.1) @ Ry(PI / 2), rng.choice(["#d23c3c", "#2f6fd6", "#f2c230", "#3a3a3a", "#ececec"]), night=night)
+        rbox(R, out, T(-3.5, 0.45, 1.6), (0.36, 0.7, 0.36), 0.12, "#d02f2f", spec=0.6)  # hidrante
+        info["shadow_extent"] = 20
+    elif name == "parque":
+        cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#4f8f3c", col2="#73b04f", pat="cesped", edge=0)
+        cube(R, out, T(0, 0.02, 0.5), (400, 0.04, 3.2), "#d8c08f", col2="#c9ad78", pat="cesped", edge=0)
+        cube(R, out, T(-7, 0.02, -6), (3.0, 0.04, 14), "#d8c08f", col2="#c9ad78", pat="cesped", edge=0)
+        # fuente
+        cyl(R, out, T(-7, 0.3, -9), 2.6, 2.6, 0.6, "#b9b4aa", seg=32)
+        cyl(R, out, T(-7, 0.55, -9), 2.3, 2.3, 0.12, "#5aa9e6", seg=32, spec=1.2, shin=120)
+        cyl(R, out, T(-7, 1.2, -9), 0.35, 0.3, 1.4, "#b9b4aa", seg=16)
+        cyl(R, out, T(-7, 1.95, -9), 1.0, 0.8, 0.25, "#b9b4aa", seg=24)
+        cyl(R, out, T(-7, 2.4, -9), 0.18, 0.05, 0.8, "#9fd4ff", seg=12, emis=0.3)
+        for xx in (-12, 4, 12):
+            bench(R, out, T(xx, 0, -1.6))
+        for i in range(40):
+            x = rng.uniform(-40, 40); z = rng.choice([rng.uniform(-30, -4), rng.uniform(5, 30)])
+            if abs(x + 7) < 4 and abs(z + 9) < 4: continue
+            tree(R, out, x, z, rng.uniform(0.8, 1.3), rng=rng)
+        for i in range(30):   # flores
+            x = rng.uniform(-14, 14); z = rng.uniform(-4, -2.2)
+            c = rng.choice(["#ff5a7a", "#ffd23f", "#ffffff", "#b06cff"])
+            rbox(R, out, T(x, 0.25, z), (0.22, 0.22, 0.22), 0.1, c)
+            cube(R, out, T(x, 0.08, z), (0.05, 0.16, 0.05), "#2f7a2f")
+        for xx in range(-30, 31, 10):
+            lamp(R, out, xx, 2.6, night)
+        for i in range(50):
+            a = rng.uniform(0, 2 * PI); rr = rng.uniform(55, 90)
+            tree(R, out, math.cos(a) * rr, math.sin(a) * rr, rng.uniform(1.5, 2.4), kind="pino", rng=rng)
+    elif name in ("casa", "escuela", "tienda", "habitacion"):
+        info["interior"] = True; info["shadow_extent"] = 10
+        W_, D_ = 14.0, 11.0
+        wall = {"casa": "#efe3cf", "habitacion": "#cfe0ef", "escuela": "#f1ecd8", "tienda": "#f3f3f0"}[name]
+        if name in ("casa", "habitacion"):
+            cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#b07a4a", pat="madera", pp=(0.22, 0, 0), edge=0)
+        elif name == "escuela":
+            cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#d9d3c4", col2="#c4bcaa", pat="ajedrez", pp=(0.6, 0, 0), edge=0)
+        else:
+            cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#f0f0f0", col2="#b9c2cc", pat="ajedrez", pp=(0.6, 0, 0), edge=0)
+        cube(R, out, T(0, -0.3, 0), (300, 0.2, 300), "#5b8f45", col2="#6ea050", pat="cesped", edge=0)
+        H_ = 4.2
+        cube(R, out, T(0, H_ / 2, -D_ / 2), (W_, H_, 0.3), wall, edge=0)
+        cube(R, out, T(-W_ / 2, H_ / 2, 0), (0.3, H_, D_ * 2), wall, edge=0)
+        cube(R, out, T(W_ / 2, H_ / 2, 0), (0.3, H_, D_ * 2), wall, edge=0)
+        cube(R, out, T(0, H_ / 2, D_ + 0.5), (W_, H_, 0.3), wall, edge=0)
+        for (M, L) in ((T(0, 0.12, -D_ / 2 + 0.17), W_), ):
+            cube(R, out, M, (L, 0.24, 0.06), "#f7f7f7")
+        cube(R, out, T(-W_ / 2 + 0.17, 0.12, 0), (0.06, 0.24, D_ * 2), "#f7f7f7")
+        cube(R, out, T(W_ / 2 - 0.17, 0.12, 0), (0.06, 0.24, D_ * 2), "#f7f7f7")
+        # ventanas en la pared trasera
+        for x in (-4.5, 4.5) if name != "tienda" else ():
+            window(R, out, T(x, 2.3, -D_ / 2 + 0.16), 2.2, 1.8)
+        if name == "casa":
+            rbox(R, out, T(0, 0.03, -1.2), (5.0, 0.04, 3.4), 0.02, "#b84a4a", col2="#d9a066", pat="siding", pp=(0.5, 0, 0))
+            M = T(0, 0, -4.2)
+            rbox(R, out, M @ T(0, 0.45, 0), (3.6, 0.5, 1.2), 0.12, "#4a6fa5", pat="tela")
+            rbox(R, out, M @ T(0, 1.0, -0.45), (3.6, 1.0, 0.35), 0.14, "#4a6fa5", pat="tela")
+            for sx in (-1, 1):
+                rbox(R, out, M @ T(sx * 1.85, 0.75, 0), (0.35, 0.9, 1.2), 0.14, "#4a6fa5", pat="tela")
+            for sx in (-0.85, 0.85):
+                rbox(R, out, M @ T(sx, 0.8, 0.05), (1.6, 0.25, 1.0), 0.1, "#5a80b8", pat="tela")
+            rbox(R, out, T(0, 0.35, -1.0), (2.0, 0.1, 1.0), 0.03, "#7a5233", pat="madera", pp=(0.2, 0, 0))
+            for sx in (-0.85, 0.85):
+                for sz in (-0.4, 0.4):
+                    cube(R, out, T(sx, 0.15, -1.0 + sz), (0.08, 0.3, 0.08), "#5a3b22")
+            # tele
+            rbox(R, out, T(5.6, 0.4, -2.0), (1.0, 0.8, 2.6), 0.04, "#6b4a2f", pat="madera", pp=(0.2, 0, 0))
+            rbox(R, out, T(5.6, 1.5, -2.0) @ Ry(-PI / 2), (2.4, 1.4, 0.1), 0.03, "#111111", spec=0.8)
+            rbox(R, out, T(5.54, 1.5, -2.0) @ Ry(-PI / 2), (2.2, 1.2, 0.02), 0.0, "#3b6fd1", emis=0.6)
+            # estantería
+            M = T(-6.2, 0, -2.5) @ Ry(PI / 2)
+            rbox(R, out, M @ T(0, 1.3, 0), (2.4, 2.6, 0.6), 0.03, "#7a5233", pat="madera", pp=(0.2, 0, 0))
+            for row in range(3):
+                for k in range(8):
+                    c = rng.choice(["#c0392b", "#2980b9", "#27ae60", "#f39c12", "#8e44ad", "#ecf0f1"])
+                    rbox(R, out, M @ T(-1.0 + k * 0.27, 0.55 + row * 0.8, 0.12), (0.2, rng.uniform(0.45, 0.6), 0.4), 0.02, c)
+            # planta y lámpara
+            cyl(R, out, T(-5.8, 0.35, -4.6), 0.35, 0.28, 0.7, "#c9773a", seg=16)
+            rbox(R, out, T(-5.8, 1.15, -4.6), (1.1, 1.0, 1.1), 0.45, "#3f8f3a", col2="#6cb84a", pat="follaje")
+            cyl(R, out, T(3.0, 0.9, -4.6), 0.04, 0.04, 1.8, "#333333", seg=8)
+            cyl(R, out, T(3.0, 1.9, -4.6), 0.25, 0.4, 0.45, "#f4e6c4", seg=16, emis=0.5)
+            for x in (-2.0, 2.0):
+                rbox(R, out, T(x, 2.8, -D_ / 2 + 0.2), (1.0, 0.8, 0.06), 0.01, "#2b2b2b")
+                rbox(R, out, T(x, 2.8, -D_ / 2 + 0.24), (0.85, 0.65, 0.02), 0.0, rng.choice(["#86b6e0", "#e0b486", "#9ad08a"]))
+            door(R, out, T(W_ / 2 - 0.16, 0, 1.5) @ Ry(-PI / 2), "#8b5a35")
+        elif name == "habitacion":
+            M = T(-3.5, 0, -3.4)
+            rbox(R, out, M @ T(0, 0.3, 0), (2.4, 0.6, 3.6), 0.05, "#7a5233", pat="madera", pp=(0.2, 0, 0))
+            rbox(R, out, M @ T(0, 0.72, 0.1), (2.3, 0.3, 3.3), 0.12, "#f5f5f5", pat="tela")
+            rbox(R, out, M @ T(0, 0.88, 0.5), (2.32, 0.1, 2.5), 0.05, "#d94f4f", pat="tela")
+            rbox(R, out, M @ T(0, 0.95, -1.2), (1.2, 0.25, 0.6), 0.12, "#ffffff", pat="tela")
+            rbox(R, out, M @ T(0, 1.0, -1.85), (2.4, 2.0, 0.16), 0.05, "#6b4a2f", pat="madera", pp=(0.2, 0, 0))
+            rbox(R, out, T(-1.6, 0.4, -4.8), (0.8, 0.8, 0.7), 0.03, "#8a6040", pat="madera", pp=(0.2, 0, 0))
+            cyl(R, out, T(-1.6, 1.05, -4.8), 0.12, 0.08, 0.5, "#e9e1cf", seg=12)
+            cyl(R, out, T(-1.6, 1.45, -4.8), 0.2, 0.3, 0.35, "#ffe6a8", seg=16, emis=0.6)
+            rbox(R, out, T(2.8, 0.03, -1.0), (3.0, 0.04, 2.2), 0.4, "#7fb3d5", pat="tela")
+            rbox(R, out, T(5.6, 0.75, -3.0), (0.8, 1.5, 2.2), 0.03, "#d9c6a5", pat="madera", pp=(0.3, 0, 0))
+            rbox(R, out, T(5.0, 0.75, -3.0), (0.4, 0.06, 0.4), 0.02, "#333333")
+            door(R, out, T(W_ / 2 - 0.16, 0, 1.5) @ Ry(-PI / 2), "#f0f0f0")
+        elif name == "escuela":
+            board = opts.get("pizarra", "2 + 2 = ?")
+            lay = R.layer(("board", board), lambda: sign_img(board, 6.0, 2.2, bg="#2f5a3a", fg="#f2f2e8", border="#7a5233",
+                                                              font=FONT))
+            rbox(R, out, T(0, 2.2, -D_ / 2 + 0.2), (6.0, 2.2, 0.1), 0.02, "#2f5a3a", tex=lay, spec=0.05)
+            rbox(R, out, T(0, 1.05, -D_ / 2 + 0.3), (6.0, 0.06, 0.16), 0.01, "#7a5233")
+            rbox(R, out, T(3.5, 0.45, -3.6), (2.2, 0.9, 1.0), 0.03, "#8a6040", pat="madera", pp=(0.2, 0, 0))
+            for row in range(3):
+                for col_ in range(3):
+                    M = T(-4.2 + col_ * 2.6, 0, -0.8 + row * 2.4)
+                    rbox(R, out, M @ T(0, 0.75, 0), (1.4, 0.06, 0.8), 0.01, "#c79a62", pat="madera", pp=(0.2, 0, 0))
+                    for sx in (-0.6, 0.6):
+                        for sz in (-0.3, 0.3):
+                            cube(R, out, M @ T(sx, 0.37, sz), (0.06, 0.74, 0.06), "#555555")
+                    rbox(R, out, M @ T(0, 0.45, 0.75), (0.6, 0.06, 0.55), 0.01, "#3d6fb5")
+                    rbox(R, out, M @ T(0, 0.8, 1.02), (0.6, 0.6, 0.05), 0.02, "#3d6fb5")
+                    for sx in (-0.25, 0.25):
+                        cube(R, out, M @ T(sx, 0.22, 0.75), (0.05, 0.44, 0.05), "#555555")
+            cyl(R, out, T(-4.5, 3.4, -D_ / 2 + 0.2) @ Rx(PI / 2), 0.35, 0.35, 0.08, "#ffffff", seg=24)
+            for x in (-5.5, 5.5):
+                window(R, out, T(x, 2.3, -D_ / 2 + 0.16), 1.6, 1.6)
+            door(R, out, T(W_ / 2 - 0.16, 0, 3.5) @ Ry(-PI / 2), "#5d7fa8")
+        elif name == "tienda":
+            txt = opts.get("letrero", "SUPER")
+            sign(R, out, T(0, 3.4, -D_ / 2 + 0.25), txt, 5.0, 1.0, bg="#d83a3a", fg="#ffffff", posts=False, border=None)
+            for k, x in enumerate((-4.5, -1.5, 1.5, 4.5)):
+                M = T(x, 0, -4.4)
+                rbox(R, out, M @ T(0, 1.1, 0), (2.6, 2.2, 0.9), 0.03, "#d0d4d9", spec=0.4)
+                for row in range(4):
+                    rbox(R, out, M @ T(0, 0.3 + row * 0.55, 0.15), (2.6, 0.05, 0.75), 0.01, "#e9ecef")
+                    for j in range(7):
+                        c = rng.choice(["#e74c3c", "#3498db", "#2ecc71", "#f1c40f", "#9b59b6", "#e67e22", "#ecf0f1"])
+                        rbox(R, out, M @ T(-1.1 + j * 0.36, 0.5 + row * 0.55, 0.25), (0.28, rng.uniform(0.25, 0.4), 0.3), 0.03, c, spec=0.4)
+            for z in (-1.5, 1.5):  # neveras
+                M = T(-6.3, 0, z) @ Ry(PI / 2)
+                rbox(R, out, M @ T(0, 1.2, 0), (2.4, 2.4, 0.9), 0.04, "#e8e8e8", spec=0.5)
+                rbox(R, out, M @ T(0, 1.25, 0.46), (2.2, 2.1, 0.04), 0.0, "#bfe6ff", emis=0.55, spec=1.0, shin=90)
+            M = T(4.2, 0, 1.0) @ Ry(-PI / 2)
+            rbox(R, out, M @ T(0, 0.55, 0), (3.0, 1.1, 0.9), 0.04, "#7a5233", pat="madera", pp=(0.2, 0, 0))
+            rbox(R, out, M @ T(0.8, 1.3, 0), (0.6, 0.4, 0.5), 0.04, "#333333", spec=0.6)
+            rbox(R, out, M @ T(0.8, 1.48, 0.18) @ Rx(-0.4), (0.5, 0.25, 0.02), 0.0, "#5cff8f", emis=0.7)
+    else:
+        raise ValueError(f"Escenario desconocido: {name}")
+    return out, info
+
+# ============================================================ props
+def build_prop(R, out, p, t, pos, yaw, night):
+    tipo = p["tipo"]; col = p.get("color")
+    M = T(pos[0], p.get("altura", 0.0), pos[1]) @ Ry(yaw)
+    sc = p.get("escala", 1.0)
+    if sc != 1.0:
+        M = M @ S(sc, sc, sc)
+    if tipo in ("auto", "patrulla"):
+        car(R, out, M, col or "#d23c3c", police=tipo == "patrulla", t=t, night=night, wheel_rot=p.get("_dist", 0) / 0.38)
+    elif tipo == "arbol":
+        tree(R, out, pos[0], pos[1], sc)
+    elif tipo == "pino":
+        tree(R, out, pos[0], pos[1], sc, kind="pino")
+    elif tipo == "banca":
+        bench(R, out, M)
+    elif tipo == "cartel":
+        w = p.get("ancho", 3.2); h = p.get("alto", 2.0)
+        sign(R, out, M @ T(0, p.get("y", 2.2), 0), p.get("texto", "HOLA"), w, h, bg=p.get("fondo", "#f4f4f0"),
+             fg=p.get("letra", "#151515"), posts=True)
+    elif tipo == "letrero":
+        w = p.get("ancho", 3.0); h = p.get("alto", 1.0)
+        sign(R, out, M @ T(0, p.get("y", 3.0), 0), p.get("texto", "HOLA"), w, h, bg=p.get("fondo", "#1f4e8c"),
+             fg=p.get("letra", "#ffffff"), posts=False, border=None, glow=night)
+    elif tipo == "dinero":
+        for i in range(int(p.get("cantidad", 6))):
+            rbox(R, out, M @ T((i % 3) * 0.34 - 0.34, 0.03 + (i // 3) * 0.05, 0) @ Ry(i * 0.3), (0.3, 0.05, 0.16), 0.005, "#4caf50")
+    elif tipo == "regalo":
+        c = col or "#e74c3c"
+        rbox(R, out, M @ T(0, 0.35, 0), (0.7, 0.7, 0.7), 0.04, c, spec=0.4)
+        rbox(R, out, M @ T(0, 0.35, 0), (0.72, 0.72, 0.16), 0.02, "#f1c40f")
+        rbox(R, out, M @ T(0, 0.35, 0), (0.16, 0.72, 0.72), 0.02, "#f1c40f")
+    elif tipo == "pelota":
+        rbox(R, out, M @ T(0, 0.3, 0), (0.6, 0.6, 0.6), 0.3, col or "#ff6b3d", spec=0.6)
+    elif tipo == "cono":
+        cyl(R, out, M @ T(0, 0.4, 0), 0.25, 0.04, 0.8, "#ff7a1a", seg=16)
+        cube(R, out, M @ T(0, 0.03, 0), (0.6, 0.06, 0.6), "#ff7a1a")
+    elif tipo == "basurero":
+        cyl(R, out, M @ T(0, 0.5, 0), 0.35, 0.4, 1.0, col or "#4a5a4a", seg=16)
+    elif tipo == "caja":
+        rbox(R, out, M @ T(0, 0.35, 0), (0.8, 0.7, 0.8), 0.03, col or "#c9a26b", pat="madera", pp=(0.2, 0, 0))
+    elif tipo == "mesa":
+        rbox(R, out, M @ T(0, 0.78, 0), (1.6, 0.08, 1.0), 0.02, col or "#a3693c", pat="madera", pp=(0.2, 0, 0))
+        for sx in (-0.7, 0.7):
+            for sz in (-0.4, 0.4):
+                cube(R, out, M @ T(sx, 0.38, sz), (0.08, 0.76, 0.08), "#5a3b22")
+    elif tipo == "silla":
+        rbox(R, out, M @ T(0, 0.46, 0), (0.6, 0.06, 0.6), 0.02, col or "#a3693c")
+        rbox(R, out, M @ T(0, 0.85, -0.28), (0.6, 0.8, 0.06), 0.02, col or "#a3693c")
+        for sx in (-0.25, 0.25):
+            for sz in (-0.25, 0.25):
+                cube(R, out, M @ T(sx, 0.22, sz), (0.05, 0.44, 0.05), "#5a3b22")
+    elif tipo == "cama":
+        rbox(R, out, M @ T(0, 0.3, 0), (2.2, 0.6, 3.4), 0.05, "#7a5233")
+        rbox(R, out, M @ T(0, 0.7, 0.1), (2.1, 0.25, 3.1), 0.12, "#f5f5f5", pat="tela")
+        rbox(R, out, M @ T(0, 0.85, 0.5), (2.12, 0.1, 2.3), 0.05, col or "#d94f4f", pat="tela")
+    elif tipo == "puerta":
+        door(R, out, M, col or "#7a4a2b")
+    elif tipo == "muro":
+        w = p.get("ancho", 4.0); h = p.get("alto", 3.0)
+        cube(R, out, M @ T(0, h / 2, 0), (w, h, 0.4), col or "#a5503c", col2="#e3dbcf", pat="ladrillo", pp=(0.12, 0, 0), edge=0)
+    elif tipo == "libro":
+        rbox(R, out, M @ T(0, 0.04, 0), (0.4, 0.08, 0.55), 0.01, col or "#b03a2e")
+    else:
+        raise ValueError(f"Prop desconocido: {tipo}")
