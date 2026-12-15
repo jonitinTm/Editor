@@ -58,6 +58,68 @@ def load_audio_file(path):
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.int16).astype(np.float64) / 32768
 
+# ----------------------------------------------------------------- procesado de voz
+def _eq(x, bands):
+    """EQ por FFT. bands: lista de (frecuencia, ganancia_dB, ancho_octavas) o ('hp', f)."""
+    N = 1 << (len(x) - 1).bit_length()
+    X = np.fft.rfft(x, N); f = np.fft.rfftfreq(N, 1 / SR)
+    g = np.ones_like(f)
+    for b in bands:
+        if b[0] == "hp":
+            g *= 1 / np.sqrt(1 + (b[1] / np.maximum(f, 1)) ** 4)
+        else:
+            fc, db, bw = b
+            oct_ = np.log2(np.maximum(f, 1) / fc)
+            g *= 10 ** (db * np.exp(-(oct_ / bw) ** 2) / 20)
+    return np.fft.irfft(X * g, N)[: len(x)]
+
+def _compress(x, thr_db=-20, ratio=3.5, win=0.012):
+    k = max(1, int(SR * win))
+    env = np.sqrt(np.convolve(x ** 2, np.ones(k) / k, mode="same") + 1e-10)
+    db = 20 * np.log10(env)
+    over = np.maximum(db - thr_db, 0)
+    gain = 10 ** (-(over - over / ratio) / 20)
+    gk = int(SR * 0.004)
+    gain = np.convolve(gain, np.ones(gk) / gk, mode="same")
+    return x * gain
+
+def squeeze_silences(x, max_sil=0.075, thr=0.025):
+    """Acorta los silencios internos (comas, puntos) para un ritmo más rápido."""
+    hop = int(SR * 0.01)
+    n = len(x) // hop
+    if n < 3: return x
+    rms = np.sqrt(np.mean(x[: n * hop].reshape(n, hop) ** 2, axis=1))
+    quiet = rms < thr * np.abs(x).max()
+    keep = np.ones(n, bool); run = 0
+    maxf = int(max_sil / 0.01)
+    for i in range(n):
+        run = run + 1 if quiet[i] else 0
+        if run > maxf: keep[i] = False
+    parts = [x[i * hop:(i + 1) * hop] for i in range(n) if keep[i]] + [x[n * hop:]]
+    y = np.concatenate(parts)
+    return y
+
+def voice_fx(x, estilo="locutor"):
+    """Cadena tipo locutor: limpia graves, cuerpo, presencia y compresión."""
+    if estilo in (None, "ninguno"): return x
+    x = _eq(x, [("hp", 85), (160, 2.5, 0.8), (450, -1.5, 1.0), (3200, 3.5, 0.9), (9000, 2.0, 0.7)])
+    x = _compress(x, -22, 3.5)
+    x = np.tanh(x / (np.abs(x).max() + 1e-9) * 1.6) / np.tanh(1.6)
+    return x * 0.92
+
+def _elevenlabs(text, voice_id, velocidad):
+    """Voz premium opcional (requiere ELEVENLABS_API_KEY y acceso a api.elevenlabs.io)."""
+    import urllib.request
+    key = os.environ.get("ELEVENLABS_API_KEY")
+    if not key:
+        raise RuntimeError("Falta ELEVENLABS_API_KEY para usar voces 'elevenlabs:<id>'")
+    body = json.dumps({"text": text, "model_id": os.environ.get("ELEVENLABS_MODEL", "eleven_multilingual_v2"),
+                       "voice_settings": {"stability": 0.4, "similarity_boost": 0.8, "speed": float(min(1.2, velocidad))}}).encode()
+    req = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=pcm_44100",
+                                 data=body, headers={"xi-api-key": key, "Content-Type": "application/json"})
+    raw = urllib.request.urlopen(req, timeout=120).read()
+    return np.frombuffer(raw, np.int16).astype(np.float64) / 32768
+
 # ----------------------------------------------------------------- voces
 _voices = {}
 
@@ -96,9 +158,26 @@ def _kokoro_tts(text, voz, velocidad):
     x, sr = _kokoro.create(text, voice=voice, speed=float(min(max(velocidad, 0.5), 2.0)), lang="es")
     return np.asarray(x, dtype=np.float64), sr
 
-def tts(text, voz="em_alex", velocidad=1.0, tono=1.0, hablante=None):
+def tts(text, voz="em_alex", velocidad=1.0, tono=1.0, hablante=None, estilo="locutor", rapido=True):
+    x = _tts_raw(text, voz, velocidad, tono, hablante)
+    if rapido:
+        x = squeeze_silences(x)
+    x = voice_fx(x, estilo)
+    return x / (np.abs(x).max() + 1e-9) * 0.9
+
+def load_line_audio(path):
+    """Audio grabado por el usuario para una línea."""
+    x = load_audio_file(path)
+    a = np.abs(x); idx = np.where(a > 0.02)[0]
+    if len(idx): x = x[max(0, idx[0] - 600): idx[-1] + 2500]
+    return x / (np.abs(x).max() + 1e-9) * 0.9
+
+def _tts_raw(text, voz, velocidad, tono, hablante):
+    if voz.startswith("elevenlabs:"):
+        x = _elevenlabs(clean_text(text), voz.split(":", 1)[1], velocidad)
+        return resample(x, tono) if tono != 1.0 else x
     if voz.split(":")[0].split("+")[0].strip() in KOKORO_VOICES:
-        x, sr = _kokoro_tts(clean_text(text), voz, velocidad * tono)
+        x, sr = _kokoro_tts(clean_text(text), voz, velocidad / tono)
         x = np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x)
         x = resample(x, tono)
         a = np.abs(x); idx = np.where(a > 0.02)[0]

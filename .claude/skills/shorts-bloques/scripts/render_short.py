@@ -279,10 +279,16 @@ def build_timeline(story, fps, fast=False):
             if text and who != "nadie":
                 vc = vcfg.get(who, {}) or {}
                 key = (text, json.dumps(vc, sort_keys=True))
-                if key not in cache:
-                    cache[key] = A.tts(text, vc.get("voz", narr.get("voz", "em_alex")),
-                                       vc.get("velocidad", 1.15), vc.get("tono", 1.0), vc.get("hablante"))
-                wav = cache[key]
+                if ln.get("audio"):
+                    wav = A.load_line_audio(ln["audio"])
+                else:
+                    if key not in cache:
+                        dflt_v = 1.3 if who == "narrador" else 1.25
+                        dflt_t = 0.94 if who == "narrador" else 1.0
+                        cache[key] = A.tts(text, vc.get("voz", narr.get("voz", "em_alex")),
+                                           vc.get("velocidad", dflt_v), vc.get("tono", dflt_t), vc.get("hablante"),
+                                           estilo=story.get("procesado_voz", "locutor"))
+                    wav = cache[key]
             vdur = len(wav) / A.SR if wav is not None else 0.0
             dur = max(vdur + ln.get("pausa", story.get("pausa", 0.04)), ln.get("duracion", 0.0), 0.4)
             words = tokenize(text) if text else []
@@ -605,7 +611,15 @@ def main():
             ch.build(R, dyn, T(0, st.get("y", 0.0), 0) @ root_matrix(st["x"], st["z"], st["yaw"], pose), pose, expr, talk, t)
         # --- cámara
         el = t - cam_t0
-        eye, tgt, fov = camera_for(cam_spec, states, chars, el, L["who"] if L["who"] in states else next(iter(states), None))
+        cspec = cam_spec
+        if (story.get("cortes_auto", True) and L["spec"].get("corte_auto", True) and L["dur"] > 2.3
+                and t - L["t0"] > L["dur"] * 0.5 and (cam_spec or {}).get("plano") not in ("fija", None)):
+            cspec = dict(cam_spec)
+            sg = 1 if li % 2 else -1
+            cspec["angulo"] = cam_spec.get("angulo", 0) + 28 * sg
+            cspec["dist"] = cam_spec.get("dist", 1.0) * (0.8 if cam_spec.get("plano") != "cara" else 0.92)
+            el = t - (L["t0"] + L["dur"] * 0.5)
+        eye, tgt, fov = camera_for(cspec, states, chars, el, L["who"] if L["who"] in states else next(iter(states), None))
         xb0, xb1, zb0, zb1 = info.get("cam_bounds", (-300, 300, -300, 300))
         if not (xb0 <= eye[0] <= xb1 and zb0 <= eye[2] <= zb1):
             dv = eye - tgt; k_ = 1.0

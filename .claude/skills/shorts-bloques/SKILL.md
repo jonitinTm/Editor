@@ -35,8 +35,10 @@ Todo es original: personajes, escenarios, música y efectos se generan por códi
   "palabras_por_subtitulo": 1,   // 1–3
   "etiquetas": false,            // nombre encima de cada personaje
   "cabecera": null,              // texto fijo arriba (opcional)
-  "narrador": {"voz": "em_alex", "velocidad": 1.2},   // voz rápida y natural (Kokoro)
+  "narrador": {"voz": "em_alex", "velocidad": 1.3, "tono": 0.94},   // por defecto: rápida, algo grave
   "pausa": 0.04,                 // silencio entre líneas (ritmo rápido)
+  "procesado_voz": "locutor",    // EQ + compresión tipo locutor ("ninguno" para desactivar)
+  "cortes_auto": true,           // las frases largas cambian de ángulo a mitad (más ritmo)
   "personajes": { "<id>": { ...ver Personajes... } },
   "escenas": [ { ...ver Escenas... } ]
 }
@@ -60,7 +62,10 @@ Voces **Kokoro** (naturales, recomendadas): `em_alex` (narrador), `em_santa` (ho
 mezclar para crear voces únicas: `"em_alex:0.6+em_santa:0.4"`. Voces Piper (respaldo): `es_MX-ald-medium`,
 `es_MX-claude-high`, `es_AR-daniela-high`, `es_ES-sharvard-medium` (`hablante` 0/1).
 `tono` > 1 = más agudo (niños, p. ej. 1.12), < 1 = más grave (villanos, 0.88). `velocidad` 1.15–1.25 da el ritmo de los shorts.
-No clones voces de otras personas o canales; si el usuario quiere SU voz, que grabe y se usen sus audios.
+Los silencios internos de cada frase se acortan solos para mantener el ritmo.
+**Voz premium opcional**: `"voz": "elevenlabs:<voice_id>"` con la variable `ELEVENLABS_API_KEY` (cuenta del usuario;
+la red debe permitir `api.elevenlabs.io`). **Voz propia**: en cualquier línea `"audio": "grabaciones/linea3.mp3"`.
+No clones voces de otras personas o canales.
 
 ### Escenas
 ```json
