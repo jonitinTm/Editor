@@ -639,8 +639,12 @@ def main():
             a = 0.08 * math.exp(-fxa * 2.5)
             eye = eye + np.array([math.sin(t * 61) * a, math.sin(t * 47) * a, 0])
             tgt = tgt + np.array([math.sin(t * 53) * a, math.sin(t * 59) * a, 0])
+        pl_ = (cspec or {}).get("plano")
+        dof_ = (cspec or {}).get("desenfoque", story.get("desenfoque", 1.0)) * {"cara": 1.0, "hombro": 0.8, "medio": 0.55,
+                                                                                 "picado": 0.6, "contrapicado": 0.5}.get(pl_, 0.0)
         img, vp = R.render(merge(static, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1],
-                           shadow_extent=info["shadow_extent"])
+                           shadow_extent=info["shadow_extent"], ao=story.get("oclusion", 1.0),
+                           dof=dof_, focus=float(np.linalg.norm(eye - tgt)))
         tint = None
         if "rojo" in fxl: tint = ((255, 0, 0), 0.25 * math.exp(-fxa * 1.5))
         img = ov.grade(img, bw="bn" in fxl, tint=tint).convert("RGBA")

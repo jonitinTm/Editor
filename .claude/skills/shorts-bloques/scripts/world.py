@@ -389,11 +389,23 @@ class Character:
             rbox(R, out, hip @ T(0, -0.23, 0), (self.LEG_W, 0.5, self.LEG_D), 0.07, pants, **fab)
             knee = hip @ T(0, -0.46, 0) @ Rx(P("knee_" + side, 0.0))
             rbox(R, out, knee @ T(0, -0.2, 0), (self.LEG_W * 0.97, 0.42, self.LEG_D * 0.97), 0.07, pants, **fab)
-            rbox(R, out, knee @ T(0, -0.39, 0.05), (self.LEG_W * 1.02, 0.14, self.LEG_D * 1.2), 0.06, shoes, spec=0.3)
+            rbox(R, out, knee @ T(0, -0.37, 0.05), (self.LEG_W * 1.02, 0.12, self.LEG_D * 1.2), 0.05, shoes, spec=0.3)
+            rbox(R, out, knee @ T(0, -0.445, 0.055), (self.LEG_W * 1.06, 0.04, self.LEG_D * 1.24), 0.015,
+                 "#f2f0ea" if shoes not in ("#f2f2f2", "#ffffff") else "#3a3a3a", spec=0.2)   # suela
+            rbox(R, out, knee @ T(0, -0.33, self.LEG_D * 0.62 + 0.05), (self.LEG_W * 0.7, 0.025, 0.02), 0.008,
+                 "#f4f4f4", spec=0.1)   # cordones
         # --- torso
         tor = base @ T(0, self.HIP_Y, 0) @ Ry(P("twist", 0.0)) @ Rx(P("lean", 0.0)) @ Rz(P("sway", 0.0))
         tl = self.shirt_layer(R)
         rbox(R, out, tor @ T(0, self.TORSO[1] / 2, 0), self.TORSO, (0.1, 0.08, 0.1), shirt, tex=tl, **fab)
+        if s["camisa"] not in ("vestido",):   # cinturón con hebilla
+            rbox(R, out, tor @ T(0, 0.04, 0), (self.TORSO[0] + 0.02, 0.09, self.TORSO[2] + 0.02), 0.03,
+                 s.get("cinturon", "#3a2a20"), spec=0.4)
+            rbox(R, out, tor @ T(0, 0.04, self.TORSO[2] / 2 + 0.012), (0.14, 0.08, 0.02), 0.01, "#d9b44a",
+                 spec=1.2, shin=90)
+        # cuello de la camiseta
+        rbox(R, out, tor @ T(0, self.TORSO[1] - 0.01, 0), (0.46, 0.05, 0.34), 0.025,
+             tuple(v * 0.85 for v in hexcol(shirt)), **fab)
         if s["camisa"] == "vestido":   # falda
             cyl(R, out, tor @ T(0, -0.12, 0), 0.62, 0.48, 0.42, shirt, seg=20, **fab)
         if s["camisa"] == "sudadera":  # capucha en la espalda
@@ -407,10 +419,18 @@ class Character:
             rbox(R, out, sh @ T(0, -0.2, 0), (self.ARM_W, 0.46, self.ARM_D), 0.07, shirt, **fab)
             el = sh @ T(0, -0.42, 0) @ Rx(-P("el_" + side, 0.0))
             if long_sleeves:
-                rbox(R, out, el @ T(0, -0.15, 0), (self.ARM_W * 0.97, 0.32, self.ARM_D * 0.97), 0.07, shirt, **fab)
-                rbox(R, out, el @ T(0, -0.36, 0), (self.ARM_W * 0.9, 0.14, self.ARM_D * 0.85), 0.06, skin, spec=0.2)
+                rbox(R, out, el @ T(0, -0.13, 0), (self.ARM_W * 0.97, 0.28, self.ARM_D * 0.97), 0.07, shirt, **fab)
+                rbox(R, out, el @ T(0, -0.27, 0), (self.ARM_W * 1.01, 0.06, self.ARM_D * 1.01), 0.025,
+                     tuple(v * 0.85 for v in hexcol(shirt)), **fab)   # puño
             else:
-                rbox(R, out, el @ T(0, -0.2, 0), (self.ARM_W * 0.95, 0.44, self.ARM_D * 0.92), 0.07, skin, spec=0.2)
+                rbox(R, out, sh @ T(0, -0.37, 0), (self.ARM_W * 1.02, 0.06, self.ARM_D * 1.02), 0.025,
+                     tuple(v * 0.88 for v in hexcol(shirt)), **fab)   # borde de manga
+                rbox(R, out, el @ T(0, -0.14, 0), (self.ARM_W * 0.93, 0.3, self.ARM_D * 0.9), 0.07, skin, spec=0.2)
+            # mano con pulgar
+            hand = el @ T(0, -0.36, 0)
+            rbox(R, out, hand, (self.ARM_W * 0.92, 0.17, self.ARM_D * 0.86), 0.07, skin, spec=0.22)
+            rbox(R, out, hand @ T(-sx * self.ARM_W * 0.42, 0.02, self.ARM_D * 0.2) @ Rz(sx * 0.3), (0.07, 0.12, 0.08),
+                 0.03, skin, spec=0.22)
             if side == "r" and P("hold"):
                 self._held(R, out, el @ T(0, -0.44, 0.08), P("hold"), t)
         # --- cabeza
@@ -689,7 +709,7 @@ def root_matrix(x, z, yaw, pose):
 
 # ============================================================ entornos
 ENVS = {
-    "dia": dict(sun_dir=(0.45, 0.85, 0.6), sun_col=(1.0, 0.94, 0.84), amb_sky=(0.48, 0.55, 0.68),
+    "dia": dict(sun_dir=(0.45, 0.85, 0.6), sun_col=(0.92, 0.86, 0.76), amb_sky=(0.44, 0.5, 0.63), fill=0.14,
                 amb_gnd=(0.3, 0.28, 0.24), sky_top=(0.13, 0.42, 0.88), sky_hor=(0.66, 0.83, 0.98),
                 cloud=(1.0, 1.0, 1.0), fog=0.006, night=0),
     "tarde": dict(sun_dir=(-0.75, 0.32, 0.55), sun_col=(1.15, 0.72, 0.45), amb_sky=(0.42, 0.38, 0.5),
@@ -796,6 +816,70 @@ def house(R, out, M, col, rng, night, roof="#4a4f5a"):
         cube(R, out, M @ T(1.6 + sx, 1.75, d / 2 + 2.0), (0.2, 2.5, 0.2), "#f4f4f4")
     cube(R, out, M @ T(-3.4, h + 2.2, -1.5), (0.9, 2.6, 0.9), "#8b4a3a", pat="ladrillo", pp=(0.12, 0, 0),
          col2="#d9d0c4", edge=0.0)
+    cube(R, out, M @ T(0, h + 0.02, d / 2 + 0.62), (w + 0.9, 0.16, 0.18), "#e9e9e9", spec=0.6)   # canalón
+    for sx in (-1, 1):
+        cube(R, out, M @ T(sx * (w / 2 + 0.3), h / 2, d / 2 + 0.62), (0.12, h, 0.12), "#e9e9e9", spec=0.6)
+    for x in (-3.2, 3.2):   # jardinera bajo ventana
+        rbox(R, out, M @ T(x, 2.98, d / 2 + 0.3), (1.4, 0.24, 0.32), 0.03, "#8b5a3a", pat="madera", pp=(0.12, 0, 0))
+        for k in range(5):
+            rbox(R, out, M @ T(x - 0.5 + k * 0.25, 3.15, d / 2 + 0.3), (0.2, 0.18, 0.2), 0.08,
+                 rng.choice(["#ff5a7a", "#ffd23f", "#ffffff", "#b06cff"]), spec=0.3)
+    # luces de porche
+    rbox(R, out, M @ T(0.4, 2.4, d / 2 + 0.12), (0.2, 0.3, 0.16), 0.05, "#fff2c0" if night else "#f0ead8",
+         emis=1.0 if night else 0.15)
+
+def mountains(R, out, rng, r0=170, r1=230, n=26, cz=0.0, col="#6f8a6a", rock="#8c8f96", snow=True):
+    """Anillo de montañas low-poly lejanas con picos nevados (dan profundidad al horizonte)."""
+    for i in range(n):
+        a = i * 2 * PI / n + rng.uniform(-0.08, 0.08)
+        rr = rng.uniform(r0, r1); h = rng.uniform(22, 48); w = h * rng.uniform(1.2, 1.7)
+        x, z = math.cos(a) * rr, math.sin(a) * rr + cz
+        M = T(x, 0, z) @ Ry(rng.uniform(0, 6.28))
+        cyl(R, out, M @ T(0, h / 2, 0), w, w * 0.08, h, rock if rng.random() < 0.5 else col, seg=rng.choice([5, 6, 7]),
+            col2="#5f6f5a", pat="follaje", spec=0.0)
+        if snow and h > 34:
+            k = 0.26
+            cyl(R, out, M @ T(0, h * (1 - k / 2) + 0.2, 0), w * 0.08 + (w - w * 0.08) * k * 1.04, w * 0.07, h * k,
+                "#f4f6fa", seg=7, spec=0.3)
+        # colina verde delante
+        hh = rng.uniform(8, 18)
+        cyl(R, out, T(math.cos(a + 0.12) * (r0 - 40), hh / 2, math.sin(a + 0.12) * (r0 - 40) + cz), hh * 2.4, hh * 0.9,
+            hh, "#4f8a3e", seg=9, col2="#6aa84a", pat="follaje", spec=0.0)
+
+def grass(R, out, rng, x0, x1, z0, z1, n=120, avoid=None, flowers=0.25, cols=("#3f8a35", "#5fae43")):
+    """Matas de hierba en cruz y flores pequeñas sobre el césped."""
+    for _ in range(n):
+        x = rng.uniform(x0, x1); z = rng.uniform(z0, z1)
+        if avoid and any(a0 <= x <= a1 and b0 <= z <= b1 for a0, a1, b0, b1 in avoid):
+            continue
+        h = rng.uniform(0.18, 0.34); M = T(x, h / 2, z) @ Ry(rng.uniform(0, 3.14))
+        c = rng.choice(cols)
+        for k in range(3):
+            cube(R, out, M @ Ry(k * 1.05) @ Rz(rng.uniform(-0.25, 0.25)), (0.26, h, 0.02), c, edge=0.0, spec=0.05)
+        if rng.random() < flowers:
+            fc = rng.choice(["#ff5a7a", "#ffd23f", "#ffffff", "#b06cff", "#ff8a3d"])
+            cube(R, out, T(x + 0.05, h + 0.06, z), (0.035, 0.16, 0.035), "#2f7a2f", edge=0.0)
+            rbox(R, out, T(x + 0.05, h + 0.16, z), (0.15, 0.07, 0.15), 0.03, fc, spec=0.3)
+            rbox(R, out, T(x + 0.05, h + 0.19, z), (0.06, 0.04, 0.06), 0.02, "#ffe066")
+
+def bush(R, out, x, z, s=1.0, rng=None, berries=None):
+    rng = rng or random.Random(int(x * 31 + z * 17))
+    g1, g2 = rng.choice([("#3f8a35", "#62a845"), ("#357a30", "#5a9a3a"), ("#4a9440", "#7cbf55")])
+    for bx, by, bz, r in ((0, 0.45, 0, 1.0), (0.45, 0.35, 0.15, 0.75), (-0.42, 0.38, -0.1, 0.8), (0.1, 0.72, -0.05, 0.7)):
+        rr = r * s * rng.uniform(0.9, 1.1)
+        rbox(R, out, T(x + bx * s, by * s, z + bz * s), (rr, rr * 0.85, rr), rr * 0.4, g1, col2=g2, pat="follaje", spec=0.05)
+    if berries:
+        for _ in range(6):
+            a = rng.uniform(0, 6.28)
+            rbox(R, out, T(x + math.cos(a) * 0.5 * s, rng.uniform(0.35, 0.8) * s, z + math.sin(a) * 0.4 * s + 0.15),
+                 (0.09, 0.09, 0.09), 0.04, berries, spec=0.8)
+
+def mailbox(R, out, M, col="#3d5a99", flag="#d93a3a"):
+    rbox(R, out, M @ T(0, 0.55, 0), (0.1, 1.1, 0.1), 0.02, "#5a3b22", pat="madera", pp=(0.1, 0, 0))
+    rbox(R, out, M @ T(0, 1.22, 0), (0.36, 0.32, 0.6), (0.14, 0.14, 0.02), col, spec=0.7, shin=60)
+    rbox(R, out, M @ T(0.2, 1.3, -0.1), (0.03, 0.26, 0.06), 0.01, flag)
+    rbox(R, out, M @ T(0.2, 1.4, -0.02), (0.03, 0.1, 0.16), 0.01, flag)
+
 
 def fence(R, out, x0, x1, z, col="#f7f7f7"):
     n = int((x1 - x0) / 0.32)
@@ -839,8 +923,10 @@ def build_set(R, name, night=False, opts=None):
             cube(R, out, T(x + 1.6, 0.03, -3.0), (2.4, 0.06, 4.6), "#bdb8ae", edge=0)  # camino
             fence(R, out, x - 7.6, x + 0.2, -1.3)
             fence(R, out, x + 3.0, x + 7.6, -1.3)
-            rbox(R, out, T(x + 4.2, 0.6, -1.0), (0.08, 1.2, 0.08), 0.02, "#333333")
-            rbox(R, out, T(x + 4.2, 1.25, -1.0), (0.32, 0.3, 0.5), (0.12, 0.12, 0.02), "#3d5a99")
+            mailbox(R, out, T(x + 4.2, 0, -1.0), rng.choice(["#3d5a99", "#2b2b2b", "#a33a3a", "#e8e8e8"]))
+            for bx in (-5.0, -1.2, 4.2, 6.4):
+                bush(R, out, x + bx, -7.7 + rng.uniform(-0.2, 0.2), rng.uniform(0.7, 1.0), rng=rng,
+                     berries="#e04a5a" if rng.random() < 0.25 else None)
             tree(R, out, x - 6.5, -4.5, rng.uniform(0.9, 1.2), rng=rng)
             house(R, out, T(x + 8, 0, 19.5) @ Ry(PI), PASTEL[(i + 3) % len(PASTEL)], rng, night)
             tree(R, out, x + 1.5, 12.5, rng.uniform(0.8, 1.1), rng=rng)
@@ -849,6 +935,9 @@ def build_set(R, name, night=False, opts=None):
         for i in range(60):
             a = rng.uniform(0, 2 * PI); rr = rng.uniform(55, 90)
             tree(R, out, math.cos(a) * rr, math.sin(a) * rr, rng.uniform(1.5, 2.4), kind="pino", rng=rng)
+        grass(R, out, rng, -45, 45, -7.4, -1.6, n=900, avoid=[(x - 0.2 + 1.6 - 1.4, x + 1.6 + 1.4, -5.4, -0.6) for x in range(-64, 65, 16)])
+        grass(R, out, rng, -45, 45, 10.4, 16.0, n=500)
+        mountains(R, out, rng)
         info["shadow_extent"] = 20; info["cam_bounds"] = (-300, 300, -4.6, 12.5)
     elif name == "calle":
         cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#8a8f96", pat="baldosa", pp=(2.0, 0, 0), edge=0)
@@ -922,6 +1011,11 @@ def build_set(R, name, night=False, opts=None):
             cube(R, out, T(x, 0.08, z), (0.05, 0.16, 0.05), "#2f7a2f")
         for xx in range(-30, 31, 10):
             lamp(R, out, xx, 2.6, night)
+        grass(R, out, rng, -30, 30, -8, -2.2, n=700, avoid=[(-10.5, -3.5, -12.5, -5.5), (-8.6, -5.4, -8, -2)], flowers=0.35)
+        grass(R, out, rng, -30, 30, 2.2, 10, n=500, flowers=0.35)
+        for xx in (-16, -9.5, 6.5, 15.5):
+            bush(R, out, xx, -2.8, 0.8, rng=rng, berries="#e04a5a" if xx > 0 else None)
+        mountains(R, out, rng)
         for i in range(50):
             a = rng.uniform(0, 2 * PI); rr = rng.uniform(55, 90)
             tree(R, out, math.cos(a) * rr, math.sin(a) * rr, rng.uniform(1.5, 2.4), kind="pino", rng=rng)
@@ -946,6 +1040,14 @@ def build_set(R, name, night=False, opts=None):
             cyl(R, out, T(x, 0.12, z), 0.05, 0.05, 0.24, "#f2ead8", seg=8)
             rbox(R, out, T(x, 0.27, z), (0.3, 0.14, 0.3), (0.13, 0.07, 0.13), "#d63a2f", spec=0.6)
         cyl(R, out, T(-5, 0.35, -2.6) @ Rz(PI / 2) @ Ry(0.3), 0.35, 0.32, 4.0, "#6b4a2f", seg=14, pat="tela")
+        grass(R, out, rng, -30, 30, -8, -1.6, n=900, flowers=0.15, cols=("#2f7a2a", "#4f9a3a", "#5d9a40"))
+        grass(R, out, rng, -30, 30, 1.8, 8, n=600, flowers=0.15, cols=("#2f7a2a", "#4f9a3a", "#5d9a40"))
+        for i in range(25):   # helechos
+            x = rng.uniform(-20, 20); z = rng.choice([rng.uniform(-5, -2.0), rng.uniform(2.2, 5)])
+            for k in range(6):
+                a = k * PI / 3 + rng.uniform(-0.2, 0.2)
+                cube(R, out, T(x, 0.22, z) @ Ry(a) @ T(0, 0, 0.3) @ Rx(0.7), (0.16, 0.03, 0.7), "#3f8a35", edge=0.0)
+        mountains(R, out, rng, r0=150, n=22, rock="#7d8590")
         info["shadow_extent"] = 16; info["cam_bounds"] = (-38, 38, -1.9, 3.8)
     elif name == "templo":
         cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#4a8236", col2="#6a9e48", pat="cesped", edge=0)
@@ -972,6 +1074,17 @@ def build_set(R, name, night=False, opts=None):
         for i in range(50):
             a = rng.uniform(0, 2 * PI); rr = rng.uniform(16, 50)
             tree(R, out, math.cos(a) * rr, math.sin(a) * rr - 5, rng.uniform(1.0, 1.8), rng=rng)
+        grass(R, out, rng, -14, 14, 6, 14, n=350, flowers=0.2)
+        grass(R, out, rng, -14, -8.2, -12, 6, n=200, flowers=0.2)
+        grass(R, out, rng, 8.2, 14, -12, 6, n=200, flowers=0.2)
+        for xx, zz in ((-9, -9), (9, -8), (-10, 3), (10, 4)):
+            bush(R, out, xx, zz, 1.1, rng=rng)
+        for i in range(10):   # piedras sueltas
+            x = rng.uniform(-8, 8); z = rng.uniform(1, 7)
+            if abs(x) < 2.5: continue
+            s_ = rng.uniform(0.15, 0.4)
+            rbox(R, out, T(x, s_ * 0.3, z) @ Ry(rng.uniform(0, 6)), (s_ * 1.4, s_, s_), s_ * 0.3, "#b3a688")
+        mountains(R, out, rng, r0=140, n=22, cz=-5)
         info["shadow_extent"] = 16; info["cam_bounds"] = (-12, 12, -8.5, 12)
     elif name in ("casa", "escuela", "tienda", "habitacion"):
         info["interior"] = True; info["shadow_extent"] = 10; info["cam_bounds"] = (-6.5, 6.5, -5.1, 10.6)

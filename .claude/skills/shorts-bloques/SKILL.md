@@ -39,6 +39,8 @@ Todo es original: personajes, escenarios, música y efectos se generan por códi
   "pausa": 0.04,                 // silencio entre líneas (ritmo rápido)
   "procesado_voz": "locutor",    // EQ + compresión tipo locutor ("ninguno" para desactivar)
   "cortes_auto": true,           // las frases largas cambian de ángulo a mitad (más ritmo)
+  "oclusion": 1.0,               // sombras de contacto (SSAO) en esquinas y bajo objetos; 0 = desactivar
+  "desenfoque": 1.0,             // desenfoque de fondo en planos cerrados (cara/hombro/medio); 0 = nada
   "personajes": { "<id>": { ...ver Personajes... } },
   "escenas": [ { ...ver Escenas... } ]
 }
@@ -149,6 +151,13 @@ Claves del `guion` de cada panel (se aplican en el segundo `t`; los números se 
 Acciones de esfuerzo: `levantar`, `levantar_fuerte`, `empujar`, `golpear`, `jadear`, `arrodillado` (+ todas las demás).
 Idea de arquetipos: Motivación (empieza fuerte y abandona), Disciplina (lenta pero constante, gana),
 Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excusas, Miedo...
+
+## Gráficos
+
+- Iluminación: sol con halo, sombras suaves (PCF), oclusión ambiental (SSAO), luz de relleno de cámara, rim light, niebla y bloom.
+- Profundidad de campo automática: en `cara` el fondo se desenfoca fuerte, en `hombro`/`medio`/`picado` algo menos; en planos abiertos nada. Se ajusta por guion (`desenfoque`) o por plano (`"camara": {"plano": "cara", "desenfoque": 0.5}`).
+- Los exteriores (barrio, parque, bosque, templo) tienen montañas low-poly nevadas en el horizonte, hierba en matas, flores, arbustos (algunos con bayas), helechos en el bosque. Las casas llevan canalones, jardineras con flores, luz de porche y buzón.
+- Los personajes tienen manos con pulgar, cinturón con hebilla, cuello y puños de la ropa, suela y cordones. Color del cinturón: `"cinturon": "#hex"` en el personaje.
 
 ## Consejos de estilo (lo que funciona en este formato)
 - Narrador en primera persona ("En mi ciudad…", "Ayer me pasó…") y frases que cortan con suspense.

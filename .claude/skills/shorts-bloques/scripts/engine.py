@@ -220,7 +220,7 @@ void main(){
       } else base = f_col2;
     }
   }
-  if (pat == 2) { float s = fract(fc.y / f_pat.y); base *= (s < 0.14) ? 0.8 : (0.96 + 0.06*s); }
+  if (pat == 2 && f_pat.y > 1e-4) { float s = fract(fc.y / f_pat.y); base *= (s < 0.14) ? 0.8 : (0.96 + 0.06*s); }
   if (pat == 3) { vec2 id = floor(fc / f_pat.y); base = mod(id.x + id.y, 2.0) < 1.0 ? f_col : f_col2;
     vec2 q = fract(fc / f_pat.y); if (min(q.x, q.y) < 0.03) base *= 0.85; }
   if (pat == 4) { float row = floor(fc.y / f_pat.y); float off = hash(vec2(row, 1.0)) * 3.0;
@@ -292,6 +292,7 @@ void main(){ v_p = in_p; gl_Position = vec4(in_p, 0.9999, 1.0); }
 SKY_FS = """
 #version 330
 uniform mat4 u_inv; uniform vec3 u_top; uniform vec3 u_hor; uniform vec3 u_cloud; uniform float u_t; uniform float u_night;
+uniform vec3 u_sun; uniform vec3 u_suncol;
 in vec2 v_p; out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -302,6 +303,9 @@ void main(){
   vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
   float y = clamp(d.y, -0.2, 1.0);
   vec3 col = mix(u_hor, u_top, pow(clamp(y, 0.0, 1.0), 0.55));
+  float sd = max(dot(d, normalize(u_sun)), 0.0);
+  col += u_suncol * (pow(sd, 12.0) * 0.18 + pow(sd, 90.0) * 0.35) * (1.0 - u_night * 0.6);
+  col = mix(col, vec3(1.0, 0.98, 0.9) * (1.0 - u_night * 0.3), smoothstep(0.9993, 0.9997, sd));
   if (d.y > 0.01) {
     vec2 p = d.xz / (d.y + 0.08) * 1.3 + vec2(u_t * 0.02, 0.0);
     float c = fbm(p * 0.9);
@@ -310,6 +314,62 @@ void main(){
     vec3 cc = mix(u_cloud, u_cloud * 0.78, smoothstep(0.45, 0.8, sh));
     col = mix(col, cc, c * 0.95);
     if (u_night > 0.5) { float st = step(0.9965, hash(floor(d.xz / (d.y + 0.05) * 140.0))); col += st * (1.0 - c) * 0.8; }
+  }
+  o = vec4(col, 1.0);
+}
+"""
+
+POST_FS = """
+#version 330
+uniform sampler2D u_color; uniform sampler2D u_depth;
+uniform vec2 u_texel; uniform vec2 u_res;
+uniform float u_near; uniform float u_far; uniform float u_tanh; uniform float u_aspect;
+uniform float u_ao; uniform float u_aor; uniform float u_focus; uniform float u_dof;
+in vec2 v_p; out vec4 o;
+float lin(vec2 uv){ float d = texture(u_depth, uv).r; float z = d * 2.0 - 1.0;
+  return 2.0 * u_near * u_far / (u_far + u_near - z * (u_far - u_near)); }
+vec3 vpos(vec2 uv){ float z = lin(uv); vec2 n = uv * 2.0 - 1.0; return vec3(n.x * u_tanh * u_aspect * z, n.y * u_tanh * z, -z); }
+float coc_of(float z, float d){ if (d >= 0.99999) return 14.0 * min(u_dof, 1.0);
+  if (z < u_focus + 0.35) return 0.0;
+  return clamp((z - u_focus - 0.35) / max(z, 0.1) * u_dof * 10.0, 0.0, 12.0); }
+void main(){
+  vec2 uv = v_p * 0.5 + 0.5;
+  float d0 = texture(u_depth, uv).r;
+  vec3 col = texture(u_color, uv).rgb;
+  float z = lin(uv);
+  if (u_dof > 0.0) {                       // profundidad de campo
+    float c0 = coc_of(z, d0);
+    if (c0 > 0.6) {
+      vec3 acc = vec3(0.0); float ws = 0.0;
+      for (int i = 0; i < 20; i++) {
+        float a = float(i) * 2.39996; float r = sqrt((float(i) + 0.5) / 20.0);
+        vec2 suv = uv + vec2(cos(a), sin(a)) * r * c0 / u_res;
+        float ds = texture(u_depth, suv).r; float zs = lin(suv); float cs = coc_of(zs, ds);
+        float w = (zs < u_focus + 0.6) ? 0.0 : 1.0;
+        acc += texture(u_color, suv).rgb * w; ws += w;
+      }
+      col = acc / max(ws, 1e-3);
+    }
+  }
+  if (u_ao > 0.0 && d0 < 0.99999) {        // oclusión ambiental (SSAO)
+    vec3 P = vpos(uv);
+    vec3 px = vpos(uv + vec2(u_texel.x, 0.0)) - P; vec3 py = vpos(uv + vec2(0.0, u_texel.y)) - P;
+    vec3 px2 = P - vpos(uv - vec2(u_texel.x, 0.0)); vec3 py2 = P - vpos(uv - vec2(0.0, u_texel.y));
+    if (dot(px2, px2) < dot(px, px)) px = px2;
+    if (dot(py2, py2) < dot(py, py)) py = py2;
+    vec3 N = normalize(cross(px, py)); if (dot(N, -P) < 0.0) N = -N;
+    float rr = u_aor / (z * u_tanh * 2.0);
+    vec2 q4 = mod(floor(gl_FragCoord.xy), 4.0);
+    float rnd = (q4.x * 4.0 + q4.y) / 16.0 * 6.2831;
+    float occ = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float a = rnd + float(i) * 2.39996; float r = (float(i) + 0.5) / 12.0;
+      vec2 off = vec2(cos(a) / u_aspect, sin(a)) * r * rr;
+      vec3 v = vpos(uv + off) - P; float vv = dot(v, v);
+      occ += max(0.0, dot(v, N) - 0.035 * z - 0.015) / (vv + 0.03) * (1.0 - smoothstep(u_aor * u_aor, 4.0 * u_aor * u_aor, vv));
+    }
+    float ao = clamp(1.0 - u_ao * occ / 12.0 * u_aor * 1.6, 0.0, 1.0);
+    col *= mix(1.0, ao, 0.85);
   }
   o = vec4(col, 1.0);
 }
@@ -334,7 +394,18 @@ class Renderer:
         self.sky_vao = ctx.vertex_array(self.sky, [(ctx.buffer(quad.tobytes()), "2f", "in_p")])
         self.msaa = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4, samples=samples)],
                                     depth_attachment=ctx.depth_renderbuffer((W, H), samples=samples))
-        self.resolve = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
+        self.color_tex = ctx.texture((W, H), 4)
+        self.color_tex.filter = (moderngl.LINEAR, moderngl.LINEAR); self.color_tex.repeat_x = self.color_tex.repeat_y = False
+        self.resolve = ctx.framebuffer(color_attachments=[self.color_tex])
+        dw, dh = W // 2, H // 2
+        self.depth_tex = ctx.depth_texture((dw, dh))
+        self.depth_tex.filter = (moderngl.NEAREST, moderngl.NEAREST); self.depth_tex.compare_func = ""
+        self.depth_tex.repeat_x = self.depth_tex.repeat_y = False
+        self.depth_fbo = ctx.framebuffer(depth_attachment=self.depth_tex)
+        self.dsize = (dw, dh)
+        self.post_fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
+        self.post = ctx.program(vertex_shader=SKY_VS, fragment_shader=POST_FS)
+        self.post_vao = ctx.vertex_array(self.post, [(ctx.buffer(quad.tobytes()), "2f", "in_p")])
         self.shadow_tex = ctx.depth_texture((shadow_size, shadow_size))
         self.shadow_tex.repeat_x = self.shadow_tex.repeat_y = False
         self.shadow_tex.filter = (moderngl.NEAREST, moderngl.NEAREST)
@@ -390,7 +461,8 @@ class Renderer:
         return self.ctx.vertex_array(prog, [(vbo, "3f 3f 2f", "in_pos", "in_norm", "in_uv"),
                                             (ibuf, INST_FMT, *INST_ATTRS)])
 
-    def render(self, instances, cam_eye, cam_target, env, fov=55, t=0.0, shadow_center=None, shadow_extent=22):
+    def render(self, instances, cam_eye, cam_target, env, fov=55, t=0.0, shadow_center=None, shadow_extent=22,
+               ao=1.0, ao_radius=0.45, dof=0.0, focus=5.0):
         """instances: dict mesh_key -> lista de arrays float32 (INST_FLOATS)."""
         ctx = self.ctx
         if self.layers and (self.texarr is None or self.tex_dirty):
@@ -442,6 +514,7 @@ class Renderer:
         put(self.sky, "u_inv", np.linalg.inv(vp)); put(self.sky, "u_top", tuple(env["sky_top"]))
         put(self.sky, "u_hor", tuple(env["sky_hor"])); put(self.sky, "u_cloud", tuple(env["cloud"]))
         put(self.sky, "u_t", float(t)); put(self.sky, "u_night", float(env.get("night", 0)))
+        put(self.sky, "u_sun", tuple(float(x) for x in sun)); put(self.sky, "u_suncol", tuple(env["sun_col"]))
         self.sky_vao.render()
         ctx.enable(moderngl.DEPTH_TEST)
         p = self.prog
@@ -457,7 +530,28 @@ class Renderer:
         for key, ib, n in bufs:
             v = self._vao(key, p, ib); v.render(instances=n); vaos.append(v)
         ctx.copy_framebuffer(self.resolve, self.msaa)
-        data = self.resolve.read(components=3)
+        # profundidad (media resolución) para SSAO y desenfoque
+        need_post = ao > 0 or dof > 0
+        if need_post:
+            self.depth_fbo.use(); self.depth_fbo.clear(depth=1.0)
+            ctx.enable(moderngl.DEPTH_TEST)
+            put(self.sprog, "u_vp", vp); put(self.sprog, "u_lvp", lvp)
+            for key, ib, n in bufs:
+                v = self._vao(key, self.sprog, ib); v.render(instances=n); vaos.append(v)
+            ctx.disable(moderngl.DEPTH_TEST)
+            self.post_fbo.use()
+            q = self.post
+            self.color_tex.use(location=2); put(q, "u_color", 2)
+            self.depth_tex.use(location=3); put(q, "u_depth", 3)
+            put(q, "u_texel", (1.0 / self.dsize[0], 1.0 / self.dsize[1])); put(q, "u_res", (float(self.W), float(self.H)))
+            put(q, "u_near", 0.08); put(q, "u_far", 400.0)
+            put(q, "u_tanh", math.tan(math.radians(fov) / 2)); put(q, "u_aspect", self.W / self.H)
+            put(q, "u_ao", float(ao)); put(q, "u_aor", float(ao_radius))
+            put(q, "u_focus", float(focus)); put(q, "u_dof", float(dof) * self.W / 1080)
+            self.post_vao.render()
+            data = self.post_fbo.read(components=3)
+        else:
+            data = self.resolve.read(components=3)
         for v in vaos: v.release()
         for _, ib, _ in bufs + sbufs: ib.release()
         img = Image.frombytes("RGB", (self.W, self.H), data).transpose(Image.FLIP_TOP_BOTTOM)
