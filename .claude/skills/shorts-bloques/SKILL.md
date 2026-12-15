@@ -35,7 +35,8 @@ Todo es original: personajes, escenarios, música y efectos se generan por códi
   "palabras_por_subtitulo": 1,   // 1–3
   "etiquetas": false,            // nombre encima de cada personaje
   "cabecera": null,              // texto fijo arriba (opcional)
-  "narrador": {"voz": "es_MX-ald-medium", "velocidad": 1.08, "tono": 0.95},
+  "narrador": {"voz": "em_alex", "velocidad": 1.2},   // voz rápida y natural (Kokoro)
+  "pausa": 0.04,                 // silencio entre líneas (ritmo rápido)
   "personajes": { "<id>": { ...ver Personajes... } },
   "escenas": [ { ...ver Escenas... } ]
 }
@@ -55,15 +56,19 @@ Todo es original: personajes, escenarios, música y efectos se generan por códi
 | `escala` | 0.7 = niño, 1.15 = grandullón |
 | `voz` | `{"voz": "...", "velocidad": 1.0, "tono": 1.0, "hablante": 0}` |
 
-Voces: `es_MX-ald-medium` (narrador grave), `es_MX-claude-high` (chico), `es_AR-daniela-high` (mujer),
-`es_ES-sharvard-medium` (`hablante` 0 = hombre, 1 = mujer). `tono` > 1 = más agudo (niños), < 1 = más grave.
+Voces **Kokoro** (naturales, recomendadas): `em_alex` (narrador), `em_santa` (hombre), `ef_dora` (mujer); se pueden
+mezclar para crear voces únicas: `"em_alex:0.6+em_santa:0.4"`. Voces Piper (respaldo): `es_MX-ald-medium`,
+`es_MX-claude-high`, `es_AR-daniela-high`, `es_ES-sharvard-medium` (`hablante` 0/1).
+`tono` > 1 = más agudo (niños, p. ej. 1.12), < 1 = más grave (villanos, 0.88). `velocidad` 1.15–1.25 da el ritmo de los shorts.
+No clones voces de otras personas o canales; si el usuario quiere SU voz, que grabe y se usen sus audios.
 
 ### Escenas
 ```json
 {
-  "lugar": "barrio",      // barrio | calle | parque | casa | habitacion | escuela | tienda
+  "lugar": "barrio",      // barrio | calle | parque | bosque | templo | casa | habitacion | escuela | tienda
   "hora": "dia",          // dia | tarde | noche
   "clima": null,          // lluvia | nieve
+  "extras": 6,            // figurantes paseando al fondo ("zona_extras": [zmin, zmax])
   "pizarra": "2+2=?",     // texto de la pizarra (escuela)    "letrero": "SUPER" (tienda)
   "actores": {"leo": {"pos": [0, 0], "mira": 0, "accion": "quieto", "cara": "feliz", "objeto": "libro"}},
   "props": [{"tipo": "cartel", "pos": [3, -1], "mira": -20, "texto": "PROHIBIDO LEER"}],
@@ -74,10 +79,12 @@ Coordenadas en metros. `pos: [x, z]`; el escenario está pensado para actuar en 
 (en interiores: x∈[-5,5], z∈[-4,4]). `mira` en grados: 0 = mirando a +z (hacia la cámara por defecto), 90 = hacia +x;
 o el id de otro personaje para mirarlo.
 
-**Props**: `auto`, `patrulla`, `arbol`, `pino`, `banca`, `cartel` (texto con postes), `letrero` (texto de pared),
+**Props**: `fruta` (mágica, flotando: `color`, `espiral`, `forma`: redonda|estrella|ancestral, `tam`, `altura`, `brillo`),
+`roca`, `columna`, `auto`, `patrulla`, `arbol`, `pino`, `banca`, `cartel` (texto con postes), `letrero` (texto de pared),
 `dinero`, `regalo`, `pelota`, `cono`, `basurero`, `caja`, `mesa`, `silla`, `cama`, `puerta`, `muro`, `libro`.
 Campos: `pos`, `mira`, `color`, `escala`, `texto`, `ancho`, `alto`, `y`, `fondo`, `letra`.
 Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. ej. una patrulla que llega).
+`"hasta": <índice>` lo hace desaparecer desde esa línea (p. ej. la fruta que alguien se come); `"aparece": <índice>`.
 
 ### Líneas (cada una = un plano)
 ```json
@@ -88,6 +95,7 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
  "cara": {"leo": "shock"},
  "fx": ["zoom", "flash"], "sfx": "boom",
  "particulas": {"tipo": "confeti", "en": "leo"},
+ "rayo": {"de": "kai", "a": "vex", "color": "#ffc21a"},
  "rotulo": "AL DÍA SIGUIENTE...", "duracion": 1.5, "pausa": 0.12,
  "burbuja": false, "musica": "parar", "fundido_salida": false}
 ```
@@ -102,13 +110,19 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
 - **Caras**: `normal`, `feliz`, `risa`, `shock`, `miedo`, `triste`, `llorar`, `enojado`, `sospecha`, `presumido`,
   `amor`, `muerto`, `dormido`, `pensativo`, `nervioso` (+ alias como `cansado`, `sorprendido`, `furioso`…).
   La boca se sincroniza sola con la voz del personaje que habla.
-- **Objetos en la mano**: `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`.
+- **Poderes** (en `hacer` o en `actores`): `aura` (color o null), `brillo` (pelo brillante 0–1), `color_pelo`
+  (transformación), cara `poder` (ojos que brillan), cara `malvado`; acciones `poder`, `flotar`, `lanzar`,
+  `lanzar_flotando`, `comer`; `rayo` en la línea dispara un haz de energía entre dos personajes.
+- **Objetos en la mano**: `fruta` (+ `color_objeto`), `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`.
 - **fx**: `zoom` (golpe de zoom), `temblor`, `flash`, `rojo`, `bn` (blanco y negro, para recuerdos), `fundido`.
 - **sfx**: `boom`, `whoosh`, `pop`, `ding`, `golpe`, `sirena`, `error`, `dinero`, `grillos`, `latido`, `suspenso`,
   `campana`, `toc`, `risa`, `fallo`, `exito` (lista o `{"nombre": "boom", "t": 0.5, "vol": 0.7}`).
 - **Partículas**: `confeti`, `polvo`, `chispas`, `explosion`, `dinero`, `corazones`, `humo`, `lagrimas`, `estrellas`,
   `agua` (`en`: id o `[x,z]`/`[x,y,z]`, `duracion`, `cantidad`, `color`). Al correr sale polvo automáticamente.
 
+- **Cámara segura**: cada escenario limita dónde puede ir la cámara (no atraviesa casas ni paredes). En `calle`
+  usa `"dist": 0.7` en planos amplios (es estrecha). El plano `dos` es diagonal (`giro`, por defecto 40°) para que
+  quepan dos personajes en vertical.
 - **Actores**: `altura` sube al personaje (p. ej. `"accion": "sentado", "altura": 0.42` para sentarse en el sofá de `casa`,
   que está en x≈0.85, z≈-3.75). En primeros planos usa `angulo` entre -30 y 30 (más allá solo se ve pelo).
 
@@ -145,5 +159,6 @@ Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excus
 - `scripts/particles.py` — partículas y clima
 - `scripts/audio.py` — voces Piper, música sintetizada y efectos
 - `scripts/panels.py` — formato paneles (motivación)
-- `ejemplos/` — guiones de ejemplo: `leer_es_ilegal.json` (historia), `motivacion_puerta.json` (paneles)
+- `ejemplos/` — guiones de ejemplo: `leer_es_ilegal.json` (historia), `fruta_ancestral.json` (poderes/anime),
+  `motivacion_puerta.json` (paneles)
 - `fuentes/` — Lilita One (licencia OFL)

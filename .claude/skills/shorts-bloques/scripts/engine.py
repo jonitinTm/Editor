@@ -192,7 +192,7 @@ FS = """
 uniform sampler2DArray u_tex;
 uniform sampler2D u_shadow;
 uniform vec3 u_sun; uniform vec3 u_suncol; uniform vec3 u_sky; uniform vec3 u_gnd;
-uniform vec3 u_fog; uniform float u_fogd; uniform vec3 u_cam; uniform float u_night; uniform float u_texel; uniform mat4 u_lvp2;
+uniform vec3 u_fog; uniform float u_fogd; uniform vec3 u_cam; uniform float u_night; uniform float u_texel; uniform mat4 u_lvp2; uniform float u_fill;
 in vec3 v_w; in vec3 v_n; in vec2 v_uv; in vec3 v_l; in vec3 v_lp; in vec3 v_ln;
 flat in vec3 f_col; flat in vec3 f_col2; flat in vec4 f_pat; flat in vec4 f_misc; flat in vec3 f_half; flat in vec4 f_ext;
 out vec4 o;
@@ -269,6 +269,7 @@ void main(){
   float spec = pow(max(dot(n, H), 0.0), f_ext.y > 0.0 ? f_ext.y : 40.0) * f_ext.x;
   vec3 col = base * (amb + u_suncol * ndl * sh) + u_suncol * spec * sh;
   col += pow(1.0 - max(dot(n, V), 0.0), 4.0) * 0.12 * u_sky * f_ext.z;
+  col += base * u_fill * max(dot(n, V), 0.0);   // luz de relleno desde la cámara
   col = mix(col, base * 1.15, emis);
   float d = length(v_w - u_cam);
   float fg = 1.0 - exp(-max(d - 6.0, 0.0) * u_fogd);
@@ -449,7 +450,7 @@ class Renderer:
         put(p, "u_sky", tuple(env["amb_sky"])); put(p, "u_gnd", tuple(env["amb_gnd"]))
         put(p, "u_fog", tuple(env["sky_hor"])); put(p, "u_fogd", float(env.get("fog", 0.012)))
         put(p, "u_cam", tuple(float(x) for x in cam_eye)); put(p, "u_night", float(env.get("night", 0)))
-        put(p, "u_texel", 1.0 / self.shadow_size)
+        put(p, "u_texel", 1.0 / self.shadow_size); put(p, "u_fill", float(env.get("fill", 0.22)))
         self.shadow_tex.use(location=1); put(p, "u_shadow", 1)
         if self.texarr is not None:
             self.texarr.use(location=0); put(p, "u_tex", 0)

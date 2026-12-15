@@ -74,7 +74,37 @@ def clean_text(text):
     """Quita marcas de color (**x**, ##x##, ++x++) para la voz."""
     return re.sub(r"(\*\*|##|\+\+)", "", text)
 
-def tts(text, voz="es_MX-ald-medium", velocidad=1.0, tono=1.0, hablante=None):
+KOKORO_DIR = os.environ.get("SHORTS_KOKORO", os.path.expanduser("~/.cache/shorts-bloques/kokoro"))
+KOKORO_VOICES = ("em_alex", "em_santa", "ef_dora")
+_kokoro = None
+
+def _kokoro_tts(text, voz, velocidad):
+    """Kokoro (voz natural). voz: 'em_alex', 'ef_dora' o mezcla 'em_alex:0.7+em_santa:0.3'."""
+    global _kokoro
+    from kokoro_onnx import Kokoro
+    if _kokoro is None:
+        _kokoro = Kokoro(os.path.join(KOKORO_DIR, "kokoro-v1.0.onnx"), os.path.join(KOKORO_DIR, "voices-v1.0.bin"))
+    if "+" in voz or ":" in voz:
+        style = None
+        for part in voz.split("+"):
+            name, _, w = part.partition(":")
+            v = _kokoro.get_voice_style(name.strip()) * float(w or 1.0)
+            style = v if style is None else style + v
+        voice = style
+    else:
+        voice = voz
+    x, sr = _kokoro.create(text, voice=voice, speed=float(min(max(velocidad, 0.5), 2.0)), lang="es")
+    return np.asarray(x, dtype=np.float64), sr
+
+def tts(text, voz="em_alex", velocidad=1.0, tono=1.0, hablante=None):
+    if voz.split(":")[0].split("+")[0].strip() in KOKORO_VOICES:
+        x, sr = _kokoro_tts(clean_text(text), voz, velocidad * tono)
+        x = np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x)
+        x = resample(x, tono)
+        a = np.abs(x); idx = np.where(a > 0.02)[0]
+        if len(idx):
+            x = x[max(0, idx[0] - 600): idx[-1] + 2500]
+        return x / (np.abs(x).max() + 1e-9) * 0.9
     from piper import SynthesisConfig
     v = _voice(voz)
     cfg = SynthesisConfig(speaker_id=hablante, length_scale=(1.0 / velocidad) * tono,

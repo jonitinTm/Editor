@@ -1,0 +1,82 @@
+{
+  "titulo": "Mi fruta era ANCESTRAL",
+  "musica": "epica",
+  "volumen_musica": 0.32,
+  "narrador": {"voz": "em_alex", "velocidad": 1.2},
+  "personajes": {
+    "kai": {"nombre": "Kai", "pelo": "despeinado", "color_pelo": "#ff7a1a", "camisa": "camiseta", "color_camisa": "#f5f5f5",
+            "color2": "#2b6cd6", "pantalon": "#2b3f66", "zapatos": "#e8e8e8", "escala": 0.9, "accesorios": ["pecas"],
+            "voz": {"voz": "em_alex", "velocidad": 1.15, "tono": 1.12}},
+    "vex": {"nombre": "Vex", "pelo": "punta", "color_pelo": "#1a1a1a", "camisa": "sudadera", "color_camisa": "#2a2238",
+            "pantalon": "#151515", "zapatos": "#3a2a55", "escala": 1.1,
+            "voz": {"voz": "em_santa", "velocidad": 1.1, "tono": 0.88}}
+  },
+  "escenas": [
+    {"lugar": "barrio", "hora": "dia", "extras": 6,
+     "actores": {"kai": {"pos": [3.6, 0.9], "mira": -20}},
+     "props": [{"tipo": "fruta", "pos": [-2.2, -0.6], "altura": 1.5, "color": "#e8402f", "espiral": "#ffb02e"},
+               {"tipo": "fruta", "pos": [0.0, -1.1], "altura": 1.9, "color": "#4fc3f7", "espiral": "#e1f5fe"},
+               {"tipo": "fruta", "pos": [2.2, -0.6], "altura": 1.5, "color": "#ffd23f", "forma": "estrella", "espiral": "#ff8f00"}],
+     "lineas": [
+       {"texto": "En mi mundo, la fruta que comes a los **dieciséis** decide tu poder.", "camara": {"plano": "cara", "de": "kai"}, "cara": {"kai": "shock"}, "fx": "zoom", "sfx": "boom"},
+       {"texto": "##Fuego,## ++hielo,++ **rayos...**", "camara": {"plano": "fija", "pos": [0, 1.9, 4.2], "mira": [0, 1.55, -0.9], "mov": "acercar"}, "sfx": "ding", "particulas": {"tipo": "estrellas", "en": [0, 1.7, -0.9]}},
+       {"texto": "Por eso todos salen a **buscarlas.**", "camara": {"plano": "amplio", "de": "kai", "angulo": 35}, "hacer": {"kai": {"accion": "correr", "a": [-16, 0.9]}}, "sfx": "whoosh"}
+     ]},
+    {"lugar": "templo", "hora": "tarde",
+     "actores": {"vex": {"pos": [7, 1.5], "mira": -90}},
+     "props": [{"tipo": "fruta", "forma": "ancestral", "pos": [0, -3], "altura": 1.8, "tam": 0.6, "color": "#9b5cff", "espiral": "#ff4fd8", "hasta": 2}],
+     "lineas": [
+       {"texto": "Pero cada **cien años** aparece una ##súper fruta.##", "camara": {"plano": "fija", "pos": [0.3, 1.0, 1.6], "mira": [0, 1.9, -3], "mov": "subir"}, "sfx": "suspenso", "particulas": {"tipo": "estrellas", "en": [0, 1.8, -3]}},
+       {"texto": "Y esta vez... la encontró **Vex.**", "camara": {"plano": "medio", "de": "vex", "angulo": 25}, "hacer": {"vex": {"a": [1.3, -1.6], "accion": "caminar", "despues": "quieto", "mira": 180}}, "cara": {"vex": "malvado"}},
+       {"quien": "vex", "texto": "Por fin... ¡el poder es **mío!**", "camara": {"plano": "cara", "de": "vex", "angulo": 20}, "hacer": {"vex": {"accion": "comer", "objeto": "fruta", "color_objeto": "#9b5cff", "mira": 20}}, "cara": {"vex": "malvado"}},
+       {"texto": "Vex se volvió ##imparable.##", "camara": {"plano": "contrapicado", "de": "vex"}, "hacer": {"vex": {"accion": "poder", "objeto": null, "aura": "#9b5cff", "brillo": 0.5, "color_pelo": "#5b1fa8"}}, "cara": {"vex": "malvado"}, "fx": ["temblor", "flash"], "sfx": "boom", "particulas": {"tipo": "explosion", "en": "vex", "color": "#b388ff"}}
+     ]},
+    {"lugar": "calle", "hora": "tarde", "extras": 8, "zona_extras": [-1.5, 1.0],
+     "actores": {"vex": {"pos": [0, 2.0], "mira": 0, "accion": "flotar", "aura": "#9b5cff", "brillo": 0.5, "color_pelo": "#5b1fa8", "cara": "malvado"}},
+     "lineas": [
+       {"texto": "Y empezó a **destruir** la ciudad.", "camara": {"plano": "amplio", "de": "vex", "angulo": 10, "dist": 0.7, "mov": "acercar"}, "fx": "temblor", "sfx": ["boom", {"nombre": "golpe", "t": 0.6}],
+        "particulas": [{"tipo": "explosion", "en": [-4, 4, -3.5], "color": "#b388ff"}, {"tipo": "humo", "en": [-4, -3.5], "duracion": 3}, {"tipo": "explosion", "en": [5, 3, -3.5], "t": 0.7, "color": "#b388ff"}]}
+     ]},
+    {"lugar": "habitacion", "hora": "noche",
+     "actores": {"kai": {"pos": [1.0, -1.0], "mira": 0}},
+     "props": [{"tipo": "regalo", "pos": [-1.4, -1.6]}],
+     "lineas": [
+       {"texto": "Y justo ese día... yo cumplía **dieciséis.**", "camara": {"plano": "cara", "de": "kai", "angulo": -15}, "cara": {"kai": "nervioso"}, "sfx": "latido"}
+     ]},
+    {"lugar": "bosque", "hora": "dia",
+     "actores": {"kai": {"pos": [-8, 0.3], "mira": 90}},
+     "props": [{"tipo": "fruta", "pos": [3.2, -1.2], "altura": 0.45, "tam": 0.34, "color": "#7d7f7a", "espiral": "#5a5c57", "brillo": 0.0, "hasta": 3}],
+     "lineas": [
+       {"texto": "Busqué por todas partes...", "camara": {"plano": "lado", "de": "kai", "angulo": 180}, "hacer": {"kai": {"accion": "correr", "a": [2.2, -0.4], "despues": "quieto", "mira": 135}}},
+       {"texto": "...y solo encontré **esta.**", "camara": {"plano": "fija", "pos": [3.9, 0.9, 0.2], "mira": [3.2, 0.45, -1.2], "mov": "acercar"}, "sfx": "grillos"},
+       {"quien": "kai", "texto": "¿En serio? Parece **podrida.**", "camara": {"plano": "cara", "de": "kai", "angulo": 10}, "cara": {"kai": "sospecha"}},
+       {"quien": "kai", "texto": "Bueno... peor es nada.", "camara": {"plano": "medio", "de": "kai", "angulo": -20}, "hacer": {"kai": {"accion": "comer", "objeto": "fruta", "color_objeto": "#7d7f7a"}}, "sfx": "pop"},
+       {"texto": "Y no pasó... **nada.**", "camara": {"plano": "amplio", "de": "kai", "angulo": -135, "dist": 0.5, "mov": "alejar"}, "hacer": {"kai": {"accion": "quieto", "objeto": null}}, "cara": {"kai": "triste"}, "sfx": "grillos", "musica": "parar", "duracion": 2.0}
+     ]},
+    {"lugar": "barrio", "hora": "tarde",
+     "actores": {"kai": {"pos": [-2.6, 0.7], "mira": "vex", "cara": "miedo"},
+                 "vex": {"pos": [2.6, 0.4], "mira": "kai", "accion": "flotar", "aura": "#9b5cff", "brillo": 0.5, "color_pelo": "#5b1fa8", "cara": "malvado"}},
+     "lineas": [
+       {"quien": "vex", "texto": "¿Tú? ¿Sin poderes? Qué **patético.**", "camara": {"plano": "contrapicado", "de": "vex"}, "cara": {"vex": "malvado"}},
+       {"texto": "Me lanzó **todo** su poder...", "camara": {"plano": "dos", "de": "kai", "a": "vex", "angulo": 0}, "hacer": {"vex": {"accion": "lanzar_flotando"}, "kai": {"accion": "asustado"}}, "rayo": {"de": "vex", "a": "kai", "color": "#9b5cff"}, "fx": ["flash", "temblor"], "sfx": "boom"},
+       {"texto": "...y algo **despertó.**", "camara": {"plano": "cara", "de": "kai", "mov": "acercar"}, "hacer": {"kai": {"accion": "poder", "aura": "#ffd23f", "brillo": 0.9, "color_pelo": "#ffb300"}}, "cara": {"kai": "poder"}, "fx": ["zoom", "flash"], "sfx": "boom", "particulas": {"tipo": "explosion", "en": "kai", "color": "#ffd23f"}}
+     ]},
+    {"lugar": "templo", "hora": "dia",
+     "props": [{"tipo": "fruta", "forma": "ancestral", "pos": [0, -3], "altura": 1.8, "tam": 0.6, "color": "#f5c542", "espiral": "#ffffff"}],
+     "lineas": [
+       {"rotulo": "HACE 3 MILLONES DE AÑOS...", "duracion": 1.6, "fx": ["bn", "fundido"], "sfx": "whoosh", "camara": {"plano": "fija", "pos": [0, 2.6, 6], "mira": [0, 1.8, -3]}},
+       {"texto": "Mi fruta no estaba podrida. Era **ancestral.**", "camara": {"plano": "fija", "pos": [0.4, 1.3, 1.4], "mira": [0, 1.85, -3], "mov": "acercar"}, "fx": "bn", "particulas": {"tipo": "estrellas", "en": [0, 1.8, -3]}, "sfx": "ding"},
+       {"texto": "Más antigua que **todas** las demás juntas.", "camara": {"plano": "fija", "pos": [3, 2.2, 3], "mira": [0, 1.8, -3], "mov": "orbita"}, "fx": "bn"}
+     ]},
+    {"lugar": "barrio", "hora": "tarde",
+     "actores": {"kai": {"pos": [-2.6, 0.7], "mira": "vex", "accion": "poder", "aura": "#ffd23f", "brillo": 0.9, "color_pelo": "#ffb300", "cara": "poder"},
+                 "vex": {"pos": [2.6, 0.4], "mira": "kai", "accion": "flotar", "aura": "#9b5cff", "brillo": 0.5, "color_pelo": "#5b1fa8", "cara": "shock"}},
+     "lineas": [
+       {"quien": "kai", "texto": "Mi **turno.**", "camara": {"plano": "contrapicado", "de": "kai"}, "cara": {"kai": "poder"}, "sfx": "suspenso"},
+       {"texto": "", "quien": "nadie", "duracion": 1.6, "camara": {"plano": "dos", "de": "kai", "a": "vex", "giro": -40}, "hacer": {"kai": {"accion": "lanzar"}}, "rayo": {"de": "kai", "a": "vex", "color": "#ffc21a"}, "fx": ["flash", "temblor", "zoom"], "sfx": "boom", "cara": {"vex": "miedo"}},
+       {"texto": "Vex salió volando... y **perdió** su poder.", "camara": {"plano": "amplio", "de": "vex", "angulo": 120, "dist": 0.7}, "hacer": {"vex": {"accion": "caer", "aura": null, "brillo": 0, "color_pelo": "#1a1a1a"}, "kai": {"accion": "quieto", "aura": null}}, "cara": {"vex": "muerto"}, "sfx": "golpe", "particulas": [{"tipo": "explosion", "en": "vex", "color": "#ffc21a"}, {"tipo": "humo", "en": "vex"}]},
+       {"texto": "A veces lo que parece **inútil**... es lo más ++poderoso.++", "camara": {"plano": "medio", "de": "kai", "mov": "orbita"}, "hacer": {"kai": {"accion": "celebrar"}}, "cara": {"kai": "risa"}, "particulas": {"tipo": "confeti", "en": "kai"}, "sfx": "exito"},
+       {"texto": "¿Qué fruta te tocaría a ti? **Comenta.**", "camara": {"plano": "cara", "de": "kai", "angulo": 15}, "hacer": {"kai": {"accion": "saludar", "brillo": 0.3}}, "cara": {"kai": "feliz"}, "fundido_salida": true}
+     ]}
+  ]
+}

@@ -45,6 +45,10 @@ class Emitter:
                 side = rng.choice([-1, 1])
                 p0 = self.c + [side * 0.15, 0.0, 0.3]
                 v = [side * rng.uniform(0.6, 1.2), rng.uniform(1.0, 2.0), rng.uniform(0.2, 0.6)]
+            elif tipo == "aura":
+                a = rng.uniform(0, 2 * math.pi); r = rng.uniform(0.45, 0.8) * radio
+                p0 = self.c + [math.cos(a) * r, rng.uniform(0.0, 0.6), math.sin(a) * r]
+                v = [-math.cos(a) * 0.2, rng.uniform(1.6, 3.0), -math.sin(a) * 0.2]
             elif tipo == "escombros":
                 p0 = self.c + [rng.uniform(-0.2, 0.2), rng.uniform(0.2, 2.4), rng.uniform(-0.5, 0.5)]
                 v = [rng.uniform(-3.5, 0.5), rng.uniform(0.5, 4), rng.uniform(-1.2, 1.2)]
@@ -57,7 +61,7 @@ class Emitter:
             col = self.color or (rng.choice(CONFETTI) if tipo in ("confeti",) else None)
             self.p.append((ts, np.array(p0, float), np.array(v, float), rot, col, rng.uniform(0.7, 1.3)))
         self.life = {"confeti": 4.0, "polvo": 0.8, "chispas": 0.9, "explosion": 1.3, "dinero": 4.0, "corazones": 1.8,
-                     "humo": 2.2, "lagrimas": 0.8, "estrellas": 1.0, "agua": 1.4, "escombros": 1e9}.get(tipo, 1.5)
+                     "humo": 2.2, "lagrimas": 0.8, "estrellas": 1.0, "agua": 1.4, "escombros": 1e9, "aura": 0.7}.get(tipo, 1.5)
 
     def alive(self, t):
         return t - self.t0 < self.dur + self.life + 0.1
@@ -106,6 +110,10 @@ class Emitter:
                 s *= (1 - life) ** 0.35
                 g = 0.6 + 0.25 * life
                 rbox(R, out, T(*pos), (s, s, s), s * 0.48, self.color or (g, g, g), spec=0.0)
+            elif tipo == "aura":
+                pos = p0 + v * a
+                s = 0.11 * k * (1 - life)
+                rbox(R, out, T(*pos) @ Ry(rot[0] + a * 3), (s, s * 2.2, s), s * 0.3, self.color or "#ffd54a", emis=1.0)
             elif tipo == "escombros":
                 tl = max(0.0, (-v[1] - math.sqrt(max(0, v[1] ** 2 - 2 * G * p0[1]))) / G) if True else 0
                 tland = (v[1] + math.sqrt(v[1] ** 2 - 2 * G * (p0[1] - 0.1))) / -G

@@ -9,8 +9,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from engine import Renderer, T, Ry, hexcol
-from world import (Character, build_set, build_prop, pose_for, root_matrix, ENVS, ACTION_FACE, FONT, merge)
+from engine import Renderer, T, Ry, Rx, Rz, hexcol
+from world import (Character, build_set, build_prop, pose_for, root_matrix, ENVS, ACTION_FACE, FONT, merge, rbox, cyl)
+import random
 import audio as A
 from particles import Emitter, Weather
 
@@ -153,6 +154,14 @@ class Overlay:
             g = arr.mean(-1, keepdims=True)
             arr = g + (arr - g) * 1.12
         arr = (arr - 128) * 1.04 + 128
+        # resplandor (bloom) de zonas muy brillantes
+        small = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).resize((self.W // 6, self.H // 6), Image.BILINEAR)
+        sa = np.asarray(small, np.float32)
+        lum = sa.max(-1, keepdims=True)
+        br = np.clip((lum - 215) / 40, 0, 1) * sa
+        bl = Image.fromarray(np.clip(br, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))
+        bl = np.asarray(bl.resize((self.W, self.H), Image.BILINEAR), np.float32)
+        arr = arr + bl * 0.9
         arr *= self.vig
         if tint is not None:
             c, a = tint
@@ -167,7 +176,9 @@ def head_pos(st, ch):
     sc = ch.scale
     ly = st.get("lying", 0.0)
     f = np.array([math.sin(st["yaw"]), 0, math.cos(st["yaw"])])
-    up = np.array([st["x"], 2.09 * sc + st.get("bob", 0) + st.get("sit", 0) + st.get("y", 0.0), st["z"]])
+    ln_ = st.get("lean", 0.0)
+    up = np.array([st["x"], 0.92 * sc + 1.17 * sc * math.cos(ln_) + st.get("bob", 0) + st.get("sit", 0) + st.get("y", 0.0)
+                   + st.get("fly", 0.0), st["z"]]) + f * 1.17 * sc * math.sin(ln_)
     down = np.array([st["x"], 0.45, st["z"]]) - f * 2.09 * sc
     return up * (1 - ly) + down * ly
 
@@ -199,7 +210,7 @@ def camera_for(spec, states, chars, elapsed, default_actor):
     base = np.array([st["x"], 0, st["z"]])
     sc = ch.scale
     if plano == "cara":
-        tgt = hp + [0, -0.2, 0]; eye = hp + fd * 1.85 * distk * sc + [0, -0.06 + alt, 0]; fov = spec.get("fov", 44)
+        tgt = hp + [0, -0.22, 0]; eye = hp + fd * 2.0 * distk * sc + [0, -0.05 + alt, 0]; fov = spec.get("fov", 44)
     elif plano == "medio":
         tgt = base + [0, 1.62 * sc, 0]; tgt[1] = hp[1] - 0.47 * sc; eye = tgt + fd * 3.0 * distk * sc + [0, 0.15 + alt, 0]
     elif plano == "cuerpo":
@@ -229,12 +240,18 @@ def camera_for(spec, states, chars, elapsed, default_actor):
             eye = hp - d * 1.1 * distk + r2 * 0.55 + [0, 0.2 + alt, 0]
             tgt = ho + [0, -0.12, 0]; fov = spec.get("fov", 46)
         else:
-            mid = (hp + ho) / 2; mid[1] -= 0.35
+            mid = (hp + ho) / 2; mid[1] -= 0.4
             d = ho - hp; d[1] = 0; sep = np.linalg.norm(d)
             n = np.array([-d[2], 0, d[0]]) / (sep + 1e-9)
             pref = np.array([math.sin(ang), 0, math.cos(ang)])
             if np.dot(n, pref) < 0: n = -n
-            eye = mid + n * (sep * 0.9 + 2.6) * distk + [0, 0.3 + alt, 0]; tgt = mid
+            # diagonal: gira 40° hacia el primer personaje para que se solapen en profundidad
+            dd = d / (sep + 1e-9); rot = math.radians(spec.get("giro", 40))
+            n = n * math.cos(rot) - dd * math.sin(rot); n /= np.linalg.norm(n)
+            perp = abs(np.dot(d, np.array([-n[2], 0, n[0]])))
+            half = math.atan(math.tan(math.radians(fov) / 2) * 0.5625)
+            dist_ = (perp / 2 + 0.8) / math.tan(half)
+            eye = mid + n * max(3.0, dist_) * distk + [0, 0.45 + alt, 0]; tgt = mid
     elif plano == "pov":
         eye = hp + fd * 0.35; tgt = hp + fd * 4 + [0, -0.3, 0]
     else:
@@ -263,11 +280,11 @@ def build_timeline(story, fps, fast=False):
                 vc = vcfg.get(who, {}) or {}
                 key = (text, json.dumps(vc, sort_keys=True))
                 if key not in cache:
-                    cache[key] = A.tts(text, vc.get("voz", narr.get("voz", "es_MX-ald-medium")),
-                                       vc.get("velocidad", 1.05), vc.get("tono", 1.0), vc.get("hablante"))
+                    cache[key] = A.tts(text, vc.get("voz", narr.get("voz", "em_alex")),
+                                       vc.get("velocidad", 1.15), vc.get("tono", 1.0), vc.get("hablante"))
                 wav = cache[key]
             vdur = len(wav) / A.SR if wav is not None else 0.0
-            dur = max(vdur + ln.get("pausa", 0.12), ln.get("duracion", 0.0), 0.5)
+            dur = max(vdur + ln.get("pausa", story.get("pausa", 0.04)), ln.get("duracion", 0.0), 0.4)
             words = tokenize(text) if text else []
             wt = word_times(words, vdur) if words else []
             lines.append(dict(scene=si, idx=li, t0=t, dur=dur, who=who, wav=wav, vdur=vdur, words=words, wt=wt,
@@ -332,6 +349,8 @@ def init_states(scene, chars):
                            look=yaw if isinstance(yaw, str) else None, action=a.get("accion", "quieto"), at0=0.0,
                            expr=a.get("cara"), hold=a.get("objeto"), visible=a.get("visible", True),
                            target=None, speed=1.7, after="quieto", lying=0.0, bob=0.0, y=float(a.get("altura", 0.0)))
+        extra = {k: a[k] for k in ("aura", "brillo", "color_pelo", "color_objeto") if k in a}
+        if extra: apply_cmd(states[cid], extra, 0.0)
     return states
 
 def apply_cmd(st, cmd, t):
@@ -353,6 +372,14 @@ def apply_cmd(st, cmd, t):
         else: st["look"] = None; st["yaw_goal"] = math.radians(m)
     if "objeto" in cmd:
         st["hold"] = cmd["objeto"]
+    if "color_objeto" in cmd:
+        st["hold_color"] = cmd["color_objeto"]
+    if "aura" in cmd:
+        st["aura"] = cmd["aura"]          # color o null
+    if "brillo" in cmd:
+        st["glow"] = float(cmd["brillo"])
+    if "color_pelo" in cmd:
+        st["hair_color"] = cmd["color_pelo"]
     if "altura" in cmd:
         st["y"] = float(cmd["altura"])
     if "visible" in cmd:
@@ -411,7 +438,7 @@ def main():
     li = 0; cam_spec = None; cam_t0 = 0.0
     fx_state = {}
     last_line = -1
-    emitters = []; dust_t = {}; weather = None
+    emitters = []; dust_t = {}; weather = None; extras = []
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
     header = story.get("cabecera")
     for fi in range(nframes):
@@ -430,6 +457,21 @@ def main():
             cam_spec = None
             emitters = []; dust_t = {}
             clima = scene.get("clima")
+            extras = []
+            rr_ = random.Random(L["scene"] * 31 + 5)
+            for k_ in range(int(scene.get("extras", 0))):
+                spec_ = dict(pelo=rr_.choice(["corto", "largo", "despeinado", "moño", "afro", "coletas", "rapado"]),
+                             color_pelo=rr_.choice(["#2b1a12", "#5a3a22", "#d9a441", "#111111", "#a0522d", "#e8e0d0"]),
+                             piel=rr_.choice(["clara", "media", "morena", "oscura"]),
+                             camisa=rr_.choice(["camiseta", "rayas", "sudadera", "camisa", "vestido"]),
+                             color_camisa=rr_.choice(["#e74c3c", "#3498db", "#f1c40f", "#9b59b6", "#1abc9c", "#ecf0f1", "#e67e22"]),
+                             color2=rr_.choice(["#ffffff", "#2c3e50", "#c0392b"]),
+                             pantalon=rr_.choice(["#2c3e70", "#3d3d3d", "#6b4a2f", "#1f3a5f"]),
+                             escala=rr_.uniform(0.8, 1.05))
+                zr = scene.get("zona_extras", [-3.2, -2.4])
+                extras.append(dict(ch=Character(f"extra{L['scene']}_{k_}", spec_), x0=rr_.uniform(-18, -4),
+                                   len=rr_.uniform(10, 22), v=rr_.uniform(1.2, 1.9), off=rr_.uniform(0, 30),
+                                   z=rr_.uniform(*zr), cara=rr_.choice(["normal", "feliz", "normal", "sospecha"])))
             weather = Weather(clima) if clima in ("lluvia", "nieve") else None
         if li != last_line:
             last_line = li
@@ -486,6 +528,8 @@ def main():
         night = hora == "noche"
         for ps in props_state:
             p = ps["p"]; pos = ps["pos"].copy()
+            if "hasta" in p and L["idx"] >= p["hasta"]: continue
+            if L["idx"] < p.get("aparece", 0): continue
             yaw = math.radians(p.get("mira", 0))
             if ps["t_start"] is not None:
                 a0 = np.array(p.get("pos", [0, 0]), float); a1 = np.array(p["a"], float)
@@ -501,6 +545,42 @@ def main():
                 if t - dust_t.get(cid, -9) > 0.22:
                     dust_t[cid] = t
                     emitters.append(Emitter("polvo", t, [st["x"], 0.0, st["z"]], dur=0.1, n=5, seed=fi))
+        for cid, st in states.items():
+            if st.get("aura") and st.get("visible", True):
+                if t - st.get("aura_t", -9) > 0.07:
+                    st["aura_t"] = t
+                    emitters.append(Emitter("aura", t, [st["x"], st.get("fly", 0.0) + st.get("y", 0.0), st["z"]],
+                                            dur=0.07, n=5, seed=fi, color=st["aura"], radio=chars[cid].scale))
+                pul = 1 + 0.08 * math.sin(t * 12)
+                cyl(R, dyn, T(st["x"], 0.03, st["z"]), 0.9 * pul, 0.9 * pul, 0.02, st["aura"], seg=28, emis=0.85)
+        ray = L["spec"].get("rayo")
+        for rdef in (ray if isinstance(ray, list) else ([ray] if ray else [])):
+            a_, b_ = rdef.get("de"), rdef.get("a")
+            if a_ in states and b_ in states and t - L["t0"] >= rdef.get("t", 0.0):
+                sa_, sb_ = states[a_], states[b_]
+                fa = np.array([math.sin(sa_["yaw"]), 0, math.cos(sa_["yaw"])])
+                p0 = np.array([sa_["x"], 1.45 * chars[a_].scale + sa_.get("fly", 0) + sa_.get("y", 0), sa_["z"]]) + fa * 1.0
+                p1 = np.array([sb_["x"], 1.45 * chars[b_].scale + sb_.get("fly", 0) + sb_.get("y", 0), sb_["z"]])
+                dv = p1 - p0; Ln = float(np.linalg.norm(dv))
+                if Ln > 0.1:
+                    dn = dv / Ln
+                    yaw_ = math.atan2(dn[0], dn[2]); pit = math.acos(max(-1, min(1, dn[1])))
+                    M = T(*(p0 + dv / 2)) @ Ry(yaw_) @ Rx(pit)
+                    w_ = 1 + 0.15 * math.sin(t * 40)
+                    col_ = rdef.get("color", "#9b5cff")
+                    cyl(R, dyn, M, 0.22 * w_, 0.22 * w_, Ln, col_, seg=16, emis=1.0)
+                    cyl(R, dyn, M, 0.1 * w_, 0.1 * w_, Ln + 0.05, "#ffffff", seg=12, emis=1.0)
+                    rbox(R, dyn, T(*p0), (0.6 * w_,) * 3, 0.3 * w_, col_, emis=1.0)
+                    if t - rdef.get("_spark", -9) > 0.08:
+                        rdef["_spark"] = t
+                        emitters.append(Emitter("chispas", t, list(p1), dur=0.05, n=8, seed=fi, color=col_))
+        if scene.get("extras"):
+            for ex in extras:
+                ph_ = (t * ex["v"] + ex["off"]) % (2 * ex["len"])
+                xx = ex["x0"] + (ph_ if ph_ < ex["len"] else 2 * ex["len"] - ph_)
+                yaw_ = PI / 2 if ph_ < ex["len"] else -PI / 2
+                pose_ = pose_for("caminar", t, t * ex["v"] / 1.7 + ex["off"])
+                ex["ch"].build(R, dyn, root_matrix(xx, ex["z"], yaw_, pose_), pose_, ex["cara"], 0, t)
         emitters = [e for e in emitters if e.alive(t)]
         for e in emitters:
             e.build(R, dyn, t)
@@ -516,13 +596,23 @@ def main():
             pose = pose_for(st["action"], t, t - st["at0"], speaking, amp)
             pose["hold"] = st.get("hold")
             st["lying"] = pose.get("lying", 0.0)
+            st["lean"] = pose.get("lean", 0.0); st["fly"] = pose.get("fly", 0.0); st["bob"] = pose.get("bob", 0.0)
+            ch.glow = st.get("glow", 0.0); ch.hold_color = st.get("hold_color")
             st["sit"] = -0.46 if st["action"] == "sentado" else 0.0
             expr = st["expr"] or ACTION_FACE.get(st["action"], "normal")
             talk = 1 if (speaking and amp > 0.22 and (fi // 2) % 3 != 2) else 0
+            if st.get("hair_color"): ch.s["color_pelo"] = st["hair_color"]
             ch.build(R, dyn, T(0, st.get("y", 0.0), 0) @ root_matrix(st["x"], st["z"], st["yaw"], pose), pose, expr, talk, t)
         # --- cámara
         el = t - cam_t0
         eye, tgt, fov = camera_for(cam_spec, states, chars, el, L["who"] if L["who"] in states else next(iter(states), None))
+        xb0, xb1, zb0, zb1 = info.get("cam_bounds", (-300, 300, -300, 300))
+        if not (xb0 <= eye[0] <= xb1 and zb0 <= eye[2] <= zb1):
+            dv = eye - tgt; k_ = 1.0
+            for i_, (lo, hi) in ((0, (xb0, xb1)), (2, (zb0, zb1))):
+                if dv[i_] > 1e-6 and eye[i_] > hi: k_ = min(k_, (hi - tgt[i_]) / dv[i_])
+                if dv[i_] < -1e-6 and eye[i_] < lo: k_ = min(k_, (lo - tgt[i_]) / dv[i_])
+            eye = tgt + dv * max(0.15, k_)
         if weather is not None:
             weather.build(R, dyn, t, eye)
             env.update(sky_top=(0.42, 0.47, 0.55), sky_hor=(0.66, 0.69, 0.74), cloud=(0.7, 0.72, 0.76),
@@ -530,7 +620,7 @@ def main():
         fx = fx_state.get("fx"); fxa = t - fx_state.get("t0", t)
         fxl = fx if isinstance(fx, list) else ([fx] if fx else [])
         if "zoom" in fxl:
-            fov *= 1 - 0.3 * smoothstep(0, 0.18, fxa)
+            fov *= 1 - (0.15 if (cam_spec or {}).get("plano") == "cara" else 0.28) * smoothstep(0, 0.18, fxa)
         if "temblor" in fxl:
             a = 0.08 * math.exp(-fxa * 2.5)
             eye = eye + np.array([math.sin(t * 61) * a, math.sin(t * 47) * a, 0])

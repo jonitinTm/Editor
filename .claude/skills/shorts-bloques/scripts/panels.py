@@ -92,10 +92,10 @@ def main():
     print("· Audio...", flush=True)
     nS = int((dur + 0.5) * A.SR)
     voice = np.zeros(nS); fx = np.zeros(nS)
-    narr = G.get("narrador", {"voz": "es_MX-ald-medium", "velocidad": 1.0, "tono": 0.92})
+    narr = G.get("narrador", {"voz": "em_alex", "velocidad": 1.0, "tono": 0.92})
     caps = []
     for ln in G.get("narracion", []):
-        w = A.tts(ln["texto"], narr.get("voz", "es_MX-ald-medium"), narr.get("velocidad", 1.0), narr.get("tono", 0.92))
+        w = A.tts(ln["texto"], narr.get("voz", "em_alex"), narr.get("velocidad", 1.0), narr.get("tono", 0.92))
         A._place(voice, w, ln["t"])
         caps.append((ln["t"], ln["t"] + len(w) / A.SR, ln["texto"]))
     for p in panels:
