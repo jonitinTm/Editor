@@ -88,7 +88,8 @@ o el id de otro personaje para mirarlo.
 
 **Props**: `fruta` (mágica, flotando: `color`, `espiral`, `forma`: redonda|estrella|ancestral, `tam`, `altura`, `brillo`),
 `roca`, `columna`, `auto`, `patrulla`, `arbol`, `pino`, `banca`, `cartel` (texto con postes), `letrero` (texto de pared),
-`dinero`, `regalo`, `pelota`, `cono`, `basurero`, `caja`, `mesa`, `silla`, `cama`, `puerta`, `muro`, `libro`.
+`dinero`, `regalo`, `pelota`, `cono`, `basurero`, `caja`, `mesa`, `silla`, `cama`, `puerta`, `muro`, `libro`,
+`computadora` (monitor con terminal: `texto` con `\n` entre líneas, `!` al inicio = línea roja, `fondo`, `letra`; encima de una `mesa` con `"altura": 0.82`).
 Campos: `pos`, `mira`, `color`, `escala`, `texto`, `ancho`, `alto`, `y`, `fondo`, `letra`.
 Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. ej. una patrulla que llega).
 `"hasta": <índice>` lo hace desaparecer desde esa línea (p. ej. la fruta que alguien se come); `"aparece": <índice>`.

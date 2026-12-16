@@ -326,6 +326,31 @@ def sign_img(text, w, h, bg="#f4f4f0", fg="#151515", border="#1a1a1a", font=None
             d.text((Wp / 2, y0 + i * lh), ln, font=f, fill=hexcol_255(fg) + (255,), anchor="mm")
     return im
 
+FONT_MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
+if not os.path.exists(FONT_MONO):
+    FONT_MONO = FONT_SIGN
+
+def screen_img(text, bg="#11151c", fg="#3dff7a"):
+    """Pantalla de ordenador tipo terminal (texto tal cual, alineado a la izquierda). '\\n' separa líneas."""
+    Wp, Hp = 1024, 640
+    im = Image.new("RGBA", (Wp, Hp), hexcol_255(bg) + (255,)); d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, Wp, 46], fill=(40, 44, 52, 255))
+    for i, c in enumerate(((255, 95, 86), (255, 189, 46), (39, 201, 63))):
+        d.ellipse([18 + i * 38, 12, 42 + i * 38, 36], fill=c + (255,))
+    lines = text.split("\n")
+    sz = 64
+    f = _font(sz, FONT_MONO)
+    while sz > 20 and (max(d.textlength(l, font=f) for l in lines) > Wp - 70 or len(lines) * sz * 1.25 > Hp - 90):
+        sz -= 4; f = _font(sz, FONT_MONO)
+    y = 80
+    for ln in lines:
+        col = fg
+        if ln.startswith("!"): ln, col = ln[1:], "#ff4d4d"
+        d.text((36, y), ln, font=f, fill=hexcol_255(col) + (255,))
+        y += sz * 1.25
+    return im
+
+
 def hexcol_255(c):
     return tuple(int(round(v * 255)) for v in hexcol(c))
 
@@ -1246,6 +1271,18 @@ def build_prop(R, out, p, t, pos, yaw, night):
         for sx in (-0.7, 0.7):
             for sz in (-0.4, 0.4):
                 cube(R, out, M @ T(sx, 0.38, sz), (0.08, 0.76, 0.08), "#5a3b22")
+    elif tipo == "computadora":   # monitor + teclado (ponlo encima de una mesa con "altura": 0.82)
+        txt = p.get("texto", "$ git push")
+        lay = R.layer(("screen", txt, p.get("fondo", "#11151c")), lambda: screen_img(txt, p.get("fondo", "#11151c"),
+                                                                                    p.get("letra", "#3dff7a")))
+        rbox(R, out, M @ T(0, 0.02, -0.15), (0.36, 0.04, 0.26), 0.02, "#2b2f36", spec=0.6)
+        rbox(R, out, M @ T(0, 0.2, -0.2), (0.08, 0.34, 0.06), 0.02, "#2b2f36", spec=0.6)
+        rbox(R, out, M @ T(0, 0.58, -0.17), (1.12, 0.72, 0.07), 0.03, "#1b1e24", spec=0.8, shin=80)
+        rbox(R, out, M @ T(0, 0.6, -0.13), (1.04, 0.65, 0.01), 0.0, "#ffffff", tex=lay, texemis=0.9, spec=0.6)
+        rbox(R, out, M @ T(0, 0.02, 0.22), (0.8, 0.035, 0.26), 0.01, "#30343c", col2="#4a4f58", pat="ajedrez",
+             pp=(0.045, 0, 0), spec=0.3)
+        rbox(R, out, M @ T(0.58, 0.02, 0.22), (0.12, 0.04, 0.18), 0.04, "#30343c", spec=0.5)
+        rbox(R, out, M @ T(-0.62, 0.06, 0.05), (0.14, 0.12, 0.14), 0.03, "#f0ede6")   # taza
     elif tipo == "silla":
         rbox(R, out, M @ T(0, 0.46, 0), (0.6, 0.06, 0.6), 0.02, col or "#a3693c")
         rbox(R, out, M @ T(0, 0.85, -0.28), (0.6, 0.8, 0.06), 0.02, col or "#a3693c")

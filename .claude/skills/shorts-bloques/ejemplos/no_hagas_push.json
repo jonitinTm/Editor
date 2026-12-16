@@ -1,0 +1,330 @@
+{
+ "titulo": "NUNCA hagas push un viernes",
+ "musica": "comedia",
+ "volumen_musica": 0.26,
+ "estilo_subtitulos": "normal",
+ "personajes": {
+  "jonathan": {
+   "nombre": "Jonathan",
+   "pelo": "corto",
+   "color_pelo": "#3b2414",
+   "piel": "clara",
+   "camisa": "sudadera",
+   "color_camisa": "#2f6fd6",
+   "pantalon": "#2b2f3a",
+   "zapatos": "#f2f2f2",
+   "accesorios": [
+    "lentes"
+   ],
+   "voz": {
+    "voz": "em_alex:0.5+em_santa:0.5",
+    "velocidad": 1.28,
+    "tono": 1.06
+   }
+  },
+  "alejandro": {
+   "nombre": "Alejandro",
+   "pelo": "despeinado",
+   "color_pelo": "#141414",
+   "piel": "media",
+   "camisa": "camiseta",
+   "color_camisa": "#e8402f",
+   "pantalon": "#3b4d6b",
+   "zapatos": "#222222",
+   "voz": {
+    "voz": "em_santa",
+    "velocidad": 1.28,
+    "tono": 0.95
+   }
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "habitacion",
+   "hora": "tarde",
+   "actores": {
+    "jonathan": {
+     "pos": [
+      -1.2,
+      -1.45
+     ],
+     "mira": 180,
+     "accion": "quieto",
+     "cara": "presumido"
+    },
+    "alejandro": {
+     "pos": [
+      6.2,
+      1.5
+     ],
+     "mira": -90,
+     "accion": "quieto"
+    }
+   },
+   "props": [
+    {
+     "tipo": "mesa",
+     "pos": [
+      -1.2,
+      -2.45
+     ]
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "hasta": 7,
+     "texto": "$ git add .\n$ git commit -m \"arreglado\"\n$ git push origin main_"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 7,
+     "fondo": "#2a0d0d",
+     "texto": "!ERROR: build failed\n!347 tests rotos\n!PRODUCCIÓN CAÍDA\n!:("
+    },
+    {
+     "tipo": "letrero",
+     "pos": [
+      2.5,
+      -5.3
+     ],
+     "y": 2.6,
+     "ancho": 2.4,
+     "alto": 0.8,
+     "texto": "VIERNES 17:59",
+     "fondo": "#1b1e24",
+     "letra": "#ff4d4d"
+    }
+   ],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Viernes. **Seis menos un minuto.**",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.9,
+       1.9,
+       -0.8
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "sfx": "toc"
+    },
+    {
+     "quien": "jonathan",
+     "texto": "Un **push** rápido y me voy de finde.",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan"
+     },
+     "cara": {
+      "jonathan": "presumido"
+     }
+    },
+    {
+     "quien": "alejandro",
+     "texto": "¡¡JONATHAN!! ¡##NO HAGAS ESE PUSH!##",
+     "camara": {
+      "plano": "medio",
+      "de": "alejandro",
+      "angulo": -20
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "correr",
+       "a": [
+        0.7,
+        -0.6
+       ],
+       "despues": "señalar",
+       "mira": "jonathan"
+      },
+      "jonathan": {
+       "mira": "alejandro"
+      }
+     },
+     "cara": {
+      "alejandro": "enojado",
+      "jonathan": "shock"
+     },
+     "fx": "zoom",
+     "sfx": "whoosh"
+    },
+    {
+     "quien": "jonathan",
+     "texto": "¿Por qué? **Funciona en mi ordenador.**",
+     "camara": {
+      "plano": "hombro",
+      "de": "alejandro",
+      "a": "jonathan"
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "quieto"
+      }
+     },
+     "cara": {
+      "jonathan": "sospecha"
+     }
+    },
+    {
+     "quien": "alejandro",
+     "texto": "¡Es **viernes!** ¡Y no has pasado ##ni un test!##",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "enojado"
+      }
+     },
+     "cara": {
+      "alejandro": "enojado"
+     },
+     "sfx": "latido"
+    },
+    {
+     "quien": "jonathan",
+     "texto": "Bah... ¿Qué puede salir mal?",
+     "camara": {
+      "plano": "dos",
+      "de": "jonathan",
+      "a": "alejandro"
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 180
+      },
+      "alejandro": {
+       "accion": "asustado"
+      }
+     },
+     "cara": {
+      "jonathan": "presumido",
+      "alejandro": "miedo"
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "Y le dio a **Enter.**",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.15,
+       1.8,
+       -1.95
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "sfx": [
+      "toc",
+      {
+       "nombre": "suspenso",
+       "t": 0.3
+      }
+     ]
+    },
+    {
+     "quien": "narrador",
+     "texto": "Se cayó ##TODO.##",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -0.4,
+       1.5,
+       -1.8
+      ],
+      "mira": [
+       -1.2,
+       1.45,
+       -2.6
+      ]
+     },
+     "fx": [
+      "rojo",
+      "temblor"
+     ],
+     "sfx": [
+      "error",
+      "boom"
+     ],
+     "musica": "parar",
+     "particulas": {
+      "tipo": "humo",
+      "en": [
+       -1.2,
+       1.9,
+       -2.6
+      ]
+     }
+    },
+    {
+     "quien": "jonathan",
+     "texto": "¡##MI FINDE!##",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "angulo": 20
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": "alejandro",
+       "accion": "llorar"
+      }
+     },
+     "cara": {
+      "jonathan": "llorar"
+     },
+     "particulas": {
+      "tipo": "lagrimas",
+      "en": "jonathan"
+     },
+     "fx": "zoom"
+    },
+    {
+     "quien": "alejandro",
+     "texto": "Te lo dije.",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "quieto",
+       "mira": 10
+      }
+     },
+     "cara": {
+      "alejandro": "sospecha"
+     },
+     "sfx": {
+      "nombre": "risa",
+      "t": 0.6,
+      "vol": 0.5
+     },
+     "fundido_salida": true
+    }
+   ]
+  }
+ ]
+}
