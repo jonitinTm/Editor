@@ -1,0 +1,1336 @@
+{
+ "titulo": "EL ELEGIDO: la fruta prohibida",
+ "musica": "epica",
+ "volumen_musica": 0.3,
+ "transicion": "barrido",
+ "narrador": {
+  "voz": "openai:cedar",
+  "velocidad": 1.25,
+  "tono": 0.96,
+  "respaldo": "em_alex",
+  "instrucciones": "Voice Affect: Epic Spanish (Spain) anime-trailer narrator.\nTone: Mysterious and exciting.\nPacing: Fast, punchy, short pauses only at '...'.\nLanguage: Spanish."
+ },
+ "personajes": {
+  "leo": {
+   "nombre": "Leo",
+   "pelo": "despeinado",
+   "color_pelo": "#4a2c18",
+   "piel": "clara",
+   "camisa": "camiseta",
+   "color_camisa": "#2f9e57",
+   "pantalon": "#2c3e70",
+   "zapatos": "#f2f2f2",
+   "escala": 0.86,
+   "accesorios": [
+    "pecas"
+   ],
+   "voz": {
+    "voz": "openai:verse",
+    "velocidad": 1.25,
+    "tono": 1.1,
+    "respaldo": "em_alex",
+    "instrucciones": "Voice Affect: 13-year-old boy.\nTone: Energetic, expressive.\nLanguage: Spanish."
+   }
+  },
+  "zarek": {
+   "nombre": "Zarek",
+   "pelo": "punta",
+   "color_pelo": "#1a1030",
+   "piel": "#c9b8d8",
+   "camisa": "traje",
+   "color_camisa": "#2a1a3e",
+   "color2": "#9b30ff",
+   "pantalon": "#120c1c",
+   "zapatos": "#120c1c",
+   "escala": 1.15,
+   "sombrero": "corona",
+   "color_sombrero": "#9b30ff",
+   "voz": {
+    "voz": "openai:onyx",
+    "velocidad": 1.18,
+    "tono": 0.86,
+    "respaldo": "em_santa",
+    "instrucciones": "Voice Affect: Arrogant, menacing villain.\nTone: Booming, theatrical.\nLanguage: Spanish."
+   }
+  },
+  "ana": {
+   "pelo": "coletas",
+   "color_pelo": "#c0392b",
+   "piel": "media",
+   "camisa": "camiseta",
+   "color_camisa": "#ff8c42",
+   "escala": 0.86
+  },
+  "tom": {
+   "pelo": "corto",
+   "color_pelo": "#e8d8a0",
+   "piel": "clara",
+   "camisa": "sudadera",
+   "color_camisa": "#4fc3f7",
+   "escala": 0.86
+  },
+  "bruno": {
+   "pelo": "rapado",
+   "color_pelo": "#2b1a12",
+   "piel": "morena",
+   "camisa": "deporte",
+   "color_camisa": "#e8402f",
+   "escala": 0.95
+  },
+  "aldeano": {
+   "pelo": "calvo",
+   "piel": "clara",
+   "camisa": "rayas",
+   "color_camisa": "#ffd23f",
+   "accesorios": [
+    "bigote"
+   ]
+  },
+  "aldeana": {
+   "pelo": "moño",
+   "color_pelo": "#9a9a9a",
+   "piel": "morena",
+   "camisa": "vestido",
+   "color_camisa": "#b06cff"
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "barrio",
+   "hora": "dia",
+   "extras": 3,
+   "actores": {
+    "ana": {
+     "pos": [
+      -4.6,
+      1.0
+     ],
+     "mira": 20
+    },
+    "tom": {
+     "pos": [
+      2.9,
+      2.3
+     ],
+     "mira": 0
+    },
+    "bruno": {
+     "pos": [
+      4.8,
+      1.0
+     ],
+     "mira": -20
+    }
+   },
+   "props": [
+    {
+     "tipo": "fruta",
+     "pos": [
+      -2.2,
+      -0.6
+     ],
+     "altura": 1.6,
+     "color": "#e8402f",
+     "espiral": "#ffb02e",
+     "hasta": 3
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      0.0,
+      -1.1
+     ],
+     "altura": 2.0,
+     "color": "#4fc3f7",
+     "espiral": "#e1f5fe",
+     "hasta": 3
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      2.2,
+      -0.6
+     ],
+     "altura": 1.6,
+     "color": "#ffd23f",
+     "forma": "estrella",
+     "espiral": "#ff8f00",
+     "hasta": 3
+    },
+    {
+     "tipo": "auto",
+     "pos": [
+      4.8,
+      1.0
+     ],
+     "mira": 90,
+     "altura": 2.05,
+     "color": "#2f6fd6",
+     "aparece": 5
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "En un pequeño pueblo existía una leyenda **increíble**...",
+     "emocion": "mysterious hook",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0,
+       2.3,
+       5.2
+      ],
+      "mira": [
+       0,
+       1.6,
+       -0.8
+      ],
+      "mov": "acercar"
+     },
+     "sfx": "boom",
+     "fx": "zoom",
+     "particulas": {
+      "tipo": "estrellas",
+      "en": [
+       0,
+       1.8,
+       -0.8
+      ]
+     }
+    },
+    {
+     "texto": "Al cumplir **13 años**, cada uno podía buscar una fruta **mágica**.",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       1.2,
+       1.9,
+       2.6
+      ],
+      "mira": [
+       -0.4,
+       1.7,
+       -0.8
+      ]
+     },
+     "sfx": "ding"
+    },
+    {
+     "texto": "Quien se la comía recibía un **poder especial.**",
+     "camara": {
+      "plano": "medio",
+      "de": "ana"
+     },
+     "hacer": {
+      "ana": {
+       "accion": "comer",
+       "objeto": "fruta",
+       "color_objeto": "#e8402f"
+      }
+     },
+     "cara": {
+      "ana": "feliz"
+     }
+    },
+    {
+     "texto": "Unos controlaban el ##fuego##...",
+     "camara": {
+      "plano": "medio",
+      "de": "ana",
+      "angulo": -70,
+      "dist": 1.25
+     },
+     "hacer": {
+      "ana": {
+       "accion": "lanzar",
+       "objeto": null,
+       "aura": "#ff7a1a"
+      }
+     },
+     "cara": {
+      "ana": "enojado"
+     },
+     "particulas": [
+      {
+       "tipo": "fuego",
+       "en": [
+        -4.1,
+        1.35,
+        2.2
+       ],
+       "duracion": 1.6,
+       "cantidad": 45
+      }
+     ],
+     "sfx": "whoosh",
+     "fx": "zoom"
+    },
+    {
+     "texto": "otros podían **volar**...",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "tom"
+     },
+     "hacer": {
+      "tom": {
+       "accion": "flotar",
+       "aura": "#bfe9ff"
+      }
+     },
+     "cara": {
+      "tom": "risa"
+     },
+     "sfx": "whoosh"
+    },
+    {
+     "texto": "...o tenían ++superfuerza.++",
+     "camara": {
+      "plano": "cuerpo",
+      "de": "bruno",
+      "dist": 1.6,
+      "altura": 1.0
+     },
+     "hacer": {
+      "bruno": {
+       "accion": "levantar",
+       "aura": "#7ae582"
+      }
+     },
+     "cara": {
+      "bruno": "presumido"
+     },
+     "sfx": "golpe",
+     "fx": "temblor",
+     "icono": {
+      "bruno": "!"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "templo",
+   "hora": "tarde",
+   "props": [
+    {
+     "tipo": "fruta",
+     "pos": [
+      0,
+      -3.0
+     ],
+     "altura": 1.85,
+     "color": "#9b30ff",
+     "espiral": "#e0b0ff",
+     "forma": "estrella",
+     "tam": 0.7,
+     "brillo": 0.9
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "Pero existía una fruta **diferente**...",
+     "emocion": "whispering, ominous",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.4,
+       1.6,
+       4.5
+      ],
+      "mira": [
+       0,
+       1.8,
+       -3.0
+      ],
+      "mov": "acercar"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "texto": "¡La fruta ##del dios!##",
+     "emocion": "explosive, epic",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.9,
+       2.0,
+       -0.6
+      ],
+      "mira": [
+       0,
+       1.85,
+       -3.0
+      ]
+     },
+     "fx": [
+      "zoom",
+      "lineas",
+      "flash"
+     ],
+     "sfx": "boom",
+     "particulas": {
+      "tipo": "estrellas",
+      "en": [
+       0,
+       1.9,
+       -3.0
+      ],
+      "color": "#c77dff"
+     }
+    },
+    {
+     "texto": "Daba un poder **infinito**... pero todos los que la comieron se volvieron ##malvados.##",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -1.2,
+       1.4,
+       0.2
+      ],
+      "mira": [
+       0,
+       2.0,
+       -3.0
+      ],
+      "mov": "acercar"
+     },
+     "fx": "rojo",
+     "sfx": "latido"
+    }
+   ]
+  },
+  {
+   "lugar": "calle",
+   "hora": "noche",
+   "actores": {
+    "zarek": {
+     "pos": [
+      0,
+      1.4
+     ],
+     "mira": 0,
+     "accion": "lanzar_flotando",
+     "aura": "#9b30ff",
+     "cara": "malvado"
+    }
+   },
+   "lineas": [
+    {
+     "texto": "E intentaron ##dominar el mundo.##",
+     "camara": {
+      "plano": "amplio",
+      "de": "zarek",
+      "dist": 0.7
+     },
+     "particulas": [
+      {
+       "tipo": "explosion",
+       "en": [
+        -5,
+        5.5,
+        -3.1
+       ]
+      },
+      {
+       "tipo": "escombros",
+       "en": [
+        -5,
+        0,
+        -2.4
+       ]
+      },
+      {
+       "tipo": "fuego",
+       "en": [
+        -5,
+        4.2,
+        -3.0
+       ],
+       "duracion": 3.0
+      },
+      {
+       "tipo": "humo",
+       "en": [
+        -5,
+        5,
+        -3.0
+       ],
+       "duracion": 3.0
+      }
+     ],
+     "fx": [
+      "temblor",
+      "rojo"
+     ],
+     "sfx": [
+      "boom",
+      {
+       "nombre": "sirena",
+       "t": 0.4,
+       "vol": 0.6
+      }
+     ]
+    },
+    {
+     "quien": "zarek",
+     "texto": "¡Nadie volverá a estar ##por encima de mí!##",
+     "emocion": "shouting, triumphant",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "zarek",
+      "mov": "acercar"
+     },
+     "particulas": [
+      {
+       "tipo": "explosion",
+       "en": [
+        4,
+        6,
+        -3.1
+       ]
+      },
+      {
+       "tipo": "fuego",
+       "en": [
+        4,
+        4.6,
+        -3.0
+       ],
+       "duracion": 2.5
+      }
+     ],
+     "fx": [
+      "zoom",
+      "lineas"
+     ],
+     "sfx": "boom"
+    }
+   ]
+  },
+  {
+   "lugar": "bosque",
+   "hora": "dia",
+   "actores": {
+    "leo": {
+     "pos": [
+      -7.0,
+      0.3
+     ],
+     "mira": 90,
+     "accion": "quieto",
+     "cara": "feliz"
+    }
+   },
+   "props": [
+    {
+     "tipo": "fruta",
+     "pos": [
+      0.0,
+      0.2
+     ],
+     "altura": 1.05,
+     "color": "#cfc8b8",
+     "espiral": "#8a8478",
+     "tam": 0.42,
+     "brillo": 0.05,
+     "hasta": 4
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "Nuestro protagonista, **Leo**, acababa de cumplir 13 años.",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": 20
+     },
+     "hacer": {
+      "leo": {
+       "mira": 30
+      }
+     },
+     "sfx": "ding",
+     "icono": {
+      "leo": "!"
+     }
+    },
+    {
+     "texto": "Como todos, salió a buscar su fruta.",
+     "camara": {
+      "plano": "amplio",
+      "de": "leo",
+      "angulo": 60,
+      "dist": 0.6
+     },
+     "hacer": {
+      "leo": {
+       "accion": "correr",
+       "a": [
+        -1.3,
+        0.3
+       ],
+       "despues": "quieto"
+      }
+     }
+    },
+    {
+     "texto": "Tras horas caminando, encontró una fruta **extraña**.",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       1.6,
+       1.5,
+       2.2
+      ],
+      "mira": [
+       -0.5,
+       1.15,
+       0.2
+      ],
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "mira": 90
+      }
+     },
+     "cara": {
+      "leo": "pensativo"
+     },
+     "icono": {
+      "leo": "?"
+     }
+    },
+    {
+     "texto": "Y decidió **comérsela.**",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": 25
+     },
+     "hacer": {
+      "leo": {
+       "accion": "comer",
+       "objeto": "fruta",
+       "color_objeto": "#cfc8b8",
+       "mira": 40
+      }
+     },
+     "sfx": "pop"
+    },
+    {
+     "quien": "leo",
+     "texto": "¿Y mis poderes?",
+     "pausa": 0.7,
+     "camara": {
+      "plano": "medio",
+      "de": "leo"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "encogerse",
+       "objeto": null
+      }
+     },
+     "cara": {
+      "leo": "pensativo"
+     },
+     "icono": {
+      "leo": "..."
+     },
+     "sfx": {
+      "nombre": "grillos",
+      "t": 0.8
+     }
+    },
+    {
+     "quien": "leo",
+     "texto": "¿¡QUÉ!? ¡¿NO TENGO ##NINGÚN PODER?!##",
+     "emocion": "outraged, screaming",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "panico"
+      }
+     },
+     "cara": {
+      "leo": "shock"
+     },
+     "icono": {
+      "leo": "!!"
+     },
+     "fx": [
+      "zoom",
+      "lineas"
+     ],
+     "sfx": "fallo"
+    }
+   ]
+  },
+  {
+   "lugar": "barrio",
+   "hora": "tarde",
+   "actores": {
+    "leo": {
+     "pos": [
+      -3.0,
+      0.5
+     ],
+     "mira": 60,
+     "accion": "quieto",
+     "cara": "normal"
+    },
+    "zarek": {
+     "pos": [
+      9.0,
+      1.6
+     ],
+     "mira": -90,
+     "accion": "flotar",
+     "aura": "#9b30ff",
+     "cara": "malvado"
+    },
+    "aldeano": {
+     "pos": [
+      -0.5,
+      2.4
+     ],
+     "mira": 90
+    },
+    "aldeana": {
+     "pos": [
+      0.8,
+      2.9
+     ],
+     "mira": 90
+    }
+   },
+   "lineas": [
+    {
+     "texto": "Pero entonces, el dueño de la fruta del dios llegó al pueblo.",
+     "emocion": "tense",
+     "camara": {
+      "plano": "amplio",
+      "de": "leo",
+      "angulo": 25,
+      "dist": 0.75
+     },
+     "hacer": {
+      "zarek": {
+       "a": [
+        3.0,
+        1.6
+       ]
+      },
+      "aldeano": {
+       "accion": "correr_asustado",
+       "a": [
+        -16,
+        2.4
+       ]
+      },
+      "aldeana": {
+       "accion": "correr_asustado",
+       "a": [
+        -16,
+        3.0
+       ]
+      },
+      "leo": {
+       "mira": "zarek"
+      }
+     },
+     "cara": {
+      "leo": "miedo"
+     },
+     "icono": {
+      "leo": "!"
+     },
+     "sfx": [
+      "boom",
+      {
+       "nombre": "sirena",
+       "t": 0.5,
+       "vol": 0.5
+      }
+     ],
+     "fx": "temblor"
+    },
+    {
+     "texto": "Quería que todos se **arrodillaran** ante él.",
+     "camara": {
+      "plano": "cara",
+      "de": "zarek",
+      "angulo": -20
+     },
+     "hacer": {
+      "zarek": {
+       "mira": "leo"
+      }
+     },
+     "cara": {
+      "zarek": "malvado"
+     }
+    },
+    {
+     "quien": "zarek",
+     "texto": "¡Este pueblo será el ##primero en caer!##",
+     "emocion": "shouting, menacing",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "zarek",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "zarek": {
+       "accion": "lanzar_flotando"
+      }
+     },
+     "particulas": [
+      {
+       "tipo": "explosion",
+       "en": [
+        8,
+        4.5,
+        -6
+       ]
+      },
+      {
+       "tipo": "fuego",
+       "en": [
+        8,
+        3.5,
+        -5.5
+       ],
+       "duracion": 3
+      }
+     ],
+     "fx": [
+      "zoom",
+      "temblor"
+     ],
+     "sfx": "boom"
+    },
+    {
+     "texto": "Leo intentó **detenerlo**...",
+     "camara": {
+      "plano": "medio",
+      "de": "leo",
+      "angulo": -30
+     },
+     "hacer": {
+      "leo": {
+       "accion": "correr",
+       "a": [
+        0.2,
+        1.0
+       ],
+       "despues": "enojado"
+      }
+     },
+     "cara": {
+      "leo": "enojado"
+     }
+    },
+    {
+     "texto": "...pero salió ##volando.##",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -2.4,
+       2.4,
+       9.5
+      ],
+      "mira": [
+       -2.4,
+       1.2,
+       1.0
+      ]
+     },
+     "rayo": {
+      "de": "zarek",
+      "a": "leo",
+      "color": "#9b30ff"
+     },
+     "hacer": {
+      "leo": {
+       "salir_volando": [
+        -4.3,
+        0.6
+       ],
+       "velocidad": 8.5
+      }
+     },
+     "cara": {
+      "leo": "miedo"
+     },
+     "fx": [
+      "temblor",
+      "flash"
+     ],
+     "sfx": [
+      "boom",
+      {
+       "nombre": "golpe",
+       "t": 0.6
+      }
+     ]
+    },
+    {
+     "texto": "Cuando todo parecía **perdido**...",
+     "emocion": "slow, sad",
+     "camara": {
+      "plano": "picado",
+      "de": "leo",
+      "altura": 1.0
+     },
+     "cara": {
+      "leo": "triste"
+     },
+     "sfx": "latido"
+    },
+    {
+     "texto": "...Leo se **levantó.**",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "leo"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "quieto",
+       "mira": "zarek"
+      }
+     },
+     "cara": {
+      "leo": "enojado"
+     },
+     "sfx": "whoosh"
+    },
+    {
+     "texto": "Y la fruta que había comido empezó a ##brillar.##",
+     "emocion": "rising, epic",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "poder",
+       "aura": "#ffc21a",
+       "brillo": 0.9
+      }
+     },
+     "cara": {
+      "leo": "dorado"
+     },
+     "particulas": {
+      "tipo": "chispas",
+      "en": "leo",
+      "color": "#ffd54a"
+     },
+     "fx": [
+      "zoom",
+      "temblor",
+      "lineas"
+     ],
+     "sfx": "boom"
+    },
+    {
+     "quien": "zarek",
+     "texto": "¡¿##QUÉ ERES TÚ?!##",
+     "emocion": "terrified",
+     "camara": {
+      "plano": "cara",
+      "de": "zarek",
+      "angulo": 20
+     },
+     "cara": {
+      "zarek": "miedo"
+     },
+     "icono": {
+      "zarek": "!!"
+     },
+     "fx": "zoom"
+    }
+   ]
+  },
+  {
+   "lugar": "templo",
+   "hora": "noche",
+   "props": [
+    {
+     "tipo": "fruta",
+     "pos": [
+      0,
+      -3.0
+     ],
+     "altura": 1.9,
+     "color": "#f5c542",
+     "forma": "ancestral",
+     "espiral": "#ffe08a",
+     "tam": 0.6
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      -1.6,
+      -2.4
+     ],
+     "altura": 2.6,
+     "color": "#e8402f",
+     "tam": 0.28,
+     "aparece": 2
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      1.6,
+      -2.4
+     ],
+     "altura": 2.6,
+     "color": "#4fc3f7",
+     "tam": 0.28,
+     "aparece": 2
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      -2.0,
+      -3.6
+     ],
+     "altura": 1.6,
+     "color": "#ffd23f",
+     "forma": "estrella",
+     "tam": 0.28,
+     "aparece": 2
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      2.0,
+      -3.6
+     ],
+     "altura": 1.6,
+     "color": "#eaf6ff",
+     "tam": 0.28,
+     "aparece": 2
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      -1.1,
+      -4.2
+     ],
+     "altura": 3.0,
+     "color": "#7ae582",
+     "tam": 0.28,
+     "aparece": 2
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      1.1,
+      -4.2
+     ],
+     "altura": 3.0,
+     "color": "#2a1a3e",
+     "espiral": "#5a4a6e",
+     "tam": 0.28,
+     "aparece": 2
+    },
+    {
+     "tipo": "fruta",
+     "pos": [
+      0,
+      -4.6
+     ],
+     "altura": 3.3,
+     "color": "#9b30ff",
+     "forma": "estrella",
+     "tam": 0.3,
+     "aparece": 2
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "Entonces se descubrió la **verdad**...",
+     "emocion": "mysterious, slow",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.3,
+       1.7,
+       3.6
+      ],
+      "mira": [
+       0,
+       1.9,
+       -3.0
+      ],
+      "mov": "acercar"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "texto": "Leo no tenía una fruta normal... ¡tenía la fruta **ORIGINAL!**",
+     "emocion": "explosive reveal",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.8,
+       2.1,
+       -0.9
+      ],
+      "mira": [
+       0,
+       1.9,
+       -3.0
+      ]
+     },
+     "fx": [
+      "zoom",
+      "flash",
+      "lineas"
+     ],
+     "sfx": "boom",
+     "particulas": {
+      "tipo": "estrellas",
+      "en": [
+       0,
+       2.0,
+       -3.0
+      ],
+      "color": "#ffd54a"
+     }
+    },
+    {
+     "texto": "La que creó **todas las demás.**",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0,
+       2.6,
+       3.0
+      ],
+      "mira": [
+       0,
+       2.3,
+       -3.4
+      ],
+      "mov": "alejar"
+     },
+     "sfx": "ding"
+    },
+    {
+     "texto": "Ni siquiera los dioses podían ##controlarla.##",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -1.0,
+       1.4,
+       -0.6
+      ],
+      "mira": [
+       0,
+       2.2,
+       -3.0
+      ]
+     },
+     "fx": "temblor",
+     "sfx": "latido"
+    }
+   ]
+  },
+  {
+   "lugar": "barrio",
+   "hora": "tarde",
+   "actores": {
+    "leo": {
+     "pos": [
+      -1.4,
+      0.6
+     ],
+     "mira": "zarek",
+     "accion": "poder",
+     "aura": "#ffc21a",
+     "brillo": 0.9,
+     "cara": "dorado"
+    },
+    "zarek": {
+     "pos": [
+      2.8,
+      1.5
+     ],
+     "mira": "leo",
+     "accion": "lanzar_flotando",
+     "aura": "#9b30ff",
+     "cara": "enojado"
+    }
+   },
+   "lineas": [
+    {
+     "quien": "leo",
+     "texto": "Has cometido un **error**...",
+     "emocion": "calm, cold, confident",
+     "camara": {
+      "plano": "dos",
+      "de": "leo",
+      "a": "zarek"
+     },
+     "rayo": {
+      "de": "zarek",
+      "a": "leo",
+      "color": "#9b30ff"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "lanzar"
+      }
+     },
+     "sfx": "whoosh"
+    },
+    {
+     "quien": "leo",
+     "texto": "¡Has elegido el ##pueblo equivocado!##",
+     "emocion": "shouting, heroic",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": -20,
+      "mov": "acercar"
+     },
+     "rayo": {
+      "de": "leo",
+      "a": "zarek",
+      "color": "#ffc21a"
+     },
+     "fx": [
+      "zoom",
+      "lineas",
+      "temblor"
+     ],
+     "sfx": "boom"
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "duracion": 1.4,
+     "camara": {
+      "plano": "amplio",
+      "de": "zarek",
+      "dist": 0.7
+     },
+     "hacer": {
+      "zarek": {
+       "salir_volando": [
+        12.0,
+        3.0
+       ],
+       "velocidad": 11,
+       "cara": "mareado"
+      },
+      "leo": {
+       "accion": "lanzar"
+      }
+     },
+     "particulas": [
+      {
+       "tipo": "explosion",
+       "en": "zarek",
+       "cantidad": 120,
+       "color": "#ffd54a"
+      },
+      {
+       "tipo": "estrellas",
+       "en": "zarek"
+      }
+     ],
+     "fx": [
+      "flash",
+      "temblor"
+     ],
+     "sfx": [
+      "boom",
+      {
+       "nombre": "golpe",
+       "t": 0.3
+      }
+     ]
+    },
+    {
+     "texto": "Y así, el elegido despertó su **verdadero poder**...",
+     "emocion": "triumphant",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "leo",
+      "mov": "subir"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "celebrar"
+      }
+     },
+     "cara": {
+      "leo": "dorado"
+     },
+     "particulas": {
+      "tipo": "chispas",
+      "en": "leo",
+      "color": "#ffd54a"
+     }
+    },
+    {
+     "texto": "Pero lo que Leo todavía **no sabía**...",
+     "emocion": "suddenly quiet, ominous",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "quieto",
+       "aura": null,
+       "brillo": 0.2
+      }
+     },
+     "cara": {
+      "leo": "pensativo"
+     },
+     "musica": "parar",
+     "sfx": "latido"
+    },
+    {
+     "texto": "...es que esa fruta escondía un secreto mucho más ##aterrador.##",
+     "emocion": "whispering, chilling",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "dist": 0.75,
+      "mov": "acercar"
+     },
+     "cara": {
+      "leo": "miedo"
+     },
+     "fx": [
+      "rojo",
+      "zoom"
+     ],
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "rotulo": "CONTINUARÁ...",
+     "duracion": 2.0,
+     "sfx": "boom",
+     "fundido_salida": true
+    }
+   ]
+  }
+ ]
+}

@@ -16,7 +16,7 @@ import audio as A
 from particles import Emitter, Weather
 
 PI = math.pi
-SPEEDS = {"caminar": 1.7, "correr": 4.6, "correr_asustado": 5.0}
+SPEEDS = {"caminar": 1.7, "correr": 4.6, "correr_asustado": 5.0, "flotar": 3.0, "agitarse": 9.0}
 
 # ================================================================ texto con colores
 MARKS = {"**": (255, 214, 10), "##": (255, 64, 64), "++": (90, 235, 110)}
@@ -129,6 +129,67 @@ class Overlay:
         k = max(0.3, min(1.6, k * min(1.0, age * 9)))
         im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BILINEAR)
         img.alpha_composite(im, (int(x - im.width / 2), int(y - im.height / 2 - 40 * min(age, 1.5))))
+
+    def icon(self, img, kind, x, y, age, sz=110):
+        """Icono de reacción sobre la cabeza: ! ? !? ... zzz enfado sudor idea corazon."""
+        if age < 0: return
+        k = max(0.0, min(1.0, age * 7)); k = k * (1 + 0.35 * math.exp(-age * 9) * math.sin(age * 28))
+        S_ = max(8, int(sz * k))
+        im = Image.new("RGBA", (S_ * 2, S_ * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = S_
+        wob = math.sin(age * 9) * 0.06
+        if kind in ("!", "?", "!?", "...", "zzz", "!!"):
+            col = {"!": (255, 214, 40), "!!": (255, 70, 60), "?": (120, 200, 255), "!?": (255, 140, 40),
+                   "...": (255, 255, 255), "zzz": (190, 210, 255)}[kind]
+            t_ = kind if kind != "zzz" else "z z z"
+            ti = self.text_img(t_, int(S_ * (1.1 if len(kind) < 3 else 0.6)), col, stroke=max(4, S_ // 9))
+            ti = ti.rotate(-wob * 180 / PI * 2, resample=Image.BICUBIC, expand=True)
+            img.alpha_composite(ti, (int(x - ti.width / 2), int(y - ti.height / 2 - age * 6)))
+            return
+        if kind == "enfado":   # marca de enfado: cuatro arcos rojos
+            r = S_ * 0.42; w = max(5, S_ // 7)
+            for a in range(4):
+                ang = a * 90 + 45
+                cx_, cy_ = c + math.cos(math.radians(ang)) * r * 0.75, c + math.sin(math.radians(ang)) * r * 0.75
+                d.arc([cx_ - r * 0.6, cy_ - r * 0.6, cx_ + r * 0.6, cy_ + r * 0.6], ang + 90, ang + 270,
+                      fill=(20, 20, 20, 255), width=w + 6)
+                d.arc([cx_ - r * 0.6, cy_ - r * 0.6, cx_ + r * 0.6, cy_ + r * 0.6], ang + 90, ang + 270,
+                      fill=(235, 40, 40, 255), width=w)
+        elif kind == "sudor":
+            dy = (age * 0.6 % 1.0) * S_ * 0.5
+            d.ellipse([c - S_ * 0.28, c - S_ * 0.05 + dy, c + S_ * 0.28, c + S_ * 0.5 + dy], fill=(120, 195, 255, 255),
+                      outline=(20, 40, 80, 255), width=max(3, S_ // 18))
+            d.polygon([(c, c - S_ * 0.5 + dy), (c - S_ * 0.25, c + S_ * 0.08 + dy), (c + S_ * 0.25, c + S_ * 0.08 + dy)],
+                      fill=(120, 195, 255, 255))
+            d.ellipse([c - S_ * 0.12, c + S_ * 0.08 + dy, c - S_ * 0.02, c + S_ * 0.22 + dy], fill=(255, 255, 255, 230))
+        elif kind == "idea":
+            glow = 0.5 + 0.5 * math.sin(age * 10)
+            d.ellipse([c - S_ * 0.55, c - S_ * 0.75, c + S_ * 0.55, c + S_ * 0.35], fill=(255, 235, 120, int(120 * glow)))
+            d.ellipse([c - S_ * 0.35, c - S_ * 0.6, c + S_ * 0.35, c + S_ * 0.15], fill=(255, 225, 60, 255),
+                      outline=(30, 30, 30, 255), width=max(3, S_ // 16))
+            d.rectangle([c - S_ * 0.16, c + S_ * 0.12, c + S_ * 0.16, c + S_ * 0.35], fill=(150, 150, 160, 255),
+                        outline=(30, 30, 30, 255), width=max(3, S_ // 18))
+        elif kind == "corazon":
+            s_ = S_ * 0.4
+            d.polygon([(c, c + s_), (c - s_ * 1.05, c - s_ * 0.1), (c - s_ * 0.6, c - s_ * 0.75), (c, c - s_ * 0.35),
+                       (c + s_ * 0.6, c - s_ * 0.75), (c + s_ * 1.05, c - s_ * 0.1)], fill=(235, 40, 70, 255))
+            d.ellipse([c - s_ * 1.05, c - s_ * 0.85, c, c + s_ * 0.15], fill=(235, 40, 70, 255))
+            d.ellipse([c, c - s_ * 0.85, c + s_ * 1.05, c + s_ * 0.15], fill=(235, 40, 70, 255))
+        im = im.rotate(-wob * 180 / PI, resample=Image.BICUBIC)
+        img.alpha_composite(im, (int(x - S_), int(y - S_)))
+
+    def speed_lines(self, img, fi, age):
+        """Líneas de acción tipo manga desde los bordes hacia el centro."""
+        rs = random.Random(fi // 2)
+        lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        cx, cy = self.W / 2, self.H * 0.42; Rm = math.hypot(self.W, self.H) * 0.62
+        a_ = int(min(1.0, age * 8) * 200)
+        for _ in range(70):
+            ang = rs.uniform(0, 2 * PI); r0 = rs.uniform(0.42, 0.62) * self.W; w = rs.uniform(0.004, 0.012)
+            p1 = (cx + math.cos(ang) * r0, cy + math.sin(ang) * r0 * 1.3)
+            pa = (cx + math.cos(ang - w) * Rm, cy + math.sin(ang - w) * Rm * 1.3)
+            pb = (cx + math.cos(ang + w) * Rm, cy + math.sin(ang + w) * Rm * 1.3)
+            d.polygon([p1, pa, pb], fill=(255, 255, 255, a_))
+        img.alpha_composite(lay)
 
     def whip(self, img, p, sign=1):
         """Transición en barrido (de claude-animation-skills/stick-figure, MIT): desplaza y emborrona en horizontal."""
@@ -308,16 +369,20 @@ def build_timeline(story, fps, fast=False):
             wav = None
             if text and who != "nadie":
                 vc = vcfg.get(who, {}) or {}
-                key = (text, json.dumps(vc, sort_keys=True))
+                key = (text, json.dumps(vc, sort_keys=True), ln.get("emocion"))
                 if ln.get("audio"):
                     wav = A.load_line_audio(ln["audio"])
                 else:
                     if key not in cache:
                         dflt_v = 1.3 if who == "narrador" else 1.25
                         dflt_t = 0.94 if who == "narrador" else 1.0
+                        ins = vc.get("instrucciones")
+                        if ln.get("emocion"):
+                            ins = ((ins + "\n") if ins else "") + "Emotion for this line: " + ln["emocion"]
                         cache[key] = A.tts(text, vc.get("voz", narr.get("voz", "em_alex")),
                                            vc.get("velocidad", dflt_v), vc.get("tono", dflt_t), vc.get("hablante"),
-                                           estilo=story.get("procesado_voz", "locutor"))
+                                           estilo=story.get("procesado_voz", "locutor"), instrucciones=ins,
+                                           respaldo=vc.get("respaldo", "em_alex"))
                     wav = cache[key]
             vdur = len(wav) / A.SR if wav is not None else 0.0
             dur = max(vdur + ln.get("pausa", story.get("pausa", 0.04)), ln.get("duracion", 0.0), 0.4)
@@ -343,6 +408,14 @@ def build_audio(story, lines, total, tmpdir):
                 else:
                     vol = 1.0
                 A._place(fx, A.sfx(name) * 0.8 * vol, L["t0"] + delay)
+        # tecleo para las pantallas que escriben solas ("escribir")
+        for p in story["escenas"][L["scene"]].get("props", []):
+            if p.get("escribir") and p.get("texto") and p.get("aparece", 0) == L["idx"]:
+                last = p["texto"].split("\n")[-1]; nk = max(1, len(last) // 2)
+                dt = float(p["escribir"]) / nk
+                clk = A.sfx("toc")
+                for k in range(nk):
+                    A._place(fx, clk[: int(0.06 * A.SR)] * (0.22 + 0.1 * ((k * 7) % 3)), L["t0"] + 0.15 + k * dt)
     mus = story.get("musica", "misterio")
     if mus and mus != "ninguna":
         if os.path.exists(str(mus)):
@@ -400,6 +473,10 @@ def apply_cmd(st, cmd, t):
         if st["action"] not in SPEEDS:
             st["action"] = "caminar"; st["at0"] = t
         st["after"] = cmd.get("despues", "quieto")
+    if "salir_volando" in cmd:      # empujón: vuela hacia atrás agitándose y cae tumbado
+        st["target"] = (float(cmd["salir_volando"][0]), float(cmd["salir_volando"][1]))
+        st["speed"] = cmd.get("velocidad", 9.0); st["action"] = "agitarse"; st["at0"] = t
+        st["after"] = cmd.get("despues", "tumbado"); st["no_turn"] = True
     if "cara" in cmd:
         st["expr"] = cmd["cara"]
     if "mira" in cmd:
@@ -428,11 +505,11 @@ def step_states(states, dt, t):
             tx, tz = st["target"]; dx, dz = tx - st["x"], tz - st["z"]
             d = math.hypot(dx, dz)
             if d < 0.05:
-                st["target"] = None; st["action"] = st["after"]; st["at0"] = t
+                st["target"] = None; st["action"] = st["after"]; st["at0"] = t; st["no_turn"] = False
             else:
                 stp = min(d, st["speed"] * dt)
                 st["x"] += dx / d * stp; st["z"] += dz / d * stp
-                goal = math.atan2(dx, dz)
+                if not st.get("no_turn"): goal = math.atan2(dx, dz)
         elif st["look"] in states and st["look"] != cid:
             o = states[st["look"]]
             goal = math.atan2(o["x"] - st["x"], o["z"] - st["z"])
@@ -475,6 +552,7 @@ def main():
     fx_state = {}
     last_line = -1
     emitters = []; dust_t = {}; weather = None; extras = []
+    key_clicks = []
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
     header = story.get("cabecera")
     for fi in range(nframes):
@@ -583,6 +661,17 @@ def main():
                 ps["dist"] = k
                 if "mira" not in p: yaw = math.atan2(a1[0] - a0[0], a1[1] - a0[1])
             p2 = dict(p); p2["_dist"] = ps["dist"]
+            if p.get("escribir") and p.get("texto"):
+                if ps.get("t_on") is None: ps["t_on"] = t
+                full = p["texto"]; lines_ = full.split("\n"); last = lines_[-1]
+                kk = min(1.0, (t - ps["t_on"] - 0.15) / float(p["escribir"]))
+                n_ = int(max(0.0, kk) * len(last))
+                n_ = n_ - n_ % 2 if n_ < len(last) else n_
+                cur = "\n".join(lines_[:-1] + [last[:n_] + ("_" if (n_ < len(last) or int(t * 2.5) % 2 == 0) else "")])
+                p2["texto"] = cur
+                if n_ != ps.get("_n") and 0 < n_ < len(last) and t - ps.get("_tk", -9) > 0.07:
+                    ps["_tk"] = t
+                ps["_n"] = n_
             build_prop(R, dyn, p2, t, pos, yaw, night)
         for cid, st in states.items():
             if st.get("visible", True) and st["action"] in ("correr", "correr_asustado") and st["target"] is not None:
@@ -638,13 +727,41 @@ def main():
                 k = int((t - L["t0"] - 0.03) * fps)
                 if 0 <= k < len(L["env"]): amp = float(L["env"][k])
             pose = pose_for(st["action"], t, t - st["at0"], speaking, amp)
+            # transición suave entre acciones (anticipación + asentamiento) en lugar de saltar de golpe
+            if st.get("_last_action") != st["action"]:
+                if st.get("_pose_last") is not None:
+                    st["_pose_from"] = st["_pose_last"]; st["_blend_t0"] = t
+                st["_last_action"] = st["action"]
+            if st.get("_pose_from") is not None:
+                kb = (t - st["_blend_t0"]) / 0.22
+                if kb >= 1: st["_pose_from"] = None
+                else:
+                    kb = 1 - (1 - kb) ** 3
+                    pf = st["_pose_from"]
+                    for k_ in set(pose) | set(pf):
+                        if k_ in ("hold", "lying"): continue
+                        a_, b_ = pf.get(k_, 0.0), pose.get(k_, 0.0)
+                        if isinstance(a_, (int, float)) and isinstance(b_, (int, float)):
+                            pose[k_] = a_ + (b_ - a_) * kb
+            st["_pose_last"] = {k_: v_ for k_, v_ in pose.items() if isinstance(v_, (int, float))}
+            # mirar a quien habla
+            look = 0.0
+            if speaker in states and speaker != cid and states[speaker].get("visible", True) and not st.get("broken_t"):
+                so_ = states[speaker]
+                d_ = math.atan2(so_["x"] - st["x"], so_["z"] - st["z"]) - st["yaw"]
+                d_ = (d_ + PI) % (2 * PI) - PI
+                if abs(d_) < 1.9: look = max(-0.65, min(0.65, d_)) * 0.85
+            st["_look"] = st.get("_look", 0.0) + (look - st.get("_look", 0.0)) * 0.12
+            pose["head_y"] = pose.get("head_y", 0.0) + st["_look"]
             pose["hold"] = st.get("hold")
             st["lying"] = pose.get("lying", 0.0)
             st["lean"] = pose.get("lean", 0.0); st["fly"] = pose.get("fly", 0.0); st["bob"] = pose.get("bob", 0.0)
             ch.glow = st.get("glow", 0.0); ch.hold_color = st.get("hold_color")
             st["sit"] = -0.46 if st["action"] == "sentado" else 0.0
             expr = st["expr"] or ACTION_FACE.get(st["action"], "normal")
-            talk = 1 if (speaking and amp > 0.22 and (fi // 2) % 3 != 2) else 0
+            talk = 0
+            if speaking and amp > 0.18 and (fi // 2) % 3 != 2:
+                talk = 2 if amp > 0.62 else 1
             if st.get("hair_color"): ch.s["color_pelo"] = st["hair_color"]
             if st.get("broken_t") is not None and t >= st["broken_t"]:
                 ab = t - st["broken_t"]
@@ -712,6 +829,16 @@ def main():
                 img = ov.whip(img, p_ if p_ > 0 else 0, 1)
         if story.get("grano"):
             img = ov.grain(img, fi, 0.022 if story["grano"] is True else float(story["grano"]))
+        if "lineas" in fxl:
+            ov.speed_lines(img, fi, fxa)
+        for cid, ic in (L["spec"].get("icono") or {}).items():
+            if cid in states and states[cid].get("visible", True) and not states[cid].get("broken_t"):
+                hp = head_pos(states[cid], chars[cid]) + [0.25, 0.62 * chars[cid].scale, 0]
+                q = vp @ np.array([*hp, 1.0])
+                if q[3] > 0.2:
+                    sx = (q[0] / q[3] * 0.5 + 0.5) * W; sy = (1 - (q[1] / q[3] * 0.5 + 0.5)) * H
+                    dist = float(np.linalg.norm(hp - eye))
+                    ov.icon(img, ic, sx, sy, t - L["t0"], sz=int(max(60, min(170, 330 / max(dist, 0.6))) * scale_txt))
         for cid, st in states.items():
             if st.get("broken_t") is not None and t >= st["broken_t"] + 0.1 and st.get("broken_txt"):
                 q = vp @ np.array([st["x"], 2.0, st["z"], 1.0])

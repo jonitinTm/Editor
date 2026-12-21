@@ -115,13 +115,15 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
                 d.line([cx - 45, ey + 10, cx + 45, ey + 10], fill=K, width=lw); continue
             d.polygon([(cx - 60, ey - 30 + sg * 0 - (25 if sg < 0 else 0)), (cx + 60, ey - 30 - (25 if sg > 0 else 0)),
                        (cx + 45, ey + 35), (cx - 45, ey + 35)], fill=W_, outline=K, width=lw)
-            _ell(d, cx + sg * 8, ey + 8, 20, 22, fill=(220, 20, 40, 255))
+            _ell(d, cx + sg * 8, ey + 8, 20, 22, fill=(170, 40, 255, 255))
         d.line([L - 75, ey - 120, L + 55, ey - 55], fill=K, width=lw + 10)
         d.line([Rr + 75, ey - 120, Rr - 55, ey - 55], fill=K, width=lw + 10)
-    elif expr == "poder":
+    elif expr in ("poder", "dorado"):
+        gc = (140, 230, 255, 160) if expr == "poder" else (255, 200, 40, 190)
+        gi = (235, 252, 255, 255) if expr == "poder" else (255, 248, 200, 255)
         for cx in (L, Rr):
-            _ell(d, cx, ey, 62, 70, fill=(140, 230, 255, 160))
-            _ell(d, cx, ey, 44, 54, fill=(235, 252, 255, 255))
+            _ell(d, cx, ey, 62, 70, fill=gc)
+            _ell(d, cx, ey, 44, 54, fill=gi)
         d.line([L - 70, ey - 110, L + 55, ey - 78], fill=K, width=lw + 8)
         d.line([Rr + 70, ey - 110, Rr - 55, ey - 78], fill=K, width=lw + 8)
     elif expr == "pensativo":
@@ -172,7 +174,7 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
         d.line([ex - w_ + 10, my - 10, ex + w_ - 10, my - 10], fill=K, width=lw)
         for x in range(-100, 101, 50):
             d.line([ex + x, my - 10, ex + x * 0.8, my + h_ - 10], fill=K, width=8)
-    elif expr == "poder":
+    elif expr in ("poder", "dorado"):
         if talk: open_mouth(100, 80)
         else: d.line([ex - 80, my, ex + 80, my - 6], fill=K, width=lw + 4)
     elif expr in ("shock", "miedo", "asustado"):
@@ -201,7 +203,7 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
             if expr == "enojado":
                 d.rectangle([ex - w + 20, my - 15, ex + w - 20, my + 10], fill=W_)
         else:
-            open_mouth(105, 85)
+            open_mouth(125, 118) if talk == 2 else open_mouth(105, 85)
     else:
         if expr in ("feliz", "amor"):
             d.arc([ex - 140, my - 170, ex + 140, my + 60], 25, 155, fill=K, width=lw + 4)
@@ -493,7 +495,7 @@ class Character:
         blink = ((t + self.blink_off) % 3.3) < 0.12
         fl = self.face_layer(R, expr, talk, blink)
         rbox(R, out, head, self.HEAD, (0.25, 0.12, 0.25), skin, tex=fl, spec=0.22, shin=30,
-             texemis=1.0 if expr == "poder" else 0.0)
+             texemis=1.0 if expr in ("poder", "dorado") else 0.0)
         self._hair(R, out, head, s["pelo"], s["color_pelo"])
         if s["sombrero"]:
             self._hat(R, out, head, s["sombrero"], s.get("color_sombrero"))
@@ -1221,10 +1223,10 @@ def build_set(R, name, night=False, opts=None):
             rbox(R, out, T(x, s_ * 0.3, z) @ Ry(rng.uniform(0, 6)), (s_ * 1.4, s_, s_), s_ * 0.3, "#b3a688")
         mountains(R, out, rng, r0=140, n=22, cz=-5)
         info["shadow_extent"] = 16; info["cam_bounds"] = (-12, 12, -8.5, 12)
-    elif name in ("casa", "escuela", "tienda", "habitacion"):
+    elif name in ("casa", "escuela", "tienda", "habitacion", "oficina"):
         info["interior"] = True; info["shadow_extent"] = 10; info["cam_bounds"] = (-6.5, 6.5, -5.1, 10.6)
         W_, D_ = 14.0, 11.0
-        wall = {"casa": "#efe3cf", "habitacion": "#cfe0ef", "escuela": "#f1ecd8", "tienda": "#f3f3f0"}[name]
+        wall = {"casa": "#efe3cf", "habitacion": "#cfe0ef", "escuela": "#f1ecd8", "tienda": "#f3f3f0", "oficina": "#e9ecf1"}[name]
         if name in ("casa", "habitacion"):
             cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#b07a4a", pat="madera", pp=(0.22, 0, 0), edge=0)
         elif name == "escuela":
@@ -1291,6 +1293,40 @@ def build_set(R, name, night=False, opts=None):
             rbox(R, out, T(5.6, 0.75, -3.0), (0.8, 1.5, 2.2), 0.03, "#d9c6a5", pat="madera", pp=(0.3, 0, 0))
             rbox(R, out, T(5.0, 0.75, -3.0), (0.4, 0.06, 0.4), 0.02, "#333333")
             door(R, out, T(W_ / 2 - 0.16, 0, 1.5) @ Ry(-PI / 2), "#f0f0f0")
+        elif name == "oficina":
+            # ventanal con ciudad de fondo
+            cube(R, out, T(0, 2.3, -D_ / 2 + 0.17), (W_ - 1.0, 2.8, 0.04), "#8fb8d8", col2="#d9e8f3", pat="ventanas",
+                 pp=(1.2, 1.4, 4.0), edge=0, spec=1.0, shin=90)
+            for x in range(-6, 7, 2):
+                cube(R, out, T(x, 2.3, -D_ / 2 + 0.2), (0.08, 2.8, 0.08), "#f4f4f4")
+            board = opts.get("pizarra", "SPRINT 42")
+            lay = R.layer(("wboard", board), lambda: sign_img(board, 3.6, 1.6, bg="#fbfbf8", fg="#2050c8", border="#9aa3ad",
+                                                               font=FONT))
+            rbox(R, out, T(W_ / 2 - 0.25, 1.9, -1.5) @ Ry(-PI / 2), (3.6, 1.6, 0.06), 0.02, "#fbfbf8", tex=lay, spec=0.3)
+            cube(R, out, T(0, -0.09, 0), (W_ - 0.4, 0.02, D_ * 2 - 0.4), "#6d7682", col2="#7d8692", pat="ajedrez",
+                 pp=(0.5, 0, 0), edge=0)
+            for row, z in enumerate((-3.2, 0.6)):
+                for col_, x in enumerate((-4.2, -1.4, 3.0)):
+                    if row == 0 and col_ == 1: continue      # hueco para la mesa principal
+                    M = T(x, 0, z)
+                    rbox(R, out, M @ T(0, 0.76, 0), (2.0, 0.06, 1.0), 0.02, "#f2f2f0", spec=0.4)
+                    for sx in (-0.9, 0.9):
+                        cube(R, out, M @ T(sx, 0.38, 0), (0.06, 0.76, 0.9), "#9aa3ad")
+                    rbox(R, out, M @ T(0, 0.8, -0.3), (0.24, 0.04, 0.18), 0.02, "#2b2f36")
+                    rbox(R, out, M @ T(0, 0.98, -0.32), (0.06, 0.34, 0.05), 0.02, "#2b2f36")
+                    rbox(R, out, M @ T(0, 1.3, -0.3), (0.9, 0.55, 0.05), 0.02, "#1b1e24", spec=0.8)
+                    rbox(R, out, M @ T(0, 1.3, -0.27), (0.84, 0.49, 0.01), 0.004,
+                         ["#1e3a5f", "#203020", "#3a1f4a", "#1f2f3f"][(row * 3 + col_) % 4], emis=0.55)
+                    rbox(R, out, M @ T(0.1, 0.8, 0.12), (0.6, 0.03, 0.2), 0.01, "#30343c")
+                    rbox(R, out, M @ T(0.65, 0.42, 0.75), (0.6, 0.08, 0.6), 0.04, "#30343c")   # silla
+                    rbox(R, out, M @ T(0.65, 0.85, 1.02), (0.6, 0.7, 0.08), 0.04, "#30343c")
+                    cyl(R, out, M @ T(0.65, 0.2, 0.75), 0.04, 0.04, 0.4, "#9aa3ad", seg=8)
+            for x, z in ((-6.0, -4.6), (5.9, 3.5), (-6.0, 3.0)):   # plantas
+                cyl(R, out, T(x, 0.3, z), 0.3, 0.22, 0.6, "#e8e2d6", seg=14)
+                rbox(R, out, T(x, 1.05, z), (0.8, 0.9, 0.8), 0.32, "#3f8a35", col2="#62a845", pat="follaje")
+            # dispensador de agua
+            rbox(R, out, T(5.7, 0.55, -4.4), (0.5, 1.1, 0.5), 0.05, "#e8e8ea", spec=0.5)
+            cyl(R, out, T(5.7, 1.4, -4.4), 0.2, 0.2, 0.6, "#8ec9f2", seg=16, spec=1.2, shin=100, emis=0.1)
         elif name == "escuela":
             board = opts.get("pizarra", "2 + 2 = ?")
             lay = R.layer(("board", board), lambda: sign_img(board, 6.0, 2.2, bg="#2f5a3a", fg="#f2f2e8", border="#7a5233",
@@ -1393,6 +1429,25 @@ def build_prop(R, out, p, t, pos, yaw, night):
              pp=(0.045, 0, 0), spec=0.3)
         rbox(R, out, M @ T(0.58, 0.02, 0.22), (0.12, 0.04, 0.18), 0.04, "#30343c", spec=0.5)
         rbox(R, out, M @ T(-0.62, 0.06, 0.05), (0.14, 0.12, 0.14), 0.03, "#f0ede6")   # taza
+    elif tipo == "servidor":     # rack de servidores con luces que parpadean ("roto": true = luces rojas)
+        roto = p.get("roto", False)
+        rbox(R, out, M @ T(0, 1.05, 0), (0.9, 2.1, 0.8), 0.04, "#23262d", spec=0.7, shin=60)
+        for i in range(7):
+            y = 0.3 + i * 0.27
+            rbox(R, out, M @ T(0, y, 0.41), (0.78, 0.2, 0.02), 0.01, "#353a44", col2="#2a2e36", pat="siding",
+                 pp=(0.05, 0, 0), spec=0.5)
+            for j in range(4):
+                on = math.sin(t * (7 + i * 1.7 + j * 2.3) + i * 3 + j) > -0.2
+                c = ("#ff3b30" if (on or int(t * 4) % 2) else "#4a1010") if roto else ("#3dff7a" if on else "#14401f")
+                if j == 3 and not roto: c = "#3db4ff" if on else "#12304a"
+                rbox(R, out, M @ T(0.22 + j * 0.05, y, 0.425), (0.025, 0.025, 0.01), 0.005, c, emis=1.0)
+        rbox(R, out, M @ T(-0.2, 2.18, 0), (0.4, 0.05, 0.4), 0.02, "#4a4f58", col2="#2a2e36", pat="ajedrez", pp=(0.05, 0, 0))
+    elif tipo == "planta":
+        cyl(R, out, M @ T(0, 0.25, 0), 0.24, 0.18, 0.5, col or "#e8e2d6", seg=14, spec=0.4)
+        for k in range(7):
+            a = k * 2 * PI / 7
+            rbox(R, out, M @ T(math.cos(a) * 0.15, 0.75, math.sin(a) * 0.15) @ Ry(-a) @ Rz(0.5),
+                 (0.1, 0.55, 0.03), 0.02, "#3f8a35" if k % 2 else "#5fae43")
     elif tipo == "silla":
         rbox(R, out, M @ T(0, 0.46, 0), (0.6, 0.06, 0.6), 0.02, col or "#a3693c")
         rbox(R, out, M @ T(0, 0.85, -0.28), (0.6, 0.8, 0.06), 0.02, col or "#a3693c")

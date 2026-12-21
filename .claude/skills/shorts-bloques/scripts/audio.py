@@ -1,9 +1,10 @@
 """Audio: voces (Piper TTS), música sintetizada por estado de ánimo y efectos de sonido."""
-import math, os, subprocess, wave, json, re
+import math, os, subprocess, sys, wave, json, re
 import numpy as np
 
 SR = 44100
 VOICE_DIR = os.environ.get("SHORTS_VOCES", os.path.expanduser("~/.cache/shorts-bloques/voces"))
+CACHE = os.path.expanduser("~/.cache/shorts-bloques")
 
 # ----------------------------------------------------------------- utilidades
 def fft_convolve(a, b):
@@ -158,8 +159,44 @@ def _kokoro_tts(text, voz, velocidad):
     x, sr = _kokoro.create(text, voice=voice, speed=float(min(max(velocidad, 0.5), 2.0)), lang="es")
     return np.asarray(x, dtype=np.float64), sr
 
-def tts(text, voz="em_alex", velocidad=1.0, tono=1.0, hablante=None, estilo="locutor", rapido=True):
-    x = _tts_raw(text, voz, velocidad, tono, hablante)
+OPENAI_VOICES = ("alloy", "ash", "ballad", "cedar", "coral", "echo", "fable", "marin", "nova", "onyx", "sage",
+                 "shimmer", "verse")
+OPENAI_CLI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor", "openai_speech", "text_to_speech.py")
+
+def _openai(text, voice, velocidad, instrucciones=None):
+    """Voz de OpenAI (gpt-4o-mini-tts) con la CLI de la skill "speech" de openai/skills.
+    Requiere OPENAI_API_KEY. Cachea cada frase para no pagar dos veces la misma."""
+    import hashlib, subprocess, tempfile
+    model = os.environ.get("OPENAI_TTS_MODEL", "gpt-4o-mini-tts-2025-12-15")
+    spd = float(max(0.25, min(4.0, velocidad)))
+    h = hashlib.sha1(json.dumps([text, voice, spd, instrucciones, model]).encode()).hexdigest()[:20]
+    cdir = os.path.join(CACHE, "openai"); os.makedirs(cdir, exist_ok=True)
+    out = os.path.join(cdir, h + ".wav")
+    if not os.path.exists(out):
+        cmd = [sys.executable, OPENAI_CLI, "speak", "--input", text, "--voice", voice, "--model", model,
+               "--speed", f"{spd:.2f}", "--response-format", "wav", "--out", out + ".tmp.wav", "--force"]
+        if instrucciones:
+            cmd += ["--instructions", instrucciones]
+        env = dict(os.environ)
+        env.setdefault("OPENAI_API_KEY", "proxy-injected")   # en entornos con proxy que inyecta la clave
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        if r.returncode != 0 or not os.path.exists(out + ".tmp.wav"):
+            msg = (r.stderr or r.stdout).strip().splitlines()[-1][:300]
+            msg = re.sub(r"(API key provided: )\S+", r"\1[oculta]", msg)
+            raise RuntimeError("OpenAI TTS falló: " + msg)
+        os.replace(out + ".tmp.wav", out)
+    return load_audio_file(out)
+
+def tts(text, voz="em_alex", velocidad=1.0, tono=1.0, hablante=None, estilo="locutor", rapido=True,
+        instrucciones=None, respaldo="em_alex"):
+    try:
+        x = _tts_raw(text, voz, velocidad, tono, hablante, instrucciones)
+    except Exception as e:
+        if not (voz.startswith("openai:") or voz.startswith("elevenlabs:")):
+            raise
+        if not getattr(tts, "_warned", False):
+            print(f"  ⚠ {e}\n  → uso la voz local '{respaldo}' como respaldo", flush=True); tts._warned = True
+        x = _tts_raw(text, respaldo, velocidad, tono, hablante)
     if rapido:
         x = squeeze_silences(x)
     x = voice_fx(x, estilo)
@@ -172,7 +209,13 @@ def load_line_audio(path):
     if len(idx): x = x[max(0, idx[0] - 600): idx[-1] + 2500]
     return x / (np.abs(x).max() + 1e-9) * 0.9
 
-def _tts_raw(text, voz, velocidad, tono, hablante):
+def _tts_raw(text, voz, velocidad, tono, hablante, instrucciones=None):
+    if voz.startswith("openai:"):
+        x = _openai(clean_text(text), voz.split(":", 1)[1] or "cedar", velocidad, instrucciones)
+        if tono != 1.0: x = resample(x, tono)
+        a = np.abs(x); idx = np.where(a > 0.02)[0]
+        if len(idx): x = x[max(0, idx[0] - 600): idx[-1] + 2500]
+        return x
     if voz.startswith("elevenlabs:"):
         x = _elevenlabs(clean_text(text), voz.split(":", 1)[1], velocidad)
         return resample(x, tono) if tono != 1.0 else x

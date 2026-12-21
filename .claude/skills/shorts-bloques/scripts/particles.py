@@ -8,14 +8,14 @@ G = -9.8
 CONFETTI = ["#ff4d6d", "#ffd23f", "#3ec1d3", "#7ae582", "#b388eb", "#ff8c42", "#ffffff"]
 
 class Emitter:
-    """tipo: confeti, polvo, chispas, dinero, corazones, humo, lagrimas, estrellas, explosion, agua."""
+    """tipo: confeti, polvo, chispas, dinero, corazones, humo, fuego, lagrimas, estrellas, explosion, agua."""
     def __init__(self, tipo, t0, center, dur=1.5, n=None, seed=0, color=None, radio=1.0):
         self.tipo, self.t0, self.dur = tipo, t0, dur
         self.c = np.asarray(center, float)
         self.color = color
         rng = random.Random(seed * 7919 + int(t0 * 1000))
         defaults = {"confeti": 140, "polvo": 14, "chispas": 50, "dinero": 40, "corazones": 14, "humo": 18,
-                    "lagrimas": 24, "estrellas": 24, "explosion": 60, "agua": 50, "escombros": 28}
+                    "lagrimas": 24, "estrellas": 24, "explosion": 60, "agua": 50, "escombros": 28, "fuego": 60}
         n = n or defaults.get(tipo, 30)
         self.p = []
         for i in range(n):
@@ -41,6 +41,9 @@ class Emitter:
             elif tipo == "humo":
                 p0 = self.c + [rng.uniform(-0.3, 0.3), 0.1, rng.uniform(-0.3, 0.3)]
                 v = [rng.uniform(-0.2, 0.2), rng.uniform(0.6, 1.2), rng.uniform(-0.2, 0.2)]
+            elif tipo == "fuego":
+                p0 = self.c + [rng.uniform(-0.35, 0.35) * radio, rng.uniform(0, 0.15), rng.uniform(-0.25, 0.25) * radio]
+                v = [rng.uniform(-0.15, 0.15), rng.uniform(1.1, 2.0), rng.uniform(-0.15, 0.15)]
             elif tipo == "lagrimas":
                 side = rng.choice([-1, 1])
                 p0 = self.c + [side * 0.15, 0.0, 0.3]
@@ -61,7 +64,7 @@ class Emitter:
             col = self.color or (rng.choice(CONFETTI) if tipo in ("confeti",) else None)
             self.p.append((ts, np.array(p0, float), np.array(v, float), rot, col, rng.uniform(0.7, 1.3)))
         self.life = {"confeti": 4.0, "polvo": 0.8, "chispas": 0.9, "explosion": 1.3, "dinero": 4.0, "corazones": 1.8,
-                     "humo": 2.2, "lagrimas": 0.8, "estrellas": 1.0, "agua": 1.4, "escombros": 1e9, "aura": 0.7}.get(tipo, 1.5)
+                     "humo": 2.2, "fuego": 0.75, "lagrimas": 0.8, "estrellas": 1.0, "agua": 1.4, "escombros": 1e9, "aura": 0.7}.get(tipo, 1.5)
 
     def alive(self, t):
         return t - self.t0 < self.dur + self.life + 0.1
@@ -110,6 +113,12 @@ class Emitter:
                 s *= (1 - life) ** 0.35
                 g = 0.6 + 0.25 * life
                 rbox(R, out, T(*pos), (s, s, s), s * 0.48, self.color or (g, g, g), spec=0.0)
+            elif tipo == "fuego":     # llamas: cubos que suben, se encogen y pasan de amarillo a rojo
+                pos = p0 + v * a + np.array([math.sin(a * 9 + rot[0]) * 0.06, 0, 0])
+                s = 0.26 * k * (1 - life) ** 0.8 * min(1, a * 12)
+                c = (1.0, 0.92 - 0.6 * life, 0.35 * (1 - life) ** 2)
+                rbox(R, out, T(*pos) @ Ry(rot[0] + a * 2) @ Rz(0.3 * math.sin(a * 5 + rot[1])), (s, s * 1.5, s), s * 0.35,
+                     c, emis=1.0)
             elif tipo == "aura":
                 pos = p0 + v * a
                 s = 0.11 * k * (1 - life)

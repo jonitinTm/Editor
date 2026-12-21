@@ -422,15 +422,26 @@ class Renderer:
     # -- texturas
     def layer(self, key, maker):
         """Devuelve el índice de capa para 'key', creando la imagen con maker() si hace falta."""
+        fr = getattr(self, "_frame_no", 0)
+        if not hasattr(self, "_layer_used"): self._layer_used = {}
         if key in self.layer_keys:
+            self._layer_used[self.layer_keys[key]] = fr
             return self.layer_keys[key]
         img = maker().convert("RGBA").resize((self.tex_size, self.tex_size), Image.LANCZOS)
         if len(self.layers) >= self.max_layers:
-            raise RuntimeError("Demasiadas texturas")
-        self.layers.append(img); self.layer_keys[key] = len(self.layers) - 1
+            # recicla la textura que lleva más tiempo sin usarse (nunca una de este fotograma)
+            idx = min(range(len(self.layers)), key=lambda i: self._layer_used.get(i, -1))
+            if self._layer_used.get(idx, -1) >= fr:
+                raise RuntimeError("Demasiadas texturas en un mismo fotograma")
+            for k_, v_ in list(self.layer_keys.items()):
+                if v_ == idx: del self.layer_keys[k_]
+            self.layers[idx] = img
+        else:
+            self.layers.append(img); idx = len(self.layers) - 1
+        self.layer_keys[key] = idx; self._layer_used[idx] = fr
         if self.texarr is not None:
             self.texarr.write(np.asarray(img, dtype="u1").tobytes(),
-                              viewport=(0, 0, len(self.layers) - 1, self.tex_size, self.tex_size, 1))
+                              viewport=(0, 0, idx, self.tex_size, self.tex_size, 1))
             self.tex_dirty = True
         else:
             self.tex_dirty = True
@@ -465,6 +476,7 @@ class Renderer:
                ao=1.0, ao_radius=0.45, dof=0.0, focus=5.0):
         """instances: dict mesh_key -> lista de arrays float32 (INST_FLOATS)."""
         ctx = self.ctx
+        self._frame_no = getattr(self, "_frame_no", 0) + 1
         if self.layers and (self.texarr is None or self.tex_dirty):
             self._build_tex()
         view = look_at(cam_eye, cam_target)

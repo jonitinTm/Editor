@@ -18,9 +18,11 @@
     "lentes"
    ],
    "voz": {
-    "voz": "em_alex:0.5+em_santa:0.5",
-    "velocidad": 1.28,
-    "tono": 1.06
+    "voz": "openai:ash",
+    "velocidad": 1.2,
+    "tono": 1.0,
+    "respaldo": "em_alex:0.5+em_santa:0.5",
+    "instrucciones": "Voice Affect: Young programmer.\nTone: Casual, a bit nervous.\nLanguage: Spanish."
    }
   },
   "alejandro": {
@@ -33,9 +35,11 @@
    "pantalon": "#3b4d6b",
    "zapatos": "#222222",
    "voz": {
-    "voz": "em_santa",
-    "velocidad": 1.28,
-    "tono": 0.95
+    "voz": "openai:onyx",
+    "velocidad": 1.2,
+    "tono": 1.0,
+    "respaldo": "em_santa",
+    "instrucciones": "Voice Affect: Deadpan coworker.\nTone: Dry, unimpressed.\nLanguage: Spanish."
    }
   },
   "lucia": {
@@ -48,9 +52,9 @@
    "color2": "#2b2b2b",
    "pantalon": "#2c3e70",
    "voz": {
-    "voz": "ef_dora",
-    "velocidad": 1.25,
-    "tono": 1.0
+    "voz": "openai:coral",
+    "velocidad": 1.2,
+    "respaldo": "ef_dora"
    }
   }
  },
@@ -96,7 +100,8 @@
      "altura": 0.82,
      "aparece": 3,
      "hasta": 5,
-     "texto": "$ git add .\n$ git commit -m \"por fin\"\n[main 3f2a1c9] por fin"
+     "escribir": 1.3,
+     "texto": "$ git add .\n$ git commit -m \"por fin\""
     },
     {
      "tipo": "computadora",
@@ -107,7 +112,8 @@
      "altura": 0.82,
      "aparece": 5,
      "hasta": 6,
-     "texto": "$ git add .\n$ git commit -m \"por fin\"\n$ git push_"
+     "escribir": 0.5,
+     "texto": "$ git add .\n$ git commit -m \"por fin\"\n$ git push"
     },
     {
      "tipo": "computadora",
@@ -152,7 +158,11 @@
       "jonathan": "shock"
      },
      "fx": "zoom",
-     "sfx": "boom"
+     "sfx": "boom",
+     "emocion": "intrigued, dramatic hook",
+     "icono": {
+      "jonathan": "!?"
+     }
     },
     {
      "quien": "narrador",
@@ -191,6 +201,9 @@
      },
      "cara": {
       "jonathan": "presumido"
+     },
+     "icono": {
+      "jonathan": "idea"
      }
     },
     {
@@ -228,7 +241,8 @@
      "cara": {
       "jonathan": "feliz"
      },
-     "sfx": "suspenso"
+     "sfx": "suspenso",
+     "emocion": "building suspense, slow then excited"
     },
     {
      "quien": "narrador",
@@ -246,7 +260,10 @@
        -2.6
       ]
      },
-     "fx": "zoom",
+     "fx": [
+      "zoom",
+      "lineas"
+     ],
      "sfx": "ding"
     },
     {
@@ -272,7 +289,8 @@
      "sfx": [
       "error",
       "boom"
-     ]
+     ],
+     "emocion": "ominous, dramatic"
     },
     {
      "quien": "narrador",
@@ -292,7 +310,13 @@
      "cara": {
       "jonathan": "shock"
      },
-     "fx": "zoom"
+     "fx": [
+      "zoom",
+      "lineas"
+     ],
+     "icono": {
+      "jonathan": "!!"
+     }
     },
     {
      "quien": "narrador",
@@ -338,7 +362,11 @@
        "nombre": "error",
        "t": 1.6
       }
-     ]
+     ],
+     "icono": {
+      "jonathan": "enfado"
+     },
+     "emocion": "faster and faster, exasperated"
     },
     {
      "quien": "narrador",
@@ -356,7 +384,10 @@
        -2.6
       ]
      },
-     "sfx": "fallo"
+     "sfx": "fallo",
+     "icono": {
+      "jonathan": "sudor"
+     }
     },
     {
      "quien": "narrador",
@@ -378,42 +409,74 @@
      "particulas": {
       "tipo": "lagrimas",
       "en": "jonathan"
-     }
+     },
+     "emocion": "mock-sad, theatrical"
     }
    ]
   },
   {
-   "lugar": "escuela",
+   "lugar": "oficina",
    "hora": "dia",
    "pizarra": "PROYECTO:\nBLOQUEADO",
    "actores": {
     "alejandro": {
      "pos": [
-      -1.3,
-      -0.6
+      -0.8,
+      -1.2
      ],
-     "mira": 30,
+     "mira": 25,
      "accion": "brazos_cruzados",
      "cara": "sospecha"
     },
     "lucia": {
      "pos": [
-      1.0,
-      -0.3
+      3.65,
+      1.3
      ],
-     "mira": -30,
-     "accion": "pensar",
+     "mira": 180,
+     "accion": "sentado",
      "cara": "dormido"
     }
    },
+   "props": [
+    {
+     "tipo": "servidor",
+     "pos": [
+      -5.6,
+      -1.6
+     ],
+     "mira": 90,
+     "roto": true
+    },
+    {
+     "tipo": "servidor",
+     "pos": [
+      -5.6,
+      -0.6
+     ],
+     "mira": 90,
+     "roto": true
+    }
+   ],
    "lineas": [
     {
      "quien": "narrador",
      "texto": "Mientras tanto, sus compañeros **esperaban** el código...",
      "camara": {
-      "plano": "dos",
-      "de": "alejandro",
-      "a": "lucia"
+      "plano": "fija",
+      "pos": [
+       1.2,
+       2.5,
+       6.2
+      ],
+      "mira": [
+       -0.4,
+       1.3,
+       -1.5
+      ]
+     },
+     "icono": {
+      "lucia": "zzz"
      },
      "sfx": "grillos"
     },
@@ -422,35 +485,93 @@
      "texto": "¿Y el push, Jonathan?",
      "camara": {
       "plano": "cara",
-      "de": "alejandro"
+      "de": "alejandro",
+      "mov": "acercar"
      },
      "cara": {
       "alejandro": "de_lado"
+     },
+     "icono": {
+      "alejandro": "?"
      }
     },
     {
      "quien": "narrador",
-     "texto": "El proyecto seguía ##bloqueado## y el tiempo pasaba.",
+     "texto": "El proyecto seguía ##bloqueado##...",
      "camara": {
       "plano": "fija",
       "pos": [
-       0.6,
-       2.7,
-       6.2
+       1.6,
+       1.9,
+       3.2
       ],
       "mira": [
-       -0.3,
-       2.0,
-       -4.8
+       6.6,
+       1.7,
+       -1.2
+      ]
+     },
+     "icono": {
+      "lucia": "zzz"
+     },
+     "sfx": "campana"
+    },
+    {
+     "quien": "narrador",
+     "texto": "...y los servidores ##ardían.##",
+     "emocion": "deadpan",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -2.6,
+       1.7,
+       1.9
+      ],
+      "mira": [
+       -5.6,
+       1.3,
+       -1.1
       ],
       "mov": "acercar"
      },
      "hacer": {
-      "lucia": {
-       "accion": "dormir"
+      "alejandro": {
+       "accion": "panico"
       }
      },
-     "sfx": "campana"
+     "particulas": [
+      {
+       "tipo": "fuego",
+       "en": [
+        -5.6,
+        2.15,
+        -1.6
+       ],
+       "duracion": 2.5
+      },
+      {
+       "tipo": "fuego",
+       "en": [
+        -5.6,
+        2.15,
+        -0.6
+       ],
+       "duracion": 2.5
+      },
+      {
+       "tipo": "humo",
+       "en": [
+        -5.6,
+        2.4,
+        -1.1
+       ],
+       "duracion": 2.5
+      }
+     ],
+     "sfx": [
+      "sirena"
+     ],
+     "fx": "temblor"
     }
    ]
   },
@@ -505,7 +626,11 @@
      "cara": {
       "jonathan": "enojado"
      },
-     "sfx": "whoosh"
+     "sfx": "whoosh",
+     "emocion": "rising, determined",
+     "fx": [
+      "lineas"
+     ]
     },
     {
      "quien": "narrador",
@@ -546,14 +671,16 @@
      },
      "fx": [
       "zoom",
-      "flash"
+      "flash",
+      "lineas"
      ],
      "sfx": "boom",
      "particulas": {
       "tipo": "chispas",
       "en": "jonathan",
       "color": "#3d8bff"
-     }
+     },
+     "emocion": "epic, inspiring, loud"
     },
     {
      "quien": "narrador",
@@ -573,7 +700,11 @@
       "jonathan": "incomodo"
      },
      "musica": "parar",
-     "sfx": "grillos"
+     "sfx": "grillos",
+     "icono": {
+      "jonathan": "sudor"
+     },
+     "emocion": "sudden deadpan, sarcastic"
     },
     {
      "quien": "narrador",
@@ -615,7 +746,8 @@
        "nombre": "pop",
        "t": 2.2
       }
-     ]
+     ],
+     "emocion": "deadpan, sarcastic, then a tiny laugh"
     },
     {
      "quien": "nadie",
@@ -631,5 +763,12 @@
     }
    ]
   }
- ]
+ ],
+ "narrador": {
+  "voz": "openai:cedar",
+  "velocidad": 1.2,
+  "tono": 1.0,
+  "respaldo": "em_alex",
+  "instrucciones": "Voice Affect: Energetic Spanish (Spain) YouTube Shorts storyteller.\nTone: Playful, dramatic, a bit sarcastic.\nPacing: Fast and punchy, no long pauses.\nLanguage: Spanish."
+ }
 }

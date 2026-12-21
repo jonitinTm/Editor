@@ -65,6 +65,12 @@ mezclar para crear voces únicas: `"em_alex:0.6+em_santa:0.4"`. Voces Piper (res
 `es_MX-claude-high`, `es_AR-daniela-high`, `es_ES-sharvard-medium` (`hablante` 0/1).
 `tono` > 1 = más agudo (niños, p. ej. 1.12), < 1 = más grave (villanos, 0.88). `velocidad` 1.15–1.25 da el ritmo de los shorts.
 Los silencios internos de cada frase se acortan solos para mantener el ritmo.
+**Voces de OpenAI** (skill "speech" de openai/skills, `gpt-4o-mini-tts`): `"voz": "openai:cedar"` (también `marin`, `ash`,
+`onyx`, `verse`, `coral`, `nova`, `sage`, `alloy`, `ballad`, `echo`, `fable`, `shimmer`). Requiere `OPENAI_API_KEY`
+(o la clave guardada como secreto del entorno para `api.openai.com`). Admiten `"instrucciones"` en la voz
+(tono, ritmo, idioma) y `"emocion"` por línea (p. ej. `"emocion": "susurrando, inquietante"`). Si la clave falla se usa
+`"respaldo"` (por defecto `em_alex`). Las frases se guardan en caché (`~/.cache/shorts-bloques/openai`). Avisa al público
+de que la voz es generada por IA.
 **Voz premium opcional**: `"voz": "elevenlabs:<voice_id>"` con la variable `ELEVENLABS_API_KEY` (cuenta del usuario;
 la red debe permitir `api.elevenlabs.io`). **Voz propia**: en cualquier línea `"audio": "grabaciones/linea3.mp3"`.
 No clones voces de otras personas o canales.
@@ -72,7 +78,7 @@ No clones voces de otras personas o canales.
 ### Escenas
 ```json
 {
-  "lugar": "barrio",      // barrio | calle | parque | bosque | templo | casa | habitacion | escuela | tienda
+  "lugar": "barrio",      // barrio | calle | parque | bosque | templo | casa | habitacion | escuela | tienda | oficina
   "hora": "dia",          // dia | tarde | noche
   "clima": null,          // lluvia | nieve
   "extras": 6,            // figurantes paseando al fondo ("zona_extras": [zmin, zmax])
@@ -89,7 +95,9 @@ o el id de otro personaje para mirarlo.
 **Props**: `fruta` (mágica, flotando: `color`, `espiral`, `forma`: redonda|estrella|ancestral, `tam`, `altura`, `brillo`),
 `roca`, `columna`, `auto`, `patrulla`, `arbol`, `pino`, `banca`, `cartel` (texto con postes), `letrero` (texto de pared),
 `dinero`, `regalo`, `pelota`, `cono`, `basurero`, `caja`, `mesa`, `silla`, `cama`, `puerta`, `muro`, `libro`,
-`computadora` (monitor con terminal: `texto` con `\n` entre líneas, `!` al inicio = línea roja, `fondo`, `letra`; encima de una `mesa` con `"altura": 0.82`).
+`computadora` (monitor con terminal: `texto` con `\n` entre líneas, `!` al inicio = línea roja, `fondo`, `letra`,
+`"escribir": 1.2` = la última línea se teclea sola en esos segundos con sonido; encima de una `mesa` con `"altura": 0.82`),
+`servidor` (rack con luces; `"roto": true` = luces rojas), `planta`.
 Campos: `pos`, `mira`, `color`, `escala`, `texto`, `ancho`, `alto`, `y`, `fondo`, `letra`.
 Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. ej. una patrulla que llega).
 `"hasta": <índice>` lo hace desaparecer desde esa línea (p. ej. la fruta que alguien se come); `"aparece": <índice>`.
@@ -115,10 +123,12 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
 - **Acciones**: `quieto`, `caminar`, `correr`, `correr_asustado`, `saludar`, `saltar`, `bailar`, `sorpresa`, `asustado`,
   `llorar`, `sentado`, `tumbado`, `dormir`, `caer`, `señalar`, `enojado`, `reir`, `pensar`, `celebrar`, `leer`, `temblar`,
   `encogerse` (¿y yo qué?), `panico` (brazos arriba), `agitarse` (en el aire), `teclear`, `brazos_cruzados`.
+  Los cambios de acción se funden suavemente y quien escucha gira la cabeza hacia quien habla.
+  `"salir_volando": [x, z]` (en `hacer`) lanza al personaje hacia atrás agitándose y lo deja `tumbado`.
   Con `"a": [x,z]` el personaje camina/corre hasta ahí y luego hace `despues`.
 - **Caras**: `normal`, `feliz`, `risa`, `shock`, `miedo`, `triste`, `llorar`, `enojado`, `sospecha`, `presumido`,
   `amor`, `muerto`, `dormido`, `pensativo`, `nervioso`, `de_lado` (mirada de reojo), `incomodo` (sonrisa forzada),
-  `mareado` (ojos en X y lengua), `mueca` (+ alias como `cansado`, `sorprendido`, `furioso`…).
+  `mareado` (ojos en X y lengua), `mueca`, `dorado` (ojos dorados brillantes) (+ alias como `cansado`, `sorprendido`, `furioso`…).
   La boca se sincroniza sola con la voz del personaje que habla.
 - **Poderes** (en `hacer` o en `actores`): `aura` (color o null), `brillo` (pelo brillante 0–1), `color_pelo`
   (transformación), cara `poder` (ojos que brillan), cara `malvado`; acciones `poder`, `flotar`, `lanzar`,
@@ -129,11 +139,13 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
   con la cabeza mareada y la palabra flotando encima. Gira al personaje hacia la cámara (`mira`) para ver su cara.
 - **Transiciones**: `"transicion": "barrido"` en una línea hace un barrido horizontal con desenfoque al pasar a la
   siguiente; a nivel de guion se aplica en cada cambio de escena. `"grano": true` añade grano de película suave.
-- **fx**: `zoom` (golpe de zoom), `temblor`, `flash`, `rojo`, `bn` (blanco y negro, para recuerdos), `fundido`.
+- **Iconos de reacción** sobre la cabeza durante la línea: `"icono": {"leo": "!"}` — `!`, `!!`, `?`, `!?`, `...`, `zzz`,
+  `enfado`, `sudor`, `idea`, `corazon`.
+- **fx**: `lineas` (líneas de acción tipo manga), `zoom` (golpe de zoom), `temblor`, `flash`, `rojo`, `bn` (blanco y negro, para recuerdos), `fundido`.
 - **sfx**: `boom`, `whoosh`, `pop`, `ding`, `golpe`, `sirena`, `error`, `dinero`, `grillos`, `latido`, `suspenso`,
   `campana`, `toc`, `risa`, `fallo`, `exito` (lista o `{"nombre": "boom", "t": 0.5, "vol": 0.7}`).
 - **Partículas**: `confeti`, `polvo`, `chispas`, `explosion`, `dinero`, `corazones`, `humo`, `lagrimas`, `estrellas`,
-  `agua` (`en`: id o `[x,z]`/`[x,y,z]`, `duracion`, `cantidad`, `color`). Al correr sale polvo automáticamente.
+  `agua`, `fuego` (`en`: id o `[x,z]`/`[x,y,z]`, `duracion`, `cantidad`, `color`). Al correr sale polvo automáticamente.
 
 - **Cámara segura**: cada escenario limita dónde puede ir la cámara (no atraviesa casas ni paredes). En `calle`
   usa `"dist": 0.7` en planos amplios (es estrecha). El plano `dos` es diagonal (`giro`, por defecto 40°) para que
@@ -177,7 +189,8 @@ Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excus
 ## Créditos
 El efecto de romperse en bloques, las caras `de_lado`/`incomodo`/`mareado`/`mueca`, las poses `encogerse`/`panico`/`agitarse`
 y la transición en barrido están adaptados de [claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills)
-(Artem Novitckii, licencia MIT), reescritos para este motor.
+(Artem Novitckii, licencia MIT), reescritos para este motor. `scripts/vendor/openai_speech/` es la CLI de la skill
+"speech" de [openai/skills](https://github.com/openai/skills), sin cambios (Apache 2.0).
 
 ## Archivos
 - `scripts/render_short.py` — guion → vídeo (cámara, línea de tiempo, subtítulos, mezcla de audio)
@@ -188,5 +201,6 @@ y la transición en barrido están adaptados de [claude-animation-skills](https:
 - `scripts/panels.py` — formato paneles (motivación)
 - `ejemplos/` — guiones de ejemplo: `leer_es_ilegal.json` (historia), `fruta_ancestral.json` (poderes/anime),
   `motivacion_puerta.json` (paneles), `no_hagas_push.json` y `por_que_no_push.json` (explicador con razones,
-  transiciones en barrido y personaje que se rompe en bloques)
+  transiciones en barrido y personaje que se rompe en bloques), `jonathan_push_saga.json` (oficina, servidores en llamas,
+  voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s)
 - `fuentes/` — Lilita One (licencia OFL)
