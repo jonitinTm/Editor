@@ -172,6 +172,22 @@ Acciones de esfuerzo: `levantar`, `levantar_fuerte`, `empujar`, `golpear`, `jade
 Idea de arquetipos: Motivación (empieza fuerte y abandona), Disciplina (lenta pero constante, gana),
 Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excusas, Miedo...
 
+## Formato "reel al ritmo" (motivación con música del usuario)
+Reel tipo «el que actúa vs. el perfeccionista», cortado al pulso de una canción. El que actúa da un mazazo a un
+bloque de piedra en cada pulso; cada 4 golpes sale una estatua, cada una más pulida que la anterior (la última,
+de oro). El perfeccionista dibuja planos, da un golpecito, no le convence y arranca el papel. Cortes, destellos,
+temblor de cámara, contador y textos palabra a palabra caen en los pulsos; la caída (drop) coincide con el primer golpe.
+1. Analiza la canción: `python3 .claude/skills/shorts-bloques/scripts/reel_ritmo.py --analizar cancion.m4a`
+   → `periodo` (segundos por pulso), `primer_pulso`, `caida` (n.º de pulso del drop). Revísalo a oído o mirando la energía.
+2. Guion (ver `ejemplos/reel_empieza_otra_vez.json`): `musica` (ruta del archivo que te pase el usuario),
+   `musica_desde`, `periodo`, `primer_pulso`, `caida`, `compas` (pulsos por segmento, 8),
+   `segmentos` (`"A"` = el que actúa, `"P"` = perfeccionista), `duracion`, `etiquetas`, `contador`, `personajes`
+   (`accion`, `perfeccionista`), `textos` (`b0`/`b1` en pulsos; `palabra_a_palabra` añade una palabra por pulso;
+   `resaltar`; `estilo: "pensamiento"` para frases en voz baja, con `\n` para partir líneas).
+3. `python3 .claude/skills/shorts-bloques/scripts/reel_ritmo.py guion.json salida.mp4 [--rapido] [--fotos carpeta] [--desde s --hasta s]`
+La música solo si la aporta el usuario (no uses canciones de los vídeos de referencia). La mezcla la hace ffmpeg en estéreo,
+con fundido final. Los personajes pueden llevar `"hold"`: `martillo`, `cincel`, `lapiz` (además de los objetos de siempre).
+
 ## Gráficos
 
 - Iluminación: sol con halo, sombras suaves (PCF), oclusión ambiental (SSAO), luz de relleno de cámara, rim light, niebla y bloom.
@@ -199,8 +215,10 @@ y la transición en barrido están adaptados de [claude-animation-skills](https:
 - `scripts/particles.py` — partículas y clima
 - `scripts/audio.py` — voces Piper, música sintetizada y efectos
 - `scripts/panels.py` — formato paneles (motivación)
+- `scripts/reel_ritmo.py` — reel al ritmo de la música (análisis de pulso + render)
 - `ejemplos/` — guiones de ejemplo: `leer_es_ilegal.json` (historia), `fruta_ancestral.json` (poderes/anime),
   `motivacion_puerta.json` (paneles), `no_hagas_push.json` y `por_que_no_push.json` (explicador con razones,
   transiciones en barrido y personaje que se rompe en bloques), `jonathan_push_saga.json` (oficina, servidores en llamas,
-  voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s)
+  voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
+  `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s)
 - `fuentes/` — Lilita One (licencia OFL)

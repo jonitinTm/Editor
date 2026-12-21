@@ -651,6 +651,19 @@ class Character:
             fruit(R, out, M @ T(0, 0.02, 0.1), self.hold_color or "#e23b3b", size=0.3, t=t, glow=0.25)
         elif item == "bolsa":
             rbox(R, out, M @ T(0, -0.2, 0.05), (0.36, 0.4, 0.2), 0.03, "#c9a26b")
+        elif item == "martillo":   # mazo de escultor: el mango sigue al brazo y la cabeza golpea hacia delante
+            H_ = M @ T(0, 0.0, -0.08)
+            rbox(R, out, H_ @ T(0, -0.22, 0), (0.07, 0.62, 0.07), 0.03, "#8a5a33", pat="madera", pp=(0.1, 0, 0))
+            rbox(R, out, H_ @ T(0, -0.56, 0), (0.2, 0.2, 0.46), 0.04, "#5d6470", spec=1.0, shin=70)
+            rbox(R, out, H_ @ T(0, -0.56, 0.235), (0.17, 0.17, 0.02), 0.01, "#aeb6c2", spec=1.4, shin=90)
+        elif item == "lapiz":
+            H_ = M @ T(0, 0.0, -0.08)
+            rbox(R, out, H_ @ T(0, -0.14, 0.03), (0.045, 0.3, 0.045), 0.015, "#f2c230")
+            rbox(R, out, H_ @ T(0, -0.31, 0.03), (0.03, 0.06, 0.03), 0.012, "#3a3a3a")
+        elif item == "cincel":
+            H_ = M @ T(0, 0.0, -0.08)
+            rbox(R, out, H_ @ T(0, -0.1, 0.0), (0.06, 0.22, 0.06), 0.02, "#8a5a33")
+            rbox(R, out, H_ @ T(0, -0.3, 0.0), (0.04, 0.2, 0.04), 0.01, "#aeb6c2", spec=1.2, shin=90)
 
 # ============================================================ animación
 def _sw(t, f, a):
