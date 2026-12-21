@@ -1,0 +1,635 @@
+{
+ "titulo": "¿Por qué Jonathan NO puede hacer push?",
+ "musica": "comedia",
+ "volumen_musica": 0.24,
+ "transicion": "barrido",
+ "grano": true,
+ "personajes": {
+  "jonathan": {
+   "nombre": "Jonathan",
+   "pelo": "corto",
+   "color_pelo": "#3b2414",
+   "piel": "clara",
+   "camisa": "sudadera",
+   "color_camisa": "#2f6fd6",
+   "pantalon": "#2b2f3a",
+   "zapatos": "#f2f2f2",
+   "accesorios": [
+    "lentes"
+   ],
+   "voz": {
+    "voz": "em_alex:0.5+em_santa:0.5",
+    "velocidad": 1.28,
+    "tono": 1.06
+   }
+  },
+  "alejandro": {
+   "nombre": "Alejandro",
+   "pelo": "despeinado",
+   "color_pelo": "#141414",
+   "piel": "media",
+   "camisa": "camiseta",
+   "color_camisa": "#e8402f",
+   "pantalon": "#3b4d6b",
+   "zapatos": "#222222",
+   "voz": {
+    "voz": "em_santa",
+    "velocidad": 1.28,
+    "tono": 0.95
+   }
+  },
+  "lucia": {
+   "nombre": "Lucía",
+   "pelo": "coletas",
+   "color_pelo": "#7a3b1e",
+   "piel": "morena",
+   "camisa": "rayas",
+   "color_camisa": "#ffd23f",
+   "color2": "#2b2b2b",
+   "pantalon": "#2c3e70",
+   "voz": {
+    "voz": "ef_dora",
+    "velocidad": 1.25,
+    "tono": 1.0
+   }
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "habitacion",
+   "hora": "tarde",
+   "actores": {
+    "jonathan": {
+     "pos": [
+      -1.2,
+      -1.45
+     ],
+     "mira": 180,
+     "accion": "teclear",
+     "cara": "feliz"
+    }
+   },
+   "props": [
+    {
+     "tipo": "mesa",
+     "pos": [
+      -1.2,
+      -2.45
+     ]
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "hasta": 3,
+     "texto": "def arreglar():\n    return \"todo bien\"\n# 4 bugs corregidos ✓"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 3,
+     "hasta": 5,
+     "texto": "$ git add .\n$ git commit -m \"por fin\"\n[main 3f2a1c9] por fin"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 5,
+     "hasta": 6,
+     "texto": "$ git add .\n$ git commit -m \"por fin\"\n$ git push_"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 6,
+     "hasta": 9,
+     "fondo": "#1f0c0c",
+     "texto": "$ git push\n! ! [rejected] main -> main\n!error: failed to push"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 9,
+     "fondo": "#1f0c0c",
+     "texto": "$ git pull --rebase\n!CONFLICT (content)\n$ npm install\n!error: failed to push"
+    }
+   ],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "¿Por qué Jonathan ##no puede## hacer push?",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 20,
+       "accion": "quieto"
+      }
+     },
+     "cara": {
+      "jonathan": "shock"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Todo comenzó un día **aparentemente normal.**",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.9,
+       1.9,
+       -0.8
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 180,
+       "accion": "teclear"
+      }
+     },
+     "cara": {
+      "jonathan": "feliz"
+     },
+     "sfx": "toc"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Había terminado de programar y estaba **convencido:** por fin subiría sus cambios.",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "angulo": -20
+     },
+     "cara": {
+      "jonathan": "presumido"
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "Git add. Git commit.",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.15,
+       1.8,
+       -1.95
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "sfx": [
+      "toc",
+      {
+       "nombre": "toc",
+       "t": 0.6
+      }
+     ]
+    },
+    {
+     "quien": "narrador",
+     "texto": "Y llegó el momento más esperado...",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "mov": "acercar"
+     },
+     "cara": {
+      "jonathan": "feliz"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "narrador",
+     "texto": "**Git push.**",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.15,
+       1.8,
+       -1.95
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "fx": "zoom",
+     "sfx": "ding"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Pero entonces... ##ocurrió la tragedia.##",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.2,
+       1.6,
+       -2.05
+      ],
+      "mira": [
+       -1.2,
+       1.45,
+       -2.6
+      ]
+     },
+     "fx": [
+      "rojo",
+      "temblor"
+     ],
+     "sfx": [
+      "error",
+      "boom"
+     ]
+    },
+    {
+     "quien": "narrador",
+     "texto": "GitHub **rechazó** su petición.",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "angulo": 20,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 20,
+       "accion": "sorpresa"
+      }
+     },
+     "cara": {
+      "jonathan": "shock"
+     },
+     "fx": "zoom"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Lo intentó otra vez. Una. Dos. ##Diez veces.##",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.9,
+       1.9,
+       -0.8
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ],
+      "mov": "acercar"
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 180,
+       "accion": "teclear"
+      }
+     },
+     "cara": {
+      "jonathan": "enojado"
+     },
+     "sfx": [
+      "toc",
+      {
+       "nombre": "toc",
+       "t": 0.4
+      },
+      {
+       "nombre": "error",
+       "t": 0.8
+      },
+      {
+       "nombre": "toc",
+       "t": 1.2
+      },
+      {
+       "nombre": "error",
+       "t": 1.6
+      }
+     ]
+    },
+    {
+     "quien": "narrador",
+     "texto": "Actualizó la rama, revisó conflictos, reinstaló dependencias...",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.15,
+       1.8,
+       -1.95
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "sfx": "fallo"
+    },
+    {
+     "quien": "narrador",
+     "texto": "...y hasta dudó de su **existencia** como programador.",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "angulo": 20
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 20,
+       "accion": "llorar"
+      }
+     },
+     "cara": {
+      "jonathan": "llorar"
+     },
+     "particulas": {
+      "tipo": "lagrimas",
+      "en": "jonathan"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "escuela",
+   "hora": "dia",
+   "pizarra": "PROYECTO:\nBLOQUEADO",
+   "actores": {
+    "alejandro": {
+     "pos": [
+      -1.3,
+      -0.6
+     ],
+     "mira": 30,
+     "accion": "brazos_cruzados",
+     "cara": "sospecha"
+    },
+    "lucia": {
+     "pos": [
+      1.0,
+      -0.3
+     ],
+     "mira": -30,
+     "accion": "pensar",
+     "cara": "dormido"
+    }
+   },
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Mientras tanto, sus compañeros **esperaban** el código...",
+     "camara": {
+      "plano": "dos",
+      "de": "alejandro",
+      "a": "lucia"
+     },
+     "sfx": "grillos"
+    },
+    {
+     "quien": "alejandro",
+     "texto": "¿Y el push, Jonathan?",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro"
+     },
+     "cara": {
+      "alejandro": "de_lado"
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "El proyecto seguía ##bloqueado## y el tiempo pasaba.",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.6,
+       2.7,
+       6.2
+      ],
+      "mira": [
+       -0.3,
+       2.0,
+       -4.8
+      ],
+      "mov": "acercar"
+     },
+     "hacer": {
+      "lucia": {
+       "accion": "dormir"
+      }
+     },
+     "sfx": "campana"
+    }
+   ]
+  },
+  {
+   "lugar": "habitacion",
+   "hora": "noche",
+   "actores": {
+    "jonathan": {
+     "pos": [
+      -1.2,
+      -1.45
+     ],
+     "mira": 20,
+     "accion": "quieto",
+     "cara": "enojado"
+    }
+   },
+   "props": [
+    {
+     "tipo": "mesa",
+     "pos": [
+      -1.2,
+      -2.45
+     ]
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "fondo": "#1f0c0c",
+     "texto": "!error: failed to push\n!error: failed to push\n!error: failed to push\n!(intento nº 147)"
+    }
+   ],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Pero Jonathan **no se rendía.**",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "jonathan"
+     },
+     "hacer": {
+      "jonathan": {
+       "accion": "poder",
+       "aura": "#3d8bff",
+       "brillo": 0.5
+      }
+     },
+     "cara": {
+      "jonathan": "enojado"
+     },
+     "sfx": "whoosh"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Porque todo programador debe aprender algo:",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "mov": "acercar"
+     },
+     "cara": {
+      "jonathan": "sospecha"
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "puedes perder una batalla contra Git...",
+     "camara": {
+      "plano": "medio",
+      "de": "jonathan",
+      "angulo": -25
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "...pero ##nunca## debes perder la guerra.",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "jonathan",
+      "mov": "subir"
+     },
+     "hacer": {
+      "jonathan": {
+       "accion": "celebrar"
+      }
+     },
+     "cara": {
+      "jonathan": "poder"
+     },
+     "fx": [
+      "zoom",
+      "flash"
+     ],
+     "sfx": "boom",
+     "particulas": {
+      "tipo": "chispas",
+      "en": "jonathan",
+      "color": "#3d8bff"
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "Aunque, siendo sinceros...",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan"
+     },
+     "hacer": {
+      "jonathan": {
+       "accion": "quieto",
+       "aura": null,
+       "brillo": 0
+      }
+     },
+     "cara": {
+      "jonathan": "incomodo"
+     },
+     "musica": "parar",
+     "sfx": "grillos"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Jonathan lleva ##tres días## sin poder hacer un maldito push.",
+     "duracion": 3.6,
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -4.3,
+       2.6,
+       2.5
+      ],
+      "mira": [
+       -1.1,
+       0.7,
+       -1.5
+      ]
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": -40,
+       "accion": "encogerse"
+      }
+     },
+     "cara": {
+      "jonathan": "incomodo"
+     },
+     "romper": {
+      "quien": "jonathan",
+      "t": 2.2,
+      "texto": "oof"
+     },
+     "sfx": [
+      {
+       "nombre": "error",
+       "t": 2.0
+      },
+      {
+       "nombre": "pop",
+       "t": 2.2
+      }
+     ]
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "rotulo": "FIN.",
+     "duracion": 1.6,
+     "sfx": {
+      "nombre": "risa",
+      "t": 0.2,
+      "vol": 0.5
+     },
+     "fundido_salida": true
+    }
+   ]
+  }
+ ]
+}
