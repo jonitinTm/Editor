@@ -21,89 +21,146 @@
   "accion": "EL QUE ACTÚA",
   "perfeccionista": "EL PERFECCIONISTA"
  },
- "contador": "ESTATUAS",
+ "contador": "INTENTOS",
  "personajes": {
   "accion": {},
   "perfeccionista": {}
  },
- "textos": [
+ "estilo": "palito2d",
+ "frases": [
   {
-   "b0": 1,
-   "b1": 8,
-   "texto": "NO ERA MÁS TALENTOSO.",
-   "palabra_a_palabra": true,
-   "y": 0.72,
-   "tam": 96
+   "b": 1,
+   "texto": "él no era"
   },
   {
-   "b0": 8,
-   "b1": 15,
-   "texto": "SOLO VOLVÍA A EMPEZAR.",
-   "palabra_a_palabra": true,
+   "b": 3,
+   "texto": "más talentoso"
+  },
+  {
+   "b": 5,
+   "texto": "ni más fuerte",
+   "hasta": 7
+  },
+  {
+   "b": 8,
+   "texto": "solo hacía"
+  },
+  {
+   "b": 10,
+   "texto": "una cosa"
+  },
+  {
+   "b": 12,
+   "texto": "empezar otra vez",
    "resaltar": [
-    "EMPEZAR"
+    "empezar",
+    "otra",
+    "vez"
    ],
-   "y": 0.72,
-   "tam": 96
+   "hasta": 15
   },
   {
-   "b0": 19,
-   "b1": 23,
-   "texto": "GOLPE A GOLPE.",
-   "palabra_a_palabra": true,
-   "y": 0.76
+   "b": 19,
+   "texto": "le salía mal"
   },
   {
-   "b0": 23,
-   "b1": 31,
-   "texto": "«Todavía no está\nperfecto...»",
-   "estilo": "pensamiento"
+   "b": 21,
+   "texto": "y lo volvía a hacer",
+   "hasta": 23
   },
   {
-   "b0": 31,
-   "b1": 39,
-   "texto": "CADA INTENTO TE HACE MEJOR.",
-   "palabra_a_palabra": true,
+   "b": 23,
+   "texto": "el otro"
+  },
+  {
+   "b": 25,
+   "texto": "esperaba"
+  },
+  {
+   "b": 27,
+   "texto": "el momento"
+  },
+  {
+   "b": 29,
+   "texto": "perfecto",
    "resaltar": [
-    "MEJOR"
+    "perfecto"
    ],
-   "y": 0.76
+   "hasta": 31
   },
   {
-   "b0": 39,
-   "b1": 47,
-   "texto": "«Mañana empiezo...\ncuando esté listo.»",
-   "estilo": "pensamiento"
+   "b": 31,
+   "texto": "cada intento"
   },
   {
-   "b0": 47,
-   "b1": 55,
-   "texto": "NO ESPERES A ESTAR LISTO.",
-   "palabra_a_palabra": true,
+   "b": 33,
+   "texto": "salía"
+  },
+  {
+   "b": 35,
+   "texto": "un poco mejor",
    "resaltar": [
-    "LISTO."
+    "mejor"
    ],
-   "y": 0.76
+   "hasta": 39
   },
   {
-   "b0": 55,
-   "b1": 59,
-   "texto": "LA PERFECCIÓN NO SE PLANEA.",
-   "palabra_a_palabra": true,
-   "y": 0.7
+   "b": 39,
+   "texto": "planeaba"
   },
   {
-   "b0": 59,
-   "b1": 65,
-   "texto": "SE CONSTRUYE. EMPIEZA HOY.",
-   "palabra_a_palabra": true,
+   "b": 41,
+   "texto": "borraba"
+  },
+  {
+   "b": 43,
+   "texto": "y volvía"
+  },
+  {
+   "b": 45,
+   "texto": "a planear",
+   "hasta": 47
+  },
+  {
+   "b": 47,
+   "texto": "mientras tanto"
+  },
+  {
+   "b": 49,
+   "texto": "él seguía"
+  },
+  {
+   "b": 51,
+   "texto": "golpe"
+  },
+  {
+   "b": 52,
+   "texto": "a golpe"
+  },
+  {
+   "b": 53,
+   "texto": "hasta lograrlo",
    "resaltar": [
-    "EMPIEZA",
-    "HOY."
+    "lograrlo"
    ],
-   "y": 0.7,
-   "tam": 120
+   "hasta": 55
+  },
+  {
+   "b": 55,
+   "texto": "no era mejor que tú",
+   "tam": 84
+  },
+  {
+   "b": 58,
+   "texto": "solo volvió"
+  },
+  {
+   "b": 60,
+   "texto": "a empezar",
+   "resaltar": [
+    "empezar"
+   ],
+   "hasta": 64
   }
- ],
- "estilo": "palito2d"
+ ]
 }

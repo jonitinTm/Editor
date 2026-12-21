@@ -189,9 +189,20 @@ temblor de cámara, contador y textos palabra a palabra caen en los pulsos; la c
 palitos 3D: cabeza blanca grande con la cara de la skill stick-figure (ojos blancos con contorno, cejas y bocas
 expresivas), extremidades blancas finas y torso "judía" del color de `color_camisa`. Accesorios: `bandana`
 (`color_bandana`), `lentes`; `color_palito` cambia el blanco. Usan las mismas poses y objetos que los de bloques.
-`"estilo": "palito2d"` (solo en `reel_ritmo.py`) dibuja los personajes como palitos **planos en 2D** encima del escenario 3D,
-como los reels de referencia: blancos con contorno negro, extremidades del lado lejano en gris, sin cara, sombra
-en el suelo y estela blanca al golpear con el mazo. Usan el mismo esqueleto y animación, proyectados con la cámara.
+`"estilo": "palito2d"` (solo en `reel_ritmo.py`) dibuja los personajes como palitos **planos en 2D** encima del
+escenario 3D, como los reels de stickman de referencia: una sola silueta blanca con un único contorno de tinta
+(sin juntas), cabeza redonda sin cara, sombra suave y estela blanca al golpear. Mismo esqueleto y animación,
+proyectados con la cámara.
+**Escenario `estudio`** (`scripts/estudio.py`, el que usa `reel_ritmo.py`): taller de escultor de noche con modelos
+procedurales detallados: bustos que se tallan de bloque a estatua en cada golpe (cara con nariz, cuencas, cejas,
+orejas y rizos según la calidad), rocas facetadas, columnas estriadas, ventanales con arco, cipreses y ciudad
+iluminada, cortinas, estanterías con jarrones torneados, mesa de herramientas, vigas y escalera. Texturas de piedra
+procedurales (`piedra`, `losa`, `sillar`). En 2D: haces de luna, resplandor de llamas, motas de polvo, polvo,
+chispas y destellos.
+**Frases** (`"frases"`): 1-3 palabras en minúscula con Poppins Bold y contorno (estilo stick-figure), cada una entra
+en un pulso (`b`) y dura hasta la siguiente (o `hasta`); `resaltar` pone palabras en amarillo; `tam`, `y`.
+Escribe una historia que se entienda leída de corrido y que siga la energía de la canción: frases lentas en la intro,
+cortas en la caída, el remate cuando la música baja.
 Ejemplo: `ejemplos/reel_palitos.json`.
 La música solo si la aporta el usuario (no uses canciones de los vídeos de referencia). La mezcla la hace ffmpeg en estéreo,
 con fundido final. Los personajes pueden llevar `"hold"`: `martillo`, `cincel`, `lapiz` (además de los objetos de siempre).
@@ -230,4 +241,5 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
   `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
   `reel_palitos.json` (el mismo reel con palitos 2D)
-- `fuentes/` — Lilita One (licencia OFL)
+- `scripts/estudio.py` — estudio de escultor: mallas procedurales (bustos, rocas, torneados) y escenario
+- `fuentes/` — Lilita One y Poppins Bold (licencia OFL; Poppins viene de la skill stick-figure)

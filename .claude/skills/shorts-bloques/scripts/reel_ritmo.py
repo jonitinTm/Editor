@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import Renderer, T, Rx, Ry, Rz, S, hexcol
 from world import Character, make_character, ENVS, FONT, merge, rbox, cube, cyl, PI
 from particles import Emitter
+from estudio import build_estudio, BloqueTallado, mesh_busto, mesh_inst, mesh_lathe, roca, piedra_volando
 from render_short import Overlay
 import audio as A
 
@@ -436,9 +437,8 @@ def main():
         for bi in range(2):
             i = 2 * si + bi
             hs = [beat(s["b0"] + bi * 4 + k) for k in range(4)]
-            q = (i / max(1, n_blocks - 1)) if i < n_blocks - 1 else 1.0
-            blocks.append(Bloque(BX0 + i * BSTEP, ZB, STONE[i % len(STONE)] if i < n_blocks - 1 else "#e8c25a",
-                                 q, seed=i * 13 + 1, hits=hs))
+            q = 0.1 + 0.9 * i / max(1, n_blocks - 1)
+            blocks.append(BloqueTallado(BX0 + i * BSTEP, ZB, i, q, hs, gold=i == n_blocks - 1))
             for k, h in enumerate(hs):
                 hits.append(h); wl[h] = 0.78 * P
     wl[hits[0]] = beat(a_segs[0]["b0"]) - beat(a_segs[0]["b0"] - 4)      # la carga lenta antes de la caída
@@ -537,10 +537,10 @@ def main():
     # ---------------- render
     R = Renderer(W, H, samples=4 if not args.rapido else 2, shadow_size=2048 if not args.rapido else 1024)
     ov = Overlay(W, H)
-    static, torches = build_taller(R)
+    static, torches, windows = build_estudio(R)
     env = dict(ENVS["interior"])
-    env.update(sun_dir=(0.42, 0.78, 0.62), sun_col=(0.95, 0.78, 0.6), amb_sky=(0.3, 0.33, 0.5), amb_gnd=(0.13, 0.12, 0.15),
-               fill=0.22, sky_top=ENVS["noche"]["sky_top"], sky_hor=ENVS["noche"]["sky_hor"], cloud=(0.1, 0.1, 0.15),
+    env.update(sun_dir=(0.38, 0.8, 0.62), sun_col=(1.0, 0.8, 0.6), amb_sky=(0.36, 0.4, 0.6), amb_gnd=(0.15, 0.14, 0.18),
+               fill=0.26, sky_top=ENVS["noche"]["sky_top"], sky_hor=ENVS["noche"]["sky_hor"], cloud=(0.1, 0.1, 0.15),
                night=1, fog=0.0)
     tmp = os.path.join(os.path.dirname(os.path.abspath(args.salida)), ".tmp_reel"); os.makedirs(tmp, exist_ok=True)
     wav = build_audio(g, hits, blocks, taps, tears, segs, beat, total, tmp)
@@ -551,24 +551,22 @@ def main():
                            "-crf", "18" if not args.rapido else "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                            "-shortest", "-movflags", "+faststart", args.salida], stdin=subprocess.PIPE)
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
-    emitters = []
+    fx2 = []
     for bl in blocks:
         for k, th in enumerate(bl.hits):
-            c = np.array([bl.x - 0.65, 1.15, bl.z + 0.2])
-            emitters.append(Emitter("chispas", th, c, dur=0.12, n=14 if k < 3 else 30, seed=int(th * 100)))
-            emitters.append(Emitter("polvo", th, c - [0, 1.0, 0], dur=0.2, n=5, seed=int(th * 100) + 1,
-                                    color=tuple(min(1, v * 1.25) for v in hexcol(bl.col))))
-            if k == 3:
-                emitters.append(Emitter("polvo", th, np.array([bl.x, 0.3, bl.z + 0.3]), dur=0.25, n=14, seed=int(th * 10),
-                                        color=tuple(min(1, v * 1.2) for v in hexcol(bl.col))))
-                emitters.append(Emitter("estrellas", th + 0.05, np.array([bl.x, 1.4, bl.z + 0.3]), dur=0.2, n=18,
-                                        seed=int(th * 10) + 3, color="#ffe680" if bl.q < 1 else "#ffd23a"))
+            big = k == len(bl.hits) - 1
+            c = np.array([bl.x - 0.6, 1.1, bl.z + 0.2])
+            fx2.append(dict(tipo="chispas", t0=th, c=c, n=22 if big else 12, seed=int(th * 100)))
+            fx2.append(dict(tipo="polvo", t0=th, c=np.array([bl.x - 0.3, 0.9 if not big else 0.6, bl.z + 0.2]),
+                            n=10 if not big else 22, seed=int(th * 100) + 1, col=bl.col, life=0.9 if not big else 1.4,
+                            r=0.6 if not big else 1.1))
+            if big:
+                fx2.append(dict(tipo="destellos", t0=th + 0.05, c=np.array([bl.x, 1.2, bl.z]), n=10 if not bl.gold else 26,
+                                seed=int(th * 10) + 3, life=1.2 if not bl.gold else 99, gold=bl.gold))
     for tp_ in taps:
-        emitters.append(Emitter("polvo", tp_, np.array([BPX + 0.62, 1.2, PZ - 0.2]), dur=0.15, n=4, seed=int(tp_ * 100)))
+        fx2.append(dict(tipo="polvo", t0=tp_, c=np.array([BPX + 0.6, 1.2, PZ - 0.1]), n=4, seed=int(tp_ * 100),
+                        col="#cdb48a", life=0.6, r=0.25))
     gold = blocks[-1]
-    emitters.append(Emitter("confeti", segs[-1]["t0"] + 0.1, np.array([gold.x - 1, 0, 0.5]), dur=1.5, n=160, seed=9))
-    emitters.append(Emitter("aura", gold.hits[-1], np.array([gold.x, 0.4, gold.z]), dur=6.0, n=60, seed=4,
-                            color="#ffd54a", radio=1.2))
     counter_t = [bl.hits[-1] for bl in blocks]
     t_start = time.time()
     shots = camera_plan(segs, blocks, beat, P)
@@ -579,8 +577,12 @@ def main():
         # antorchas que parpadean
         for (x, y, z) in torches:
             f = 0.85 + 0.15 * math.sin(t * 17 + x) * math.sin(t * 7.3 + x * 2)
-            rbox(R, dyn, T(x, y + 0.08 * f, z) @ Ry(t * 2 + x), (0.2 * f, 0.34 * f, 0.2 * f), 0.06, (1.0, 0.62, 0.22), emis=1.0)
-            rbox(R, dyn, T(x, y + 0.2 * f, z) @ Ry(-t * 3), (0.1, 0.2 * f, 0.1), 0.03, (1.0, 0.9, 0.5), emis=1.0)
+            s_ = 1.0 if y > 2 else 0.35
+            mesh_inst(R, dyn, "llama", lambda: mesh_lathe([(0.0, 0), (0.12, 0.08), (0.13, 0.18), (0.08, 0.32), (0.0, 0.48)],
+                                                          seg=12), T(x, y - 0.02, z) @ Rz(0.08 * math.sin(t * 9 + x)) @ S(s_ * f, s_ * (0.8 + 0.4 * f), s_ * f),
+                      (1.0, 0.55, 0.15), (0.15, 0.3, 0.15), scl=(1, 1, 1), emis=1.0)
+            mesh_inst(R, dyn, "llama2", lambda: mesh_lathe([(0.0, 0), (0.06, 0.05), (0.06, 0.12), (0.0, 0.26)], seg=10),
+                      T(x, y, z) @ S(s_, s_ * f, s_), (1.0, 0.93, 0.6), (0.08, 0.15, 0.08), emis=1.0)
         # bloques del que actúa (los futuros, enteros; los pasados, estatuas)
         for bl in blocks:
             bl.build(R, dyn, t)
@@ -593,14 +595,13 @@ def main():
         perfect = t >= segs[-1]["t0"]
         lay = R.layer(("plano", ver, round(prog * 12), perfect), lambda: plano_img(ver, round(prog * 12) / 12, perfect))
         easel(R, dyn, EX, EZ, -0.93, lay)
-        rbox(R, dyn, T(BPX, 0.9, PZ - 0.25), (1.2, 1.8, 1.1), 0.035, "#cfc3a3", pat="baldosa", pp=(2.5, 0, 0),
-             col2="#a69c82", spec=0.25)
-        grieta(R, dyn, BPX + 0.61, 1.25, PZ - 0.25, sum(1 for x in taps if t >= x))
+        nt = sum(1 for x in taps if t >= x)
+        mesh_inst(R, dyn, ("bloque_pf", nt), lambda: mesh_busto(0.03 + 0.03 * nt, 0.2, 77), T(BPX, 0, PZ - 0.25) @ Ry(0.3),
+                  "#cdb48a", (0.62, 0.92, 0.62), pat="piedra", col2="#9c8460", pp=(2.2, 0, 0), spec=0.3)
         for b_ in balls:
             if t >= b_["t"]:
-                Bloque._flying(R, dyn, b_, t, "#f4efe2")
-        for e in emitters:
-            if e.t0 - 0.01 <= t and e.alive(t): e.build(R, dyn, t)
+                b_.setdefault("seed", int(b_["c"][0] * 10) % 10)
+                piedra_volando(R, dyn, dict(b_, s=b_["s"] * 1.5), t, "#efe9dc", "#cfc8b8")
         # cámara
         eye, tgt, fov = camera_at(shots, t, ax, blocks)
         # golpes: temblor y "zoom"
@@ -613,6 +614,8 @@ def main():
         img, vp = R.render(merge(static, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1],
                            shadow_extent=11, ao=1.0, dof=0.55, focus=float(np.linalg.norm(eye - tgt)))
         img = ov.grade(img).convert("RGBA")
+        luz_2d(img, vp, fov, t, torches, windows, gold, sc)
+        fx_2d(img, vp, fov, t, fx2, "detras")
         if plano2d:
             draw_stick2d(img, vp, eye, fov, *stick_points(T(px, 0, PZ) @ Ry(yaw), ppose))
             Ja, ha = stick_points(T(ax, ay, 0.05) @ Ry(PI / 2), apose)
@@ -628,6 +631,7 @@ def main():
                         if q[3] > 0.05: tr.append(((q[0] / q[3] * 0.5 + 0.5) * W, (1 - (q[1] / q[3] * 0.5 + 0.5)) * H, q[3]))
                 if len(tr) > 2 and math.hypot(tr[-1][0] - tr[0][0], tr[-1][1] - tr[0][1]) > 0.12 * W: trail = tr
             draw_stick2d(img, vp, eye, fov, Ja, ha, trail)
+        fx_2d(img, vp, fov, t, fx2, "delante")
         # destello del impacto
         if th is not None and t - th < 0.16 and seg["kind"] in ("A", "outro", "intro"):
             bl = next(b for b in blocks if th in b.hits)
@@ -646,8 +650,6 @@ def main():
             elif 0 <= d < 0.12:
                 img = ov.whip(img, (1 - d / 0.12) ** 2, 1)
         img = ov.grain(img, fi, 0.02)
-        if seg["kind"] == "A" and th is not None and any(abs(b.hits[-1] - t) < 0.3 and b.hits[-1] <= t for b in blocks):
-            ov.speed_lines(img, fi, t - rv)
         # textos
         textos(ov, img, g, seg, segs, t, beat, P, counter_t, sc)
         frame = img.convert("RGB")
@@ -691,80 +693,219 @@ def stick_points(root, pose):
     J["cabeza"] = pt(neck, 0, 0.33, 0)
     return J, hold
 
-def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(246, 246, 244), far=(168, 172, 182)):
-    """Dibuja el palito plano (blanco, contorno negro, extremidades lejanas en gris) proyectado por la cámara."""
+INK2 = (22, 20, 26)
+
+def _pr(vp, p, W, H):
+    q = vp @ np.array([*p, 1.0])
+    if q[3] <= 0.05: return None
+    return ((q[0] / q[3] * 0.5 + 0.5) * W, (1 - (q[1] / q[3] * 0.5 + 0.5)) * H, q[3])
+
+def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(245, 245, 242)):
+    """Palito plano de un solo color: todo el cuerpo es una silueta con un único contorno (sin juntas visibles)."""
     W, H = img.size
     foc = H / 2 / math.tan(math.radians(fov) / 2)
-    def pr(p):
-        q = vp @ np.array([*p, 1.0])
-        if q[3] <= 0.05: return None
-        return ((q[0] / q[3] * 0.5 + 0.5) * W, (1 - (q[1] / q[3] * 0.5 + 0.5)) * H, q[3])
-    P2 = {k: pr(v) for k, v in J.items()}
+    P2 = {k: _pr(vp, v, W, H) for k, v in J.items()}
     if any(v is None for v in P2.values()): return
-    xs = [v[0] for v in P2.values()]; ys = [v[1] for v in P2.values()]
-    hp = []
-    if hold: hp = [pr(p) for p in hold[1:]]
+    hp = [_pr(vp, p, W, H) for p in hold[1:]] if hold else []
     if any(v is None for v in hp): hp = []; hold = None
-    xs += [v[0] for v in hp]; ys += [v[1] for v in hp]
-    if trail: xs += [p[0] for p in trail]; ys += [p[1] for p in trail]
-    pad = 0.45 * foc / P2["pelvis"][2]
-    x0, y0 = int(max(0, min(xs) - pad)), int(max(0, min(ys) - pad)); x1, y1 = int(min(W, max(xs) + pad)), int(min(H, max(ys) + pad))
+    pts = list(P2.values()) + hp + (trail or [])
+    pad = 0.5 * foc / P2["pelvis"][2]
+    x0 = int(max(0, min(p[0] for p in pts) - pad)); y0 = int(max(0, min(p[1] for p in pts) - pad))
+    x1 = int(min(W, max(p[0] for p in pts) + pad)); y1 = int(min(H, max(p[1] for p in pts) + pad))
     if x1 <= x0 + 2 or y1 <= y0 + 2: return
-    SS = 2
+    SS = 3
     lay = Image.new("RGBA", ((x1 - x0) * SS, (y1 - y0) * SS), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
     tp = lambda v: ((v[0] - x0) * SS, (v[1] - y0) * SS)
-    wpx = lambda v, r: max(1.5, r * foc / v[2] * SS)
-    ink = (20, 18, 24, 255)
-    def seg(a, b, r, col, outline=True):
-        A_, B_ = P2[a] if isinstance(a, str) else a, P2[b] if isinstance(b, str) else b
-        w = (wpx(A_, r) + wpx(B_, r)) / 2; o = max(2.0, w * 0.16)
-        for ww, cc in (((w + 2 * o), ink), (w, col + (255,))) if outline else ((w, col + (255,)),):
-            d.line([tp(A_), tp(B_)], fill=cc, width=int(ww))
-            for v in (A_, B_):
-                x, y = tp(v); d.ellipse([x - ww / 2, y - ww / 2, x + ww / 2, y + ww / 2], fill=cc)
-    # sombra en el suelo
-    fl = [pr(np.array([J["pelvis"][0], 0.01, J["pelvis"][2]]) + off) for off in (np.array([-0.35, 0, 0]), np.array([0.35, 0, 0]), np.array([0, 0, -0.18]), np.array([0, 0, 0.18]))]
+    wpx = lambda v, r: max(2.0, r * foc / v[2] * SS)
+    ol = max(3.0, 0.024 * foc / P2["pelvis"][2] * SS)           # grosor del contorno
+    def capsule(A_, B_, w, col):
+        d.line([tp(A_), tp(B_)], fill=col, width=int(round(w)))
+        for v in (A_, B_):
+            x, y = tp(v); d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=col)
+    # sombra suave en el suelo
+    fl = [_pr(vp, np.array([J["pelvis"][0], 0.01, J["pelvis"][2]]) + o, W, H) for o in
+          (np.array([-0.4, 0, 0]), np.array([0.4, 0, 0]), np.array([0, 0, -0.2]), np.array([0, 0, 0.2]))]
     if all(fl):
-        sx_ = [tp(v)[0] for v in fl]; sy_ = [tp(v)[1] for v in fl]
+        xs_ = [tp(v)[0] for v in fl]; ys_ = [tp(v)[1] for v in fl]
         sh = Image.new("RGBA", lay.size, (0, 0, 0, 0))
-        ImageDraw.Draw(sh).ellipse([min(sx_), min(sy_), max(sx_), max(sy_)], fill=(0, 0, 0, 90))
-        lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6 * SS)))
-    # estela del golpe (arco blanco detrás del mazo)
+        ImageDraw.Draw(sh).ellipse([min(xs_), min(ys_), max(xs_), max(ys_)], fill=(0, 0, 0, 110))
+        lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5 * SS)))
+    # estela del mazo: arco blanco que se afina
     if trail and len(trail) > 2:
-        pts = [tp(p) for p in trail]
-        for i in range(len(pts) - 1):
-            a = int(200 * (i + 1) / len(pts))
-            ww = wpx(trail[i], 0.12) * (0.3 + 0.7 * (i + 1) / len(pts))
-            d.line([pts[i], pts[i + 1]], fill=(255, 255, 255, a), width=int(ww))
+        for i in range(len(trail) - 1):
+            k = (i + 1) / len(trail)
+            d.line([tp(trail[i]), tp(trail[i + 1])], fill=(255, 255, 255, int(170 * k)),
+                   width=int(wpx(trail[i], 0.16) * (0.2 + 0.8 * k)))
+    LIMB, TORSO = 0.11, 0.13
+    segs_ = []
+    for s_ in ("l", "r"):
+        segs_ += [("cadera_" + s_, "rodilla_" + s_, LIMB), ("rodilla_" + s_, "pie_" + s_, LIMB),
+                  ("pie_" + s_, "punta_" + s_, LIMB * 0.85), ("hombro_" + s_, "codo_" + s_, LIMB * 0.92),
+                  ("codo_" + s_, "mano_" + s_, LIMB * 0.92)]
+    segs_ += [("pelvis", "cuello", TORSO), ("cadera_l", "cadera_r", TORSO), ("hombro_l", "hombro_r", LIMB)]
+    hr = 0.25 * foc / P2["cabeza"][2] * SS; hx, hy = tp(P2["cabeza"])
     near_r = P2["hombro_r"][2] < P2["hombro_l"][2]
-    fs, ns = ("l", "r") if near_r else ("r", "l")
-    LIMB, ARM = 0.105, 0.095
-    def leg(s_, col):
-        seg("cadera_" + s_, "rodilla_" + s_, LIMB, col); seg("rodilla_" + s_, "pie_" + s_, LIMB, col)
-        seg("pie_" + s_, "punta_" + s_, LIMB * 0.9, col)
-    def arm(s_, col):
-        seg("hombro_" + s_, "codo_" + s_, ARM, col); seg("codo_" + s_, "mano_" + s_, ARM, col)
-    def tool():
+    def tool(outline):
         if not hold: return
         if hold[0] == "martillo":
-            seg(hp[0], hp[1], 0.035, (120, 78, 44))
-            seg(hp[2], hp[3], 0.11, (92, 98, 110))
+            for (A_, B_, r, col) in ((hp[0], hp[1], 0.045, (126, 84, 50)), (hp[2], hp[3], 0.15, (88, 94, 106))):
+                w = wpx(A_, r)
+                capsule(A_, B_, w + 2 * ol if outline else w, INK2 + (255,) if outline else col + (255,))
         else:
-            seg(hp[0], hp[1], 0.022, (240, 190, 50) if hold[0] == "lapiz" else (170, 178, 190))
-    arm(fs, far); leg(fs, far)
-    if not near_r: tool()
-    seg("pelvis", "cuello", 0.11, color)
-    leg(ns, color)
-    hr = 0.29 * foc / P2["cabeza"][2] * SS; hx, hy = tp(P2["cabeza"])
-    o = max(3.0, hr * 0.09)
-    d.ellipse([hx - hr - o, hy - hr - o, hx + hr + o, hy + hr + o], fill=ink)
-    d.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=color + (255,))
-    d.chord([hx - hr, hy - hr, hx + hr, hy + hr], 20, 160, fill=tuple(int(c * 0.9) for c in color) + (255,))
-    d.ellipse([hx - hr * 0.95, hy - hr * 1.0, hx + hr * 0.95, hy + hr * 0.82], fill=color + (255,))
-    if near_r: tool()
-    arm(ns, color)
+            w = wpx(hp[0], 0.03); col = (240, 190, 50) if hold[0] == "lapiz" else (170, 178, 190)
+            capsule(hp[0], hp[1], w + 2 * ol if outline else w, INK2 + (255,) if outline else col + (255,))
+    if not near_r: tool(True); tool(False)
+    # pasada 1: contorno de todo el cuerpo; pasada 2: relleno de un solo color (las juntas desaparecen)
+    for outline in (True, False):
+        col = INK2 + (255,) if outline else color + (255,)
+        for A_, B_, r in segs_:
+            w = (wpx(P2[A_], r) + wpx(P2[B_], r)) / 2
+            capsule(P2[A_], P2[B_], w + 2 * ol if outline else w, col)
+        rr = hr + (ol if outline else 0)
+        d.ellipse([hx - rr, hy - rr, hx + rr, hy + rr], fill=col)
+    if near_r: tool(True); tool(False)
     lay = lay.resize((x1 - x0, y1 - y0), Image.LANCZOS)
     img.alpha_composite(lay, (x0, y0))
+
+# ------------------------------------------------------------------ luz y partículas en 2D
+_SPR = {}
+def _sprite(kind, n=128):
+    if kind not in _SPR:
+        yy, xx = np.mgrid[0:n, 0:n]; d = np.hypot(xx - n / 2 + 0.5, yy - n / 2 + 0.5) / (n / 2)
+        if kind == "glow": a = np.clip(1 - d, 0, 1) ** 2.2
+        else: a = np.exp(-(d / 0.55) ** 2) * (d < 1)
+        _SPR[kind] = a.astype(np.float32)
+    return _SPR[kind]
+
+def _add_glow(arr, x, y, r, col, k):
+    """Suma luz (aditivo) en arr (float32 HxWx3)."""
+    H, W = arr.shape[:2]; r = int(r)
+    if r < 2 or x + r < 0 or y + r < 0 or x - r >= W or y - r >= H: return
+    spr = np.asarray(Image.fromarray((_sprite("glow") * 255).astype(np.uint8)).resize((2 * r, 2 * r), Image.BILINEAR),
+                     np.float32) / 255
+    xa, ya = int(x) - r, int(y) - r
+    sx0, sy0 = max(0, -xa), max(0, -ya); sx1, sy1 = min(2 * r, W - xa), min(2 * r, H - ya)
+    arr[ya + sy0:ya + sy1, xa + sx0:xa + sx1] += spr[sy0:sy1, sx0:sx1, None] * np.array(col, np.float32) * k
+
+def _soft(img, x, y, r, col, alpha):
+    r = int(r)
+    if r < 1 or alpha <= 0.01: return
+    a = (_sprite("blob") * 255 * alpha).astype(np.uint8)
+    spr = Image.fromarray(a).resize((2 * r, 2 * r), Image.BILINEAR)
+    lay = Image.new("RGBA", (2 * r, 2 * r), tuple(col) + (0,)); lay.putalpha(spr)
+    img.alpha_composite(lay, (int(x) - r, int(y) - r)) if 0 <= int(x) - r and 0 <= int(y) - r and \
+        int(x) + r <= img.width and int(y) + r <= img.height else _paste_clip(img, lay, int(x) - r, int(y) - r)
+
+def _paste_clip(img, lay, x, y):
+    bx0, by0 = max(0, -x), max(0, -y); bx1, by1 = min(lay.width, img.width - x), min(lay.height, img.height - y)
+    if bx1 > bx0 and by1 > by0:
+        img.alpha_composite(lay.crop((bx0, by0, bx1, by1)), (x + bx0, y + by0))
+
+def luz_2d(img, vp, fov, t, torches, windows, gold, sc):
+    W, H = img.size; foc = H / 2 / math.tan(math.radians(fov) / 2)
+    # haces de luna desde los ventanales (capa pequeña, desenfocada y sumada)
+    sw, sh_ = W // 4, H // 4
+    lay = Image.new("L", (sw, sh_), 0); d = ImageDraw.Draw(lay)
+    dirv = np.array([0.18, -0.62, 1.0]); dirv /= np.linalg.norm(dirv)
+    for (wx0, wx1, wy0, wy1, wz) in windows:
+        pts3 = [np.array(p) for p in ((wx0, wy0, wz), (wx1, wy0, wz), (wx1, wy1, wz), (wx0, wy1, wz))]
+        poly = []
+        for p in pts3 + [p + dirv * 6.5 for p in pts3]:
+            q = _pr(vp, p, W, H)
+            if q is None: poly = []; break
+            poly.append((q[0] / 4, q[1] / 4))
+        if len(poly) == 8:
+            hull = _hull(poly)
+            d.polygon(hull, fill=34)
+    lay = lay.filter(ImageFilter.GaussianBlur(10))
+    arr = np.asarray(img.convert("RGB"), np.float32)
+    beam = np.asarray(lay.resize((W, H), Image.BILINEAR), np.float32)[..., None] / 255
+    arr += beam * np.array([120, 150, 230], np.float32)
+    # resplandor de las llamas
+    for (x, y, z) in torches:
+        q = _pr(vp, (x, y + 0.15, z), W, H)
+        if q:
+            f = 0.85 + 0.15 * math.sin(t * 13 + x * 3)
+            _add_glow(arr, q[0], q[1], (1.9 if y > 2 else 0.8) * foc / q[2], (255, 150, 60), 0.55 * f)
+    # brillo de la estatua de oro
+    if t >= gold.hits[-1]:
+        a = t - gold.hits[-1]
+        q = _pr(vp, (gold.x, 1.3, gold.z), W, H)
+        if q: _add_glow(arr, q[0], q[1], 2.2 * foc / q[2], (255, 200, 80), 0.35 + 0.5 * math.exp(-a * 2) + 0.06 * math.sin(a * 5))
+    img.paste(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)))
+    # motas de polvo flotando en la luz
+    rng = random.Random(3)
+    dd = ImageDraw.Draw(img)
+    for i in range(140):
+        p = np.array([rng.uniform(-8, 22), rng.uniform(0.3, 5.5), rng.uniform(-2.8, 3.0)])
+        p += np.array([0.25 * math.sin(t * 0.4 + i), 0.12 * math.sin(t * 0.3 + i * 1.7), 0.2 * math.cos(t * 0.35 + i)])
+        q = _pr(vp, p, W, H)
+        if q and 0 < q[0] < W and 0 < q[1] < H:
+            r = max(1.0, 0.018 * foc / q[2]); a = int(90 + 80 * math.sin(t * 2 + i))
+            dd.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(220, 225, 255, max(0, a)))
+
+def _hull(P):
+    P = sorted(set(P))
+    if len(P) < 3: return P
+    def cr(o, a, b): return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, up = [], []
+    for p in P:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], p) <= 0: lo.pop()
+        lo.append(p)
+    for p in reversed(P):
+        while len(up) >= 2 and cr(up[-2], up[-1], p) <= 0: up.pop()
+        up.append(p)
+    return lo[:-1] + up[:-1]
+
+def fx_2d(img, vp, fov, t, fx2, capa):
+    W, H = img.size; foc = H / 2 / math.tan(math.radians(fov) / 2)
+    d = ImageDraw.Draw(img)
+    for f in fx2:
+        a = t - f["t0"]
+        if a < 0: continue
+        rng = random.Random(f["seed"])
+        if f["tipo"] == "polvo" and capa == "detras":
+            life = f.get("life", 1.0)
+            if a > life: continue
+            base = np.array(hexcol(f.get("col", "#cccccc"))) * 255
+            col = tuple(int(min(255, v * 0.55 + 70)) for v in base)
+            for i in range(f["n"]):
+                ang = rng.uniform(0, 2 * PI); sp = rng.uniform(0.6, 1.8) * f.get("r", 1.0)
+                v = np.array([math.cos(ang) * sp, rng.uniform(0.2, 0.9), math.sin(ang) * sp * 0.7])
+                k = (1 - math.exp(-3.5 * a)) / 3.5
+                p = f["c"] + v * k + np.array([0, -0.3 * k, 0])
+                q = _pr(vp, p, W, H)
+                if not q: continue
+                rr = (0.14 + 0.45 * f.get("r", 1.0) * (a / life) ** 0.5) * rng.uniform(0.7, 1.3)
+                _soft(img, q[0], q[1], rr * foc / q[2], col, 0.38 * (1 - a / life) ** 1.4)
+        elif f["tipo"] == "chispas" and capa == "delante":
+            if a > 0.3: continue
+            for i in range(f["n"]):
+                dv = np.array([rng.uniform(-1.4, 0.4), rng.uniform(-0.2, 1.2), rng.uniform(-0.6, 1.0)])
+                dv /= np.linalg.norm(dv); sp = rng.uniform(4, 9)
+                p1 = f["c"] + dv * sp * a + np.array([0, -4 * a * a, 0])
+                p0 = f["c"] + dv * sp * max(0, a - 0.035)
+                q0, q1 = _pr(vp, p0, W, H), _pr(vp, p1, W, H)
+                if q0 and q1:
+                    k = 1 - a / 0.3
+                    d.line([q0[:2], q1[:2]], fill=(255, int(200 + 55 * k), int(120 + 120 * k), int(255 * k)),
+                           width=max(1, int(0.03 * foc / q1[2])))
+        elif f["tipo"] == "destellos" and capa == "delante":
+            life = f.get("life", 1.2)
+            if a > life: continue
+            for i in range(f["n"]):
+                ph = rng.uniform(0, 2 * PI); per = rng.uniform(0.6, 1.4)
+                p = f["c"] + np.array([rng.uniform(-0.7, 0.7), rng.uniform(-0.6, 0.8), rng.uniform(-0.3, 0.6)])
+                q = _pr(vp, p, W, H)
+                if not q: continue
+                tw = max(0.0, math.sin(a * 2 * PI / per + ph))
+                if not f.get("gold"): tw *= max(0.0, 1 - a / life)
+                r = (0.07 + 0.08 * tw) * foc / q[2] * min(1, a * 6)
+                if r < 1.5: continue
+                x, y = q[0], q[1]; w_ = r * 0.22
+                col = (255, 214, 90, int(255 * tw)) if f.get("gold") else (255, 255, 255, int(255 * tw))
+                d.polygon([(x, y - r), (x + w_, y - w_), (x + r, y), (x + w_, y + w_), (x, y + r), (x - w_, y + w_),
+                           (x - r, y), (x - w_, y - w_)], fill=col)
 
 # ======================================================================= cámara
 def camera_plan(segs, blocks, beat, P):
@@ -838,49 +979,65 @@ def burst(img, pt, a, s, seed=0):
     d.ellipse([x - r0 * 0.35, y - r0 * 0.35, x + r0 * 0.35, y + r0 * 0.35], fill=(255, 245, 200, al))
     img.alpha_composite(lay)
 
+FONT_CAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fuentes", "Poppins-Bold.ttf")
+_FC = {}
+def _font(sz):
+    if sz not in _FC:
+        from PIL import ImageFont
+        _FC[sz] = ImageFont.truetype(FONT_CAP, sz)
+    return _FC[sz]
+
+def _text_img(words, sz, stroke, hl=()):
+    """Texto en Poppins Bold blanco con contorno de tinta (como la skill stick-figure); palabras en hl en amarillo."""
+    f = _font(sz); tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    sp = tmp.textlength(" ", font=f)
+    ws = [(w, tmp.textbbox((0, 0), w, font=f, stroke_width=stroke)) for w in words]
+    tw = sum(b[2] - b[0] for _, b in ws) + sp * (len(ws) - 1) + 4 * stroke
+    th = sz * 1.35 + 2 * stroke
+    im = Image.new("RGBA", (int(tw), int(th)), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    x = stroke * 2
+    for w, b in ws:
+        col = (255, 210, 58) if w.strip(".,!?¡¿").lower() in hl else (255, 255, 255)
+        d.text((x - b[0], stroke + sz * 0.05), w, font=f, fill=col, stroke_width=stroke, stroke_fill=(34, 28, 34))
+        x += (b[2] - b[0]) + sp
+    return im
+
 def badge(ov, img, text, col, y, sz, age=1.0):
-    im = ov.text_img(text, sz, col, stroke=max(6, sz // 8))
-    k = 1 + 0.25 * math.exp(-age * 16) if age < 0.4 else 1.0
-    if k != 1.0:
-        im = im.resize((int(im.width * k), int(im.height * k)), Image.BICUBIC)
+    im = _text_img([text], sz, max(4, sz // 9))
     img.alpha_composite(im, (int((ov.W - im.width) / 2), int(y - im.height / 2)))
 
 def textos(ov, img, g, seg, segs, t, beat, P, counter_t, sc):
+    """Etiqueta arriba a la izquierda (como el vídeo de referencia) y frases de 1-3 palabras en cada pulso."""
     et = g.get("etiquetas", {})
     if seg["kind"] in ("A", "P"):
         lab = et.get("accion" if seg["kind"] == "A" else "perfeccionista", "")
-        col = (255, 214, 10) if seg["kind"] == "A" else (150, 200, 255)
-        badge(ov, img, lab, col, ov.H * 0.085, int(84 * sc), t - seg["t0"])
+        im = _text_img([lab.upper()], int(60 * sc), max(4, int(8 * sc)))
+        a = min(1.0, (t - seg["t0"]) / 0.15)
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
+        img.alpha_composite(im, (int(48 * sc), int(120 * sc)))
         n = sum(1 for c in counter_t if c <= t) if seg["kind"] == "A" else 0
         last = max((c for c in counter_t if c <= t), default=-9)
-        cnt = g.get("contador", "ESTATUAS")
-        badge(ov, img, f"{cnt}: {n}", (255, 255, 255), ov.H * 0.145, int(56 * sc),
-              (t - last) if seg["kind"] == "A" else 1.0)
-    for tx in g.get("textos", []):
-        t0 = beat(tx["b0"]) if "b0" in tx else tx["t0"]
-        t1 = beat(tx["b1"]) if "b1" in tx else tx.get("t1", t0 + 2)
-        if t0 <= t < t1:
-            words = tx["texto"].split()
-            if tx.get("palabra_a_palabra"):   # una palabra más en cada pulso
-                k = min(len(words), int((t - t0) / P) + 1)
-                shown = words[:k]; age = (t - t0) - (k - 1) * P
-            else:
-                shown = words; age = t - t0
-            colw = tuple(tx.get("color", (255, 255, 255)))
-            hl = set(w.upper().strip(".,!¡¿?") for w in tx.get("resaltar", []))
-            wc = [(w, (255, 214, 10) if w.upper().strip(".,!¡¿?") in hl else colw) for w in shown]
-            sz = int(tx.get("tam", 110) * sc)
-            if tx.get("estilo") == "pensamiento":
-                a = min(1.0, (t - t0) / 0.2)
-                y = ov.H * tx.get("y", 0.76)
-                for ln in tx["texto"].split("\n"):
-                    im = ov.text_img(ln, int(78 * sc), (235, 235, 245), stroke=max(5, int(9 * sc)))
-                    if im.width > ov.W * 0.94:
-                        im = im.resize((int(ov.W * 0.94), int(im.height * ov.W * 0.94 / im.width)), Image.BICUBIC)
-                    im.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
-                    img.alpha_composite(im, (int((ov.W - im.width) / 2), int(y))); y += im.height * 0.85
-            else:
-                ov.caption(img, wc, age, y_frac=tx.get("y", 0.74), sz=sz)
+        age = (t - last) if seg["kind"] == "A" else 1.0
+        im = _text_img([f"{g.get('contador', 'INTENTOS')}: {n}"], int(40 * sc), max(3, int(6 * sc)))
+        k = 1 + 0.35 * math.exp(-age * 12) if age < 0.5 else 1.0
+        if k != 1.0: im = im.resize((int(im.width * k), int(im.height * k)), Image.BICUBIC)
+        img.alpha_composite(im, (int(52 * sc), int(205 * sc)))
+    fr = g.get("frases", [])
+    for i, ph in enumerate(fr):
+        t0 = beat(ph["b"]); t1 = beat(ph["hasta"]) if "hasta" in ph else (beat(fr[i + 1]["b"]) if i + 1 < len(fr) else t0 + 4 * P)
+        if not (t0 <= t < t1): continue
+        age = t - t0
+        words = ph["texto"].split()
+        hl = set(w.lower() for w in ph.get("resaltar", []))
+        im = _text_img(words, int(ph.get("tam", 92) * sc), max(6, int(11 * sc)), hl)
+        if im.width > ov.W * 0.9:
+            im = im.resize((int(ov.W * 0.9), int(im.height * ov.W * 0.9 / im.width)), Image.BICUBIC)
+        k = 1 + 0.18 * math.exp(-age * 18) * math.cos(age * 25) if age < 0.35 else 1.0
+        k *= min(1.0, 0.75 + age * 6)
+        out_a = min(1.0, (t1 - t) / 0.08)
+        im2 = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BICUBIC)
+        im2.putalpha(im2.getchannel("A").point(lambda v: int(v * min(1.0, age * 12) * out_a)))
+        img.alpha_composite(im2, (int((ov.W - im2.width) / 2), int(ov.H * ph.get("y", 0.7) - im2.height / 2)))
 
 # ======================================================================= audio
 def sfx_piedra(big=False, seed=0):

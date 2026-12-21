@@ -243,6 +243,31 @@ void main(){
     if (q.y < 0.16) base *= 0.65; }
   if (pat == 11) { base *= 0.78 + 0.35 * noise(fc * 9.0 + lp.y*3.0); }           // pelo rizado / hojas
   if (pat == 12) { float n = noise(lp.xz*2.5+lp.y*1.5)*0.6 + noise(lp.xy*6.0)*0.4; base = mix(f_col, f_col2, n); } // follaje
+  if (pat == 13) {   // piedra: manchas, vetas y poros (idea de las texturas procedurales de zach-d-films)
+    vec3 p = lp * f_pat.y;
+    float bl = noise(p.xy * 1.3 + 4.0) * 0.4 + noise(p.yz * 1.1 + 9.0) * 0.35 + noise(p.zx * 2.7) * 0.25;
+    float fine = noise(p.xy * 9.0) * 0.5 + noise(p.yz * 11.0 + 3.0) * 0.5;
+    base = mix(f_col2, f_col, smoothstep(0.15, 0.85, bl)) * (0.9 + 0.2 * fine);
+    float sp = hash(floor(p.xy * 38.0) + floor(p.z * 38.0) * 7.13);
+    if (sp > 0.985) base *= 0.6; else if (sp < 0.012) base *= 1.2;
+  }
+  if (pat == 14) {   // losa: baldosas grandes de piedra con juntas, tonos y grietas
+    float s = f_pat.y; vec2 g = fc / s; vec2 id = floor(g); vec2 q = fract(g);
+    float k = hash(id); float bl = noise(fc * 0.9 + id * 3.0) * 0.6 + noise(fc * 4.0) * 0.4;
+    base = mix(f_col2, f_col, 0.35 + 0.5 * k) * (0.82 + 0.3 * bl);
+    float e = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y));
+    base *= mix(0.45, 1.0, smoothstep(0.0, 0.025, e));
+    float cr = abs(noise(fc * 2.3 + id * 5.0) - 0.5); if (cr < 0.012 && k > 0.55) base *= 0.6;
+    if (hash(floor(fc * 30.0)) > 0.97) base *= 0.8;
+  }
+  if (pat == 15) {   // sillar: muro de bloques de piedra con mortero
+    float bh = f_pat.y; float row = floor(fc.y / bh); float x = fc.x / (bh * 2.1) + mod(row, 2.0) * 0.5;
+    vec2 q = vec2(fract(x), fract(fc.y / bh)); float k = hash(vec2(floor(x), row));
+    float bl = noise(fc * 1.5 + k * 9.0) * 0.6 + noise(fc * 7.0) * 0.4;
+    base = mix(f_col2, f_col, 0.3 + 0.6 * k) * (0.85 + 0.25 * bl);
+    float e = min(min(q.x * 2.1, (1.0 - q.x) * 2.1), min(q.y, 1.0 - q.y));
+    base *= mix(0.35, 1.0, smoothstep(0.0, 0.06, e));
+  }
   float tl = f_misc.x;
   if (tl >= 0.0 && ln.z > 0.3) {
     vec4 t = texture(u_tex, vec3(v_uv.x, 1.0 - v_uv.y, tl));
@@ -380,7 +405,8 @@ INST_ATTRS = ["i_m0", "i_m1", "i_m2", "i_m3", "i_col", "i_col2", "i_pat", "i_mis
 INST_FLOATS = 16 + 3 + 3 + 4 + 4 + 3 + 3 + 4
 
 PATTERNS = {"none": 0, "ventanas": 1, "siding": 2, "ajedrez": 3, "madera": 4, "cesped": 5, "carretera": 6,
-            "ladrillo": 7, "tela": 8, "baldosa": 9, "tejas": 10, "rizos": 11, "follaje": 12}
+            "ladrillo": 7, "tela": 8, "baldosa": 9, "tejas": 10, "rizos": 11, "follaje": 12,
+            "piedra": 13, "losa": 14, "sillar": 15}
 
 class Renderer:
     def __init__(self, W=1080, H=1920, samples=4, shadow_size=2048, tex_size=512, max_layers=160):
