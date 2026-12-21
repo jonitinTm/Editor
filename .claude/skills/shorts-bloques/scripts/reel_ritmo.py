@@ -13,11 +13,11 @@ Uso:
 import argparse, json, math, os, random, subprocess, sys, time
 from collections import defaultdict
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import Renderer, T, Rx, Ry, Rz, S, hexcol
-from world import Character, ENVS, FONT, merge, rbox, cube, cyl, PI
+from world import Character, make_character, ENVS, FONT, merge, rbox, cube, cyl, PI
 from particles import Emitter
 from render_short import Overlay
 import audio as A
@@ -423,8 +423,10 @@ def main():
     fps = args.fps; total = float(g["duracion"])
     sc = W / 1080
     # ---------------- personajes
-    chars = {k: Character(k, v) for k, v in g["personajes"].items()}
+    chars = {k: make_character(k, dict(v, **({"estilo": g["estilo"]} if g.get("estilo") and "estilo" not in v else {})))
+             for k, v in g["personajes"].items()}
     AC, PF = chars["accion"], chars["perfeccionista"]
+    plano2d = g.get("estilo") == "palito2d"
     # ---------------- golpes, bloques y estatuas
     hits = []; blocks = []; wl = {}
     BX0, BSTEP, ZB = 2.6, 2.7, 0.0
@@ -495,7 +497,7 @@ def main():
         seg = next((s for s in p_segs if s["t0"] <= t < s["t1"]), None)
         n_tears = sum(1 for tt in tears if t >= tt)
         version = 11 + n_tears * 8 + (int(t * 1.7) if seg is None else 0) % 1
-        yaw_easel = 1.05; yaw_block = -1.82
+        yaw_easel = 1.05; yaw_block = -1.45
         if seg is None:
             prog = 0.35 + 0.6 * ((t * 0.11) % 1.0) if t < segs[-1]["t0"] else 1.0
             pose = pose_dibujar(t)
@@ -584,10 +586,10 @@ def main():
             bl.build(R, dyn, t)
         # que actúa
         ax, ay, apose, acara = accion_state(t)
-        AC.build(R, dyn, T(ax, ay, 0.05) @ Ry(PI / 2), apose, acara, 0, t)
+        if not plano2d: AC.build(R, dyn, T(ax, ay, 0.05) @ Ry(PI / 2), apose, acara, 0, t)
         # perfeccionista
         yaw, ppose, pcara, ver, prog, px = perf_state(t)
-        PF.build(R, dyn, T(px, 0, PZ) @ Ry(yaw), ppose, pcara, 0, t)
+        if not plano2d: PF.build(R, dyn, T(px, 0, PZ) @ Ry(yaw), ppose, pcara, 0, t)
         perfect = t >= segs[-1]["t0"]
         lay = R.layer(("plano", ver, round(prog * 12), perfect), lambda: plano_img(ver, round(prog * 12) / 12, perfect))
         easel(R, dyn, EX, EZ, -0.93, lay)
@@ -611,6 +613,21 @@ def main():
         img, vp = R.render(merge(static, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1],
                            shadow_extent=11, ao=1.0, dof=0.55, focus=float(np.linalg.norm(eye - tgt)))
         img = ov.grade(img).convert("RGBA")
+        if plano2d:
+            draw_stick2d(img, vp, eye, fov, *stick_points(T(px, 0, PZ) @ Ry(yaw), ppose))
+            Ja, ha = stick_points(T(ax, ay, 0.05) @ Ry(PI / 2), apose)
+            trail = None
+            if ha and ha[0] == "martillo":
+                tr = []
+                for k in range(7, -1, -1):
+                    tk = t - k * 0.018
+                    x_, y_, p_, _ = accion_state(tk)
+                    _, h_ = stick_points(T(x_, y_, 0.05) @ Ry(PI / 2), p_)
+                    if h_ and h_[0] == "martillo":
+                        q = vp @ np.array([*(h_[3] + h_[4]) / 2, 1.0])
+                        if q[3] > 0.05: tr.append(((q[0] / q[3] * 0.5 + 0.5) * W, (1 - (q[1] / q[3] * 0.5 + 0.5)) * H, q[3]))
+                if len(tr) > 2 and math.hypot(tr[-1][0] - tr[0][0], tr[-1][1] - tr[0][1]) > 0.12 * W: trail = tr
+            draw_stick2d(img, vp, eye, fov, Ja, ha, trail)
         # destello del impacto
         if th is not None and t - th < 0.16 and seg["kind"] in ("A", "outro", "intro"):
             bl = next(b for b in blocks if th in b.hits)
@@ -641,6 +658,113 @@ def main():
             print(f"  {t:5.1f}s / {t_b:.1f}s  ({time.time() - t_start:.0f}s)", flush=True)
     ff.stdin.close(); ff.wait()
     print(f"✔ Listo: {args.salida}  ({time.time() - t_start:.0f}s)")
+
+
+# ======================================================================= palitos 2D (como el vídeo de referencia)
+def stick_points(root, pose):
+    """Esqueleto del palito en 3D (mismas medidas que world.Stickman). Devuelve puntos y el objeto en la mano."""
+    P = pose.get
+    base = root @ T(0, P("bob", 0.0), 0)
+    pt = lambda M, x=0, y=0, z=0: (M @ np.array([x, y, z, 1.0]))[:3]
+    J = {}
+    for side, sx in (("l", 1), ("r", -1)):
+        hip = base @ T(sx * 0.09, 0.92, 0) @ Rx(-P("hip_" + side, 0.0)) @ Rz(sx * P("hipz_" + side, 0.0))
+        knee = hip @ T(0, -0.44, 0) @ Rx(P("knee_" + side, 0.0))
+        J["cadera_" + side] = pt(hip); J["rodilla_" + side] = pt(knee)
+        J["pie_" + side] = pt(knee, 0, -0.43, 0); J["punta_" + side] = pt(knee, 0, -0.45, 0.16)
+    tor = base @ T(0, 0.92, 0) @ Ry(P("twist", 0.0)) @ Rx(P("lean", 0.0)) @ Rz(P("sway", 0.0))
+    J["pelvis"] = pt(tor); J["cuello"] = pt(tor, 0, 0.66, 0)
+    hold = None
+    for side, sx in (("l", 1), ("r", -1)):
+        sh = tor @ T(sx * 0.05, 0.6, 0) @ Rz(sx * P("shz_" + side, 0.06)) @ Rx(-P("sh_" + side, 0.0)) \
+             @ Ry(sx * P("shy_" + side, 0.0))
+        el = sh @ T(0, -0.38, 0) @ Rx(-P("el_" + side, 0.0))
+        J["hombro_" + side] = pt(sh); J["codo_" + side] = pt(el); J["mano_" + side] = pt(el, 0, -0.39, 0)
+        if side == "r" and P("hold"):
+            Hm = el @ T(0, -0.47, 0)
+            it = P("hold")
+            if it == "martillo":
+                hold = ("martillo", pt(Hm, 0, 0.06, 0), pt(Hm, 0, -0.5, 0), pt(Hm, 0, -0.56, -0.25), pt(Hm, 0, -0.56, 0.25))
+            elif it in ("lapiz", "cincel"):
+                hold = (it, pt(Hm, 0, 0.0, 0.03), pt(Hm, 0, -0.32 if it == "lapiz" else -0.4, 0.03))
+    neck = tor @ T(0, 0.7, 0) @ Ry(P("head_y", 0.0)) @ Rx(P("head_x", 0.0)) @ Rz(P("head_z", 0.0))
+    J["cabeza"] = pt(neck, 0, 0.33, 0)
+    return J, hold
+
+def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(246, 246, 244), far=(168, 172, 182)):
+    """Dibuja el palito plano (blanco, contorno negro, extremidades lejanas en gris) proyectado por la cámara."""
+    W, H = img.size
+    foc = H / 2 / math.tan(math.radians(fov) / 2)
+    def pr(p):
+        q = vp @ np.array([*p, 1.0])
+        if q[3] <= 0.05: return None
+        return ((q[0] / q[3] * 0.5 + 0.5) * W, (1 - (q[1] / q[3] * 0.5 + 0.5)) * H, q[3])
+    P2 = {k: pr(v) for k, v in J.items()}
+    if any(v is None for v in P2.values()): return
+    xs = [v[0] for v in P2.values()]; ys = [v[1] for v in P2.values()]
+    hp = []
+    if hold: hp = [pr(p) for p in hold[1:]]
+    if any(v is None for v in hp): hp = []; hold = None
+    xs += [v[0] for v in hp]; ys += [v[1] for v in hp]
+    if trail: xs += [p[0] for p in trail]; ys += [p[1] for p in trail]
+    pad = 0.45 * foc / P2["pelvis"][2]
+    x0, y0 = int(max(0, min(xs) - pad)), int(max(0, min(ys) - pad)); x1, y1 = int(min(W, max(xs) + pad)), int(min(H, max(ys) + pad))
+    if x1 <= x0 + 2 or y1 <= y0 + 2: return
+    SS = 2
+    lay = Image.new("RGBA", ((x1 - x0) * SS, (y1 - y0) * SS), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    tp = lambda v: ((v[0] - x0) * SS, (v[1] - y0) * SS)
+    wpx = lambda v, r: max(1.5, r * foc / v[2] * SS)
+    ink = (20, 18, 24, 255)
+    def seg(a, b, r, col, outline=True):
+        A_, B_ = P2[a] if isinstance(a, str) else a, P2[b] if isinstance(b, str) else b
+        w = (wpx(A_, r) + wpx(B_, r)) / 2; o = max(2.0, w * 0.16)
+        for ww, cc in (((w + 2 * o), ink), (w, col + (255,))) if outline else ((w, col + (255,)),):
+            d.line([tp(A_), tp(B_)], fill=cc, width=int(ww))
+            for v in (A_, B_):
+                x, y = tp(v); d.ellipse([x - ww / 2, y - ww / 2, x + ww / 2, y + ww / 2], fill=cc)
+    # sombra en el suelo
+    fl = [pr(np.array([J["pelvis"][0], 0.01, J["pelvis"][2]]) + off) for off in (np.array([-0.35, 0, 0]), np.array([0.35, 0, 0]), np.array([0, 0, -0.18]), np.array([0, 0, 0.18]))]
+    if all(fl):
+        sx_ = [tp(v)[0] for v in fl]; sy_ = [tp(v)[1] for v in fl]
+        sh = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+        ImageDraw.Draw(sh).ellipse([min(sx_), min(sy_), max(sx_), max(sy_)], fill=(0, 0, 0, 90))
+        lay.alpha_composite(sh.filter(ImageFilter.GaussianBlur(6 * SS)))
+    # estela del golpe (arco blanco detrás del mazo)
+    if trail and len(trail) > 2:
+        pts = [tp(p) for p in trail]
+        for i in range(len(pts) - 1):
+            a = int(200 * (i + 1) / len(pts))
+            ww = wpx(trail[i], 0.12) * (0.3 + 0.7 * (i + 1) / len(pts))
+            d.line([pts[i], pts[i + 1]], fill=(255, 255, 255, a), width=int(ww))
+    near_r = P2["hombro_r"][2] < P2["hombro_l"][2]
+    fs, ns = ("l", "r") if near_r else ("r", "l")
+    LIMB, ARM = 0.105, 0.095
+    def leg(s_, col):
+        seg("cadera_" + s_, "rodilla_" + s_, LIMB, col); seg("rodilla_" + s_, "pie_" + s_, LIMB, col)
+        seg("pie_" + s_, "punta_" + s_, LIMB * 0.9, col)
+    def arm(s_, col):
+        seg("hombro_" + s_, "codo_" + s_, ARM, col); seg("codo_" + s_, "mano_" + s_, ARM, col)
+    def tool():
+        if not hold: return
+        if hold[0] == "martillo":
+            seg(hp[0], hp[1], 0.035, (120, 78, 44))
+            seg(hp[2], hp[3], 0.11, (92, 98, 110))
+        else:
+            seg(hp[0], hp[1], 0.022, (240, 190, 50) if hold[0] == "lapiz" else (170, 178, 190))
+    arm(fs, far); leg(fs, far)
+    if not near_r: tool()
+    seg("pelvis", "cuello", 0.11, color)
+    leg(ns, color)
+    hr = 0.29 * foc / P2["cabeza"][2] * SS; hx, hy = tp(P2["cabeza"])
+    o = max(3.0, hr * 0.09)
+    d.ellipse([hx - hr - o, hy - hr - o, hx + hr + o, hy + hr + o], fill=ink)
+    d.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=color + (255,))
+    d.chord([hx - hr, hy - hr, hx + hr, hy + hr], 20, 160, fill=tuple(int(c * 0.9) for c in color) + (255,))
+    d.ellipse([hx - hr * 0.95, hy - hr * 1.0, hx + hr * 0.95, hy + hr * 0.82], fill=color + (255,))
+    if near_r: tool()
+    arm(ns, color)
+    lay = lay.resize((x1 - x0, y1 - y0), Image.LANCZOS)
+    img.alpha_composite(lay, (x0, y0))
 
 # ======================================================================= cámara
 def camera_plan(segs, blocks, beat, P):

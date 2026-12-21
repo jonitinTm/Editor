@@ -185,6 +185,14 @@ temblor de cámara, contador y textos palabra a palabra caen en los pulsos; la c
    (`accion`, `perfeccionista`), `textos` (`b0`/`b1` en pulsos; `palabra_a_palabra` añade una palabra por pulso;
    `resaltar`; `estilo: "pensamiento"` para frases en voz baja, con `\n` para partir líneas).
 3. `python3 .claude/skills/shorts-bloques/scripts/reel_ritmo.py guion.json salida.mp4 [--rapido] [--fotos carpeta] [--desde s --hasta s]`
+**Estilo palito (stickman):** `"estilo": "palito"` en el guion (o en un personaje) cambia los personajes de bloques por
+palitos 3D: cabeza blanca grande con la cara de la skill stick-figure (ojos blancos con contorno, cejas y bocas
+expresivas), extremidades blancas finas y torso "judía" del color de `color_camisa`. Accesorios: `bandana`
+(`color_bandana`), `lentes`; `color_palito` cambia el blanco. Usan las mismas poses y objetos que los de bloques.
+`"estilo": "palito2d"` (solo en `reel_ritmo.py`) dibuja los personajes como palitos **planos en 2D** encima del escenario 3D,
+como los reels de referencia: blancos con contorno negro, extremidades del lado lejano en gris, sin cara, sombra
+en el suelo y estela blanca al golpear con el mazo. Usan el mismo esqueleto y animación, proyectados con la cámara.
+Ejemplo: `ejemplos/reel_palitos.json`.
 La música solo si la aporta el usuario (no uses canciones de los vídeos de referencia). La mezcla la hace ffmpeg en estéreo,
 con fundido final. Los personajes pueden llevar `"hold"`: `martillo`, `cincel`, `lapiz` (además de los objetos de siempre).
 
@@ -204,7 +212,7 @@ con fundido final. Los personajes pueden llevar `"hold"`: `martillo`, `cincel`, 
 
 ## Créditos
 El efecto de romperse en bloques, las caras `de_lado`/`incomodo`/`mareado`/`mueca`, las poses `encogerse`/`panico`/`agitarse`
-y la transición en barrido están adaptados de [claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills)
+la transición en barrido y la cara/proporciones del estilo palito (skill stick-figure) están adaptados de [claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills)
 (Artem Novitckii, licencia MIT), reescritos para este motor. `scripts/vendor/openai_speech/` es la CLI de la skill
 "speech" de [openai/skills](https://github.com/openai/skills), sin cambios (Apache 2.0).
 
@@ -220,5 +228,6 @@ y la transición en barrido están adaptados de [claude-animation-skills](https:
   `motivacion_puerta.json` (paneles), `no_hagas_push.json` y `por_que_no_push.json` (explicador con razones,
   transiciones en barrido y personaje que se rompe en bloques), `jonathan_push_saga.json` (oficina, servidores en llamas,
   voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
-  `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s)
+  `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
+  `reel_palitos.json` (el mismo reel con palitos 2D)
 - `fuentes/` — Lilita One (licencia OFL)

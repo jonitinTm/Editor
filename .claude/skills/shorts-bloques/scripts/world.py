@@ -1504,3 +1504,152 @@ def build_prop(R, out, p, t, pos, yaw, night):
         rbox(R, out, M @ T(0, 0.04, 0), (0.4, 0.08, 0.55), 0.01, col or "#b03a2e")
     else:
         raise ValueError(f"Prop desconocido: {tipo}")
+
+# ============================================================ estilo "palito" (stickman)
+# Cara y proporciones adaptadas de la skill stick-figure de claude-animation-skills (Artem Novitckii, MIT):
+# cabeza blanca grande, ojos blancos con contorno de tinta, cejas y bocas expresivas, torso "judía" de color.
+INK = (34, 28, 34, 255)
+STICK_WHITE = "#f4f1ea"
+
+def face_stick(expr="normal", blink=False, extras=()):
+    """Cara de palito sobre transparente (la cabeza pone el blanco). 512 px = 0.62 m."""
+    S_ = 4; W = 512 * S_
+    im = Image.new("RGBA", (W, W), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    u = 256 / 0.19 * 1.08 * S_            # unidades de la skill (radio de cabeza .19) -> píxeles
+    cx = cy = W / 2
+    e = EXPR_ALIAS.get(expr, expr)
+    eyes, mouth, brow_ang, brow_up, look = "normal", "flat", 0.0, 0.0, (0, 0)
+    if e in ("feliz", "amor"): eyes, mouth = "happy", "smile"
+    elif e in ("risa", "celebrar"): eyes, mouth = "happy", "grin"
+    elif e in ("enojado", "malvado"): mouth, brow_ang = "teeth", 0.45
+    elif e in ("shock", "miedo"): eyes, mouth, brow_up = "wide", "o", 1.0
+    elif e in ("triste", "llorar", "incomodo", "nervioso"): mouth, brow_ang = "frown", -0.4
+    elif e in ("sospecha", "presumido"): eyes, mouth = "half", "smirk"
+    elif e == "pensativo": look, mouth, brow_up = (0.6, -0.6), "flat", 0.4
+    elif e in ("mareado",): eyes, mouth = "spiral", "o"
+    elif e in ("muerto",): eyes, mouth = "x", "flat"
+    elif e in ("dormido",): eyes, mouth = "happy", "flat"
+    elif e == "normal": mouth = "smile"
+    if blink and eyes in ("normal", "wide", "half"): eyes = "blink"
+    lw = int(0.015 * u)
+    ex, ey, er = 0.072 * u, cy - 0.005 * u, 0.042 * u
+    for side in (-1, 1):
+        x = cx + side * ex
+        if eyes == "happy":
+            d.arc([x - 0.032 * u, ey - 0.017 * u, x + 0.032 * u, ey + 0.047 * u], 198, 342, fill=INK, width=lw)
+        elif eyes == "blink":
+            d.line([(x - er, ey), (x + er, ey)], fill=INK, width=lw)
+        elif eyes == "x":
+            for a in (1, -1):
+                d.line([(x - 0.03 * u, ey - a * 0.03 * u), (x + 0.03 * u, ey + a * 0.03 * u)], fill=INK, width=int(lw * 1.2))
+        elif eyes == "spiral":
+            pts = [(x + math.cos(a) * (0.004 + a * 0.0032) * u, ey + math.sin(a) * (0.004 + a * 0.0032) * u)
+                   for a in np.arange(0, 14, 0.3)]
+            d.line(pts, fill=INK, width=int(lw * 0.75))
+        else:
+            r = er * (1.3 if eyes == "wide" else 1.0)
+            d.ellipse([x - r, ey - r, x + r, ey + r], fill=(255, 255, 255, 255), outline=INK, width=int(0.013 * u))
+            pr = r * (0.3 if eyes == "wide" else 0.45)
+            px, py = x + look[0] * r * 0.45, ey + look[1] * r * 0.45
+            d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=INK)
+            d.ellipse([px - pr * 0.65, py - pr * 0.65, px - pr * 0.05, py - pr * 0.05], fill=(255, 255, 255, 255))
+            if eyes == "half":
+                d.rectangle([x - r - 4, ey - r - 4, x + r + 4, ey - r * 0.05], fill=(244, 241, 234, 255))
+                d.line([(x - r, ey - r * 0.05), (x + r, ey - r * 0.05)], fill=INK, width=int(0.014 * u))
+    # cejas
+    by = ey - (0.07 + brow_up * 0.03) * u
+    for side in (-1, 1):
+        x = cx + side * ex
+        k = brow_ang * 0.03 * u            # >0: enfado (extremo interior más bajo); <0: tristeza
+        pi_ = (x - side * 0.032 * u, by + k); po = (x + side * 0.032 * u, by - k)
+        mid = (x, (pi_[1] + po[1]) / 2 - 0.009 * u)
+        d.line([pi_, mid, po], fill=INK, width=int(0.014 * u), joint="curve")
+    # boca
+    mx, my = cx, cy + 0.085 * u
+    mw = int(0.014 * u)
+    if mouth == "smile":
+        d.arc([mx - 0.045 * u, my - 0.085 * u, mx + 0.045 * u, my + 0.005 * u], 29, 151, fill=INK, width=mw)
+    elif mouth == "flat":
+        d.line([(mx - 0.03 * u, my), (mx + 0.03 * u, my)], fill=INK, width=mw)
+    elif mouth == "frown":
+        d.arc([mx - 0.04 * u, my, mx + 0.04 * u, my + 0.08 * u], 214, 326, fill=INK, width=mw)
+    elif mouth == "smirk":
+        d.line([(mx - 0.035 * u, my + 0.005 * u), (mx + 0.01 * u, my + 0.012 * u), (mx + 0.045 * u, my - 0.02 * u)],
+               fill=INK, width=mw, joint="curve")
+    elif mouth == "o":
+        d.ellipse([mx - 0.02 * u, my - 0.021 * u, mx + 0.02 * u, my + 0.031 * u], fill=(90, 30, 36, 255), outline=INK,
+                  width=int(0.012 * u))
+    elif mouth == "grin":
+        w, h = 0.058 * u, 0.042 * u
+        d.chord([mx - w, my - 0.06 * u, mx + w, my + h * 1.3], 0, 180, fill=(122, 38, 48, 255), outline=INK,
+                width=int(0.013 * u))
+        d.rectangle([mx - w * 0.8, my - 0.015 * u, mx + w * 0.8, my + 0.0 * u], fill=(255, 255, 255, 255))
+    elif mouth == "teeth":
+        w, h = 0.06 * 1.4 * u / 2, 0.045 * u / 2
+        d.rounded_rectangle([mx - w, my - h, mx + w, my + h], radius=0.012 * u, fill=(255, 255, 255, 255), outline=INK,
+                            width=int(0.013 * u))
+        d.line([(mx - w, my), (mx + w, my)], fill=INK, width=int(0.008 * u))
+        for i in range(-2, 3):
+            d.line([(mx + i * 0.017 * u, my - h), (mx + i * 0.017 * u, my + h)], fill=INK, width=int(0.008 * u))
+    if "lentes" in extras:
+        for side in (-1, 1):
+            x = cx + side * ex; r = er * 1.45
+            d.rounded_rectangle([x - r, ey - r * 0.85, x + r, ey + r * 0.85], radius=r * 0.3, outline=INK,
+                                width=int(0.012 * u))
+        d.line([(cx - ex + er * 1.45, ey), (cx + ex - er * 1.45, ey)], fill=INK, width=int(0.012 * u))
+    return im.resize((512, 512), Image.LANCZOS)
+
+class Stickman(Character):
+    """Personaje de palito: misma API (poses, objetos en la mano) que Character."""
+    def face_layer(self, R, expr, talk, blink):
+        ex = tuple(a for a in self.s["accesorios"] if a in ("lentes",))
+        key = ("stickface", expr, bool(blink), ex)
+        return R.layer(key, lambda: face_stick(expr, blink, ex))
+
+    def build(self, R, out, root, pose, expr, talk, t):
+        s = self.s; P = pose.get; sc = self.scale
+        root = root @ S(sc, sc, sc) if sc != 1.0 else root
+        Wc = s.get("color_palito", STICK_WHITE)
+        kw = dict(spec=0.35, shin=40)
+        base = root @ T(0, P("bob", 0.0), 0)
+        HIP = 0.92
+        for side, sx in (("l", 1), ("r", -1)):
+            hip = base @ T(sx * 0.09, HIP, 0) @ Rx(-P("hip_" + side, 0.0)) @ Rz(sx * P("hipz_" + side, 0.0))
+            rbox(R, out, hip @ T(0, -0.22, 0), (0.11, 0.55, 0.11), 0.054, Wc, **kw)
+            knee = hip @ T(0, -0.44, 0) @ Rx(P("knee_" + side, 0.0))
+            rbox(R, out, knee @ T(0, -0.21, 0), (0.105, 0.52, 0.105), 0.052, Wc, **kw)
+            rbox(R, out, knee @ T(0, -0.43, 0.06), (0.15, 0.1, 0.25), 0.05, Wc, **kw)
+        tor = base @ T(0, HIP, 0) @ Ry(P("twist", 0.0)) @ Rx(P("lean", 0.0)) @ Rz(P("sway", 0.0))
+        rbox(R, out, tor @ T(0, 0.34, 0), (0.11, 0.72, 0.11), 0.054, Wc, **kw)        # columna
+        shirt = s.get("color_camisa")
+        if s.get("torso", True) and shirt:
+            rbox(R, out, tor @ T(0, 0.38, 0), (0.34, 0.52, 0.24), (0.15, 0.12, 0.11), shirt, spec=0.2, shin=20)
+            if s.get("cinturon_palito", True):
+                rbox(R, out, tor @ T(0, 0.16, 0), (0.35, 0.05, 0.25), (0.02, 0.02, 0.1), "#4a2c1c", spec=0.3)
+                rbox(R, out, tor @ T(0, 0.16, 0.125), (0.06, 0.055, 0.02), 0.01, "#e8c04a", spec=1.0)
+        for side, sx in (("l", 1), ("r", -1)):
+            sh = tor @ T(sx * 0.13, 0.6, 0) @ Rz(sx * P("shz_" + side, 0.06)) @ Rx(-P("sh_" + side, 0.0)) \
+                 @ Ry(sx * P("shy_" + side, 0.0))
+            rbox(R, out, sh @ T(0, -0.19, 0), (0.1, 0.48, 0.1), 0.05, Wc, **kw)
+            el = sh @ T(0, -0.38, 0) @ Rx(-P("el_" + side, 0.0))
+            rbox(R, out, el @ T(0, -0.18, 0), (0.095, 0.46, 0.095), 0.047, Wc, **kw)
+            rbox(R, out, el @ T(0, -0.39, 0), (0.15, 0.15, 0.15), 0.074, Wc, **kw)
+            if side == "r" and P("hold"):
+                self._held(R, out, el @ T(0, -0.47, 0.08), P("hold"), t)
+        neck = tor @ T(0, 0.7, 0) @ Ry(P("head_y", 0.0)) @ Rx(P("head_x", 0.0)) @ Rz(P("head_z", 0.0))
+        head = neck @ T(0, 0.33, 0)
+        blink = ((t + self.blink_off) % 3.3) < 0.12
+        fl = self.face_layer(R, expr, talk, blink)
+        rbox(R, out, head, (0.64, 0.62, 0.6), (0.315, 0.305, 0.295), Wc, tex=fl, spec=0.3, shin=40)
+        if "bandana" in s["accesorios"]:
+            bc = s.get("color_bandana", "#d8312b")
+            cyl(R, out, head @ T(0, 0.13, 0) @ Rx(-0.08), 0.305, 0.29, 0.12, bc, seg=28, spec=0.2)
+            for k_, a in enumerate((0.5, -0.3)):
+                rbox(R, out, head @ T(-0.06 + 0.1 * k_, 0.08 - 0.06 * k_, -0.33) @ Rz(a) @ Rx(0.3), (0.22, 0.08, 0.03),
+                     0.015, bc, spec=0.2)
+        if s["sombrero"]:
+            self._hat(R, out, head @ T(0, -0.02, 0), s["sombrero"], s.get("color_sombrero"))
+
+def make_character(cid, spec):
+    spec = spec or {}
+    return Stickman(cid, spec) if spec.get("estilo") == "palito" else Character(cid, spec)
