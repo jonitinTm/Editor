@@ -126,12 +126,27 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
         d.line([Rr + 70, ey - 110, Rr - 55, ey - 78], fill=K, width=lw + 8)
     elif expr == "pensativo":
         eye_default(L, look=(18, -22)); eye_default(Rr, look=(18, -22))
+    elif expr in ("de_lado", "incomodo"):
+        eye_default(L, 0.2 if expr == "de_lado" else 0.0, look=(-30, 10)); eye_default(Rr, 0.2 if expr == "de_lado" else 0.0, look=(-30, 10))
+    elif expr == "mareado":
+        for cx in (L, Rr):
+            d.line([cx - 45, ey - 45, cx + 45, ey + 45], fill=K, width=lw + 6)
+            d.line([cx - 45, ey + 45, cx + 45, ey - 45], fill=K, width=lw + 6)
+    elif expr == "mueca":
+        for cx, sg in ((L, 1), (Rr, -1)):
+            d.line([cx - sg * 50, ey - 40, cx + sg * 40, ey, cx - sg * 50, ey + 40], fill=K, width=lw + 6, joint="curve")
     else:
         eye_default(L); eye_default(Rr)
     if expr in ("enojado",):
         d.line([L - 60, ey - 120, L + 50, ey - 75], fill=K, width=lw + 8)
         d.line([Rr + 60, ey - 120, Rr - 50, ey - 75], fill=K, width=lw + 8)
-    if expr in ("triste", "nervioso"):
+    if expr == "de_lado":
+        d.line([L - 55, ey - 105, L + 45, ey - 110], fill=K, width=lw)
+        d.line([Rr + 55, ey - 140, Rr - 45, ey - 125], fill=K, width=lw)
+    if expr == "mueca":
+        d.line([L - 60, ey - 105, L + 50, ey - 80], fill=K, width=lw + 6)
+        d.line([Rr + 60, ey - 105, Rr - 50, ey - 80], fill=K, width=lw + 6)
+    if expr in ("triste", "nervioso", "incomodo"):
         d.line([L - 55, ey - 85, L + 45, ey - 115], fill=K, width=lw)
         d.line([Rr + 55, ey - 85, Rr - 45, ey - 115], fill=K, width=lw)
     if expr == "sospecha":
@@ -167,6 +182,17 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
         _ell(d, ex, my + 20, 78, h, outline=K, width=lw)
     elif expr in ("risa", "celebrar"):
         open_mouth(150, 150 if talk else 130, my - 40)
+    elif expr == "mareado":
+        pts = [(ex - 110 + i * 27.5, my + (12 if i % 2 else -12)) for i in range(9)]
+        d.line(pts, fill=K, width=lw, joint="curve")
+        d.chord([ex + 10, my - 10, ex + 90, my + 110], 0, 180, fill=TONG, outline=K, width=lw - 4)
+    elif expr in ("incomodo", "mueca"):
+        w_, h_ = (130, 48 if talk else 36) if expr == "incomodo" else (115, 44)
+        y_ = my + (10 if expr == "incomodo" else 0)
+        d.rounded_rectangle([ex - w_, y_ - h_, ex + w_, y_ + h_], 26, fill=W_, outline=K, width=lw)
+        d.line([ex - w_ + 14, y_, ex + w_ - 14, y_], fill=K, width=8)
+        for x in range(-w_ + 45, w_ - 30, 45):
+            d.line([ex + x, y_ - h_ + 8, ex + x, y_ + h_ - 8], fill=K, width=7)
     elif talk:
         if expr in ("triste", "llorar", "enojado"):
             w, h = 95, 70
@@ -194,6 +220,8 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
             d.line(pts, fill=K, width=lw, joint="curve")
         elif expr == "dormido":
             _ell(d, ex, my, 26, 30, outline=K, width=lw)
+        elif expr == "de_lado":
+            d.line([ex - 90, my + 5, ex + 10, my + 15], fill=K, width=lw + 2)
         else:  # normal
             d.arc([ex - 110, my - 120, ex + 110, my + 40], 30, 150, fill=K, width=lw + 2)
 
@@ -359,7 +387,8 @@ EXPR_ALIAS = {"cansado": "triste", "sorprendido": "shock", "sorpresa": "shock", 
               "asustado": "miedo", "furioso": "enojado", "enfadado": "enojado", "llorando": "llorar", "riendo": "risa",
               "enamorado": "amor", "confundido": "pensativo", "pensando": "pensativo", "malvado": "presumido",
               "serio": "sospecha", "dormida": "dormido", "muerta": "muerto", "malo": "malvado", "villano": "malvado",
-              "brillo": "poder", "poderoso": "poder"}
+              "brillo": "poder", "poderoso": "poder",
+              "sideeye": "de_lado", "incómodo": "incomodo", "awkward": "incomodo", "dizzy": "mareado", "wince": "mueca"}
 
 SKINS = {"clara": "#f3d2b3", "media": "#d9a37a", "morena": "#8d5a3b", "oscura": "#5b3a29", "amarilla": "#f5cd30"}
 
@@ -469,6 +498,62 @@ class Character:
         if s["sombrero"]:
             self._hat(R, out, head, s["sombrero"], s.get("color_sombrero"))
 
+    # ---- romperse en seis bloques (idea de popPieces de claude-animation-skills/roblox, MIT)
+    # (pieza, posición local [m], velocidad inicial [m/s], giro final [grados], altura en reposo)
+    PIECES = (("cabeza", (0, 2.3, 0), (-0.4, 6.9, -0.45), (-34, 14, 8), 0.30),
+              ("torso", (0, 1.35, 0), (0.25, 4.8, -1.1), (-78, 8, 14), 0.23),
+              ("brazo_i", (0.66, 1.45, 0), (0.6, 6.1, -0.1), (20, 30, 84), 0.19),
+              ("brazo_d", (-0.66, 1.45, 0), (-1.25, 5.9, -0.4), (-30, -24, -72), 0.19),
+              ("pierna_i", (0.23, 0.5, 0), (0.75, 4.9, 1.6), (-68, 40, 10), 0.22),
+              ("pierna_d", (-0.23, 0.5, 0), (-0.05, 4.6, 2.3), (-74, -52, 0), 0.22))
+
+    def build_pieces(self, R, out, x, z, yaw, a, expr, t, floor=0.0, G=17.0):
+        """Dibuja al personaje deshecho en 6 bloques que saltan, caen, rebotan y se quedan meciéndose.
+        a = segundos desde que se rompió."""
+        if a < 0: return
+        s = self.s; sc = self.scale
+        skin, shirt, pants, shoes = self.skin, s["color_camisa"], s["pantalon"], s["zapatos"]
+        fab = dict(pat="tela", spec=0.12, shin=20)
+        base = T(x, 0, z) @ Ry(yaw)
+        D = PI / 180
+        for i, (name, at, v, rest, fh) in enumerate(self.PIECES):
+            y0 = at[1] * sc; vy = v[1]; f = floor + fh * sc
+            hit = (vy + math.sqrt(max(0.0, vy * vy + 2 * G * (y0 - f)))) / G
+            b = a - hit; k = min(1.0, max(0.0, a / hit))
+            go = a if b < 0 else hit + (1 - math.exp(-3.2 * b)) / 3.2 * 0.45
+            wob = math.exp(-3.4 * b) * math.sin(9 * b) if b > 0 else 0.0
+            y = y0 + vy * a - G * a * a / 2 if b < 0 else f - 0.37 * sc * wob + 0.035 * sc * math.sin(b * 3.1 + i * 2)
+            px = at[0] * 0.8 * sc + v[0] * go * 0.5; pz = at[2] * sc + v[2] * go * 0.5
+            sp = 1 - min(1.0, k * (1.5 if i == 0 else 1.15)); spin = 1 if i % 2 else -1
+            rock = 10 * math.exp(-1.2 * b) * math.sin(b * 7 + i) + 4 * math.sin(b * 2.6 + i) if b > 0 else 0.0
+            if i == 0:
+                k2 = min(1.0, max(0.0, (a / hit - 0.75) / 0.35))
+                rx = rest[0] * k2 * 0.5 + 9 * math.sin(a * 9) * sp + rock * 0.6
+                ry = rest[1] + 26 * math.sin(a * 7) * sp
+                rz = rest[2] * k - 30 * math.sin(a * 8) * (1 - k) + rock
+            else:
+                rx = rest[0] * k + 400 * spin * sp * k * 1.6 + rock
+                ry = rest[1] * k + 200 * spin * sp * k
+                rz = rest[2] * k + 240 * spin * sp * k + rock
+            pop = 1 + 0.22 * math.exp(-11 * a) * math.sin(min(a * 30, PI))
+            M = base @ T(px, y, pz) @ Rx(rx * D) @ Ry(ry * D) @ Rz(rz * D) @ S(sc * pop, sc * pop, sc * pop)
+            if name == "cabeza":
+                fl = self.face_layer(R, expr, 0, False)
+                rbox(R, out, M, self.HEAD, (0.25, 0.12, 0.25), skin, tex=fl, spec=0.22, shin=30)
+                self._hair(R, out, M, s["pelo"], s["color_pelo"])
+                if s["sombrero"]: self._hat(R, out, M, s["sombrero"], s.get("color_sombrero"))
+            elif name == "torso":
+                rbox(R, out, M, self.TORSO, (0.1, 0.08, 0.1), shirt, tex=self.shirt_layer(R), **fab)
+                rbox(R, out, M @ T(0, -self.TORSO[1] / 2 + 0.04, 0), (self.TORSO[0] + 0.02, 0.09, self.TORSO[2] + 0.02),
+                     0.03, s.get("cinturon", "#3a2a20"), spec=0.4)
+            elif name.startswith("brazo"):
+                rbox(R, out, M @ T(0, 0.2, 0), (self.ARM_W, 0.46, self.ARM_D), 0.07, shirt, **fab)
+                rbox(R, out, M @ T(0, -0.12, 0), (self.ARM_W * 0.93, 0.26, self.ARM_D * 0.9), 0.07, skin, spec=0.2)
+                rbox(R, out, M @ T(0, -0.3, 0), (self.ARM_W * 0.92, 0.17, self.ARM_D * 0.86), 0.07, skin, spec=0.22)
+            else:
+                rbox(R, out, M @ T(0, 0.1, 0), (self.LEG_W, 0.8, self.LEG_D), 0.07, pants, **fab)
+                rbox(R, out, M @ T(0, -0.36, 0.05), (self.LEG_W * 1.02, 0.14, self.LEG_D * 1.2), 0.05, shoes, spec=0.3)
+
     def _hair(self, R, out, H, style, col):
         if style in (None, "calvo", "ninguno"):
             return
@@ -572,7 +657,8 @@ def _sw(t, f, a):
 ACTION_FACE = {"sorpresa": "shock", "asustado": "miedo", "correr_asustado": "miedo", "llorar": "llorar",
                "reir": "risa", "enojado": "enojado", "celebrar": "celebrar", "dormir": "dormido",
                "pensar": "pensativo", "bailar": "feliz", "tumbado": "muerto", "levantar": "enojado",
-               "levantar_fuerte": "enojado", "lanzar": "enojado", "lanzar_flotando": "enojado", "poder": "poder", "empujar": "enojado", "golpear": "enojado", "jadear": "triste"}
+               "levantar_fuerte": "enojado", "lanzar": "enojado", "lanzar_flotando": "enojado", "poder": "poder", "empujar": "enojado", "golpear": "enojado", "jadear": "triste",
+               "encogerse": "incomodo", "panico": "miedo", "agitarse": "miedo", "brazos_cruzados": "sospecha"}
 
 def pose_for(action, t, at, speaking=False, amp=0.0):
     """Devuelve (pose, offset_y). t: tiempo global, at: tiempo desde que empezó la acción."""
@@ -716,6 +802,30 @@ def pose_for(action, t, at, speaking=False, amp=0.0):
         p["bob"] = -0.12 + f; p["head_x"] = -0.12; p["sway"] = f
     elif action == "temblar":
         p["sway"] = _sw(at, 11, 0.04); p["sh_l"] = p["sh_r"] = 0.2; p["el_l"] = p["el_r"] = 0.5
+    elif action == "encogerse":     # "¿y yo qué?": hombros arriba, palmas fuera, cabeza ladeada
+        k = min(1, at * 6); o = 1 + 0.12 * math.exp(-at * 7) * math.sin(at * 30)
+        p["sh_l"] = p["sh_r"] = 0.55 * k * o; p["shz_l"] = p["shz_r"] = 0.75 * k; p["el_l"] = p["el_r"] = 1.15 * k
+        p["shy_l"] = p["shy_r"] = 0.6 * k
+        p["head_z"] = 0.16 * k; p["head_x"] = -0.05; p["sway"] = 0.05 * k; p["bob"] = 0.03 * k
+    elif action == "panico":        # brazos arriba agitándose
+        b = math.sin(at * 21)
+        p["sh_l"] = 2.35 + 0.09 * b; p["sh_r"] = 2.35 - 0.09 * b; p["shz_l"] = p["shz_r"] = 0.35
+        p["el_l"] = 1.0 + 0.1 * b; p["el_r"] = 1.0 - 0.1 * b
+        p["twist"] = 0.17 * b; p["head_y"] = 0.17 * b; p["lean"] = 0.08
+        p["hip_l"] = 0.2; p["hip_r"] = 0.2; p["knee_l"] = 0.38 + 0.14 * b; p["knee_r"] = 0.38 - 0.14 * b
+        p["bob"] = abs(b) * 0.06 - 0.06
+    elif action == "agitarse":      # en el aire, brazos dando vueltas
+        b = at * 24
+        p["sh_l"] = (b / 1.0) % (2 * PI); p["sh_r"] = (b + 2.6) % (2 * PI); p["shz_l"] = p["shz_r"] = 0.6
+        p["hip_l"] = 0.75 * math.sin(b * 0.9); p["hip_r"] = -0.75 * math.sin(b * 0.9)
+        p["knee_l"] = p["knee_r"] = 0.7; p["lean"] = -0.17; p["head_z"] = 0.14 * math.sin(b * 0.5)
+        p["fly"] = 0.35 + 0.08 * math.sin(at * 5)
+    elif action == "teclear":       # manos en el teclado
+        p["sh_l"] = p["sh_r"] = 0.95; p["el_l"] = 0.75 + _sw(at, 9, 0.12); p["el_r"] = 0.75 + _sw(at + 0.3, 11, 0.12)
+        p["shz_l"] = p["shz_r"] = -0.05; p["lean"] = 0.1; p["head_x"] = 0.12
+    elif action == "brazos_cruzados":
+        p["sh_l"] = p["sh_r"] = 0.95; p["el_l"] = p["el_r"] = 1.95; p["shy_l"] = p["shy_r"] = -0.75
+        p["shz_l"] = p["shz_r"] = -0.08; p["head_x"] = -0.06; p["lean"] = -0.04
     if speaking and action in ("quieto", "hablar", "señalar", "enojado", "pensar"):
         g = math.sin(t * 5.3) * 0.5 + 0.5
         if action in ("quieto", "hablar"):
@@ -1278,7 +1388,7 @@ def build_prop(R, out, p, t, pos, yaw, night):
         rbox(R, out, M @ T(0, 0.02, -0.15), (0.36, 0.04, 0.26), 0.02, "#2b2f36", spec=0.6)
         rbox(R, out, M @ T(0, 0.2, -0.2), (0.08, 0.34, 0.06), 0.02, "#2b2f36", spec=0.6)
         rbox(R, out, M @ T(0, 0.58, -0.17), (1.12, 0.72, 0.07), 0.03, "#1b1e24", spec=0.8, shin=80)
-        rbox(R, out, M @ T(0, 0.6, -0.13), (1.04, 0.65, 0.01), 0.0, "#ffffff", tex=lay, texemis=0.9, spec=0.6)
+        rbox(R, out, M @ T(0, 0.6, -0.13), (1.04, 0.65, 0.01), 0.004, "#ffffff", tex=lay, texemis=0.9, spec=0.6)
         rbox(R, out, M @ T(0, 0.02, 0.22), (0.8, 0.035, 0.26), 0.01, "#30343c", col2="#4a4f58", pat="ajedrez",
              pp=(0.045, 0, 0), spec=0.3)
         rbox(R, out, M @ T(0.58, 0.02, 0.22), (0.12, 0.04, 0.18), 0.04, "#30343c", spec=0.5)

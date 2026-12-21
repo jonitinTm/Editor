@@ -121,6 +121,36 @@ class Overlay:
         im = self.text_img(text, 78, (255, 255, 255), stroke=10)
         img.alpha_composite(im, (int((self.W - im.width) / 2), int(self.H * 0.09)))
 
+    def pop_word(self, img, text, x, y, age, sz=76, fill=(255, 255, 255)):
+        """Palabra pequeña clavada a un punto 3D (p. ej. "oof" sobre alguien que se rompe)."""
+        if age < 0: return
+        im = self.text_img(text, sz, fill, stroke=9)
+        k = 1.0 + 0.45 * math.exp(-age * 14) * math.cos(age * 30)
+        k = max(0.3, min(1.6, k * min(1.0, age * 9)))
+        im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BILINEAR)
+        img.alpha_composite(im, (int(x - im.width / 2), int(y - im.height / 2 - 40 * min(age, 1.5))))
+
+    def whip(self, img, p, sign=1):
+        """Transición en barrido (de claude-animation-skills/stick-figure, MIT): desplaza y emborrona en horizontal."""
+        if p <= 0.001: return img
+        arr = np.asarray(img.convert("RGB"), np.float32)
+        dx = int(sign * p * 0.39 * self.W); blur = p * 0.24 * self.W
+        n = 9; acc = np.zeros_like(arr)
+        for k in range(n):
+            off = int(dx + (k / (n - 1) - 0.5) * blur)
+            acc += np.roll(arr, off, axis=1)
+        return Image.fromarray(np.clip(acc / n, 0, 255).astype(np.uint8)).convert("RGBA")
+
+    def grain(self, img, fi, amt=0.06):
+        if not hasattr(self, "_grains"):
+            rs = np.random.RandomState(3)
+            self._grains = [rs.normal(0, 1, (self.H // 2, self.W // 2)).astype(np.float32) for _ in range(4)]
+        g = self._grains[fi % 4]
+        g = np.repeat(np.repeat(g, 2, 0), 2, 1)[:self.H, :self.W, None]
+        arr = np.asarray(img.convert("RGB"), np.float32)
+        arr = arr + g * 255 * amt * (1 - np.abs(arr / 255 - 0.5) * 1.2)
+        return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+
     def nametag(self, img, text, x, y, sz=46):
         im = self.text_img(text, sz, (255, 255, 255), stroke=7)
         img.alpha_composite(im, (int(x - im.width / 2), int(y - im.height)))
@@ -495,6 +525,14 @@ def main():
             for pi, ps in enumerate(props_state):
                 if ps["p"].get("desde", 0) == L["idx"] and ps["t_start"] is None and "a" in ps["p"]:
                     ps["t_start"] = t
+            rom = spec.get("romper")
+            for rdef in (rom if isinstance(rom, list) else ([rom] if rom else [])):
+                if isinstance(rdef, str): rdef = {"quien": rdef}
+                q_ = rdef.get("quien")
+                if q_ in states:
+                    states[q_]["broken_t"] = t + rdef.get("t", 0.0)
+                    states[q_]["broken_txt"] = rdef.get("texto", "oof")
+                    states[q_]["broken_face"] = rdef.get("cara", "mareado")
             fx_state = {"fx": spec.get("fx"), "t0": t}
             pl = spec.get("particulas")
             for pdef in (pl if isinstance(pl, list) else ([pl] if pl else [])):
@@ -608,6 +646,14 @@ def main():
             expr = st["expr"] or ACTION_FACE.get(st["action"], "normal")
             talk = 1 if (speaking and amp > 0.22 and (fi // 2) % 3 != 2) else 0
             if st.get("hair_color"): ch.s["color_pelo"] = st["hair_color"]
+            if st.get("broken_t") is not None and t >= st["broken_t"]:
+                ab = t - st["broken_t"]
+                if not st.get("_broken_fx"):
+                    st["_broken_fx"] = True
+                    emitters.append(Emitter("polvo", t, [st["x"], 0.6, st["z"]], dur=0.12, n=14, seed=fi))
+                    emitters.append(Emitter("estrellas", t, [st["x"], 1.6, st["z"]], dur=0.15, n=10, seed=fi + 1))
+                ch.build_pieces(R, dyn, st["x"], st["z"], st["yaw"], ab, st.get("broken_face", "mareado"), t)
+                continue
             ch.build(R, dyn, T(0, st.get("y", 0.0), 0) @ root_matrix(st["x"], st["z"], st["yaw"], pose), pose, expr, talk, t)
         # --- cámara
         el = t - cam_t0
@@ -653,6 +699,25 @@ def main():
         if "fundido" in fxl and fxa < 0.5:
             img.alpha_composite(Image.new("RGBA", img.size, (0, 0, 0, int(255 * (1 - fxa / 0.5)))))
         end_left = L["t0"] + L["dur"] - t
+        WT = 0.2
+        tr_out = L["spec"].get("transicion", story.get("transicion") if li + 1 < len(lines) and lines[li + 1]["scene"] != L["scene"] else None)
+        if tr_out == "barrido" and li + 1 < len(lines) and end_left < WT:
+            p_ = (1 - end_left / WT) ** 2
+            img = ov.whip(img, p_, -1)
+        if li > 0:
+            Lp = lines[li - 1]
+            tr_in = Lp["spec"].get("transicion", story.get("transicion") if Lp["scene"] != L["scene"] else None)
+            if tr_in == "barrido" and t - L["t0"] < WT:
+                p_ = 1 - (t - L["t0"]) / WT; p_ = 1 - (1 - p_) ** 2
+                img = ov.whip(img, p_ if p_ > 0 else 0, 1)
+        if story.get("grano"):
+            img = ov.grain(img, fi, 0.022 if story["grano"] is True else float(story["grano"]))
+        for cid, st in states.items():
+            if st.get("broken_t") is not None and t >= st["broken_t"] + 0.1 and st.get("broken_txt"):
+                q = vp @ np.array([st["x"], 2.0, st["z"], 1.0])
+                if q[3] > 0.2:
+                    sx = (q[0] / q[3] * 0.5 + 0.5) * W; sy = (1 - (q[1] / q[3] * 0.5 + 0.5)) * H
+                    ov.pop_word(img, st["broken_txt"], sx, sy, t - st["broken_t"] - 0.1, sz=int(84 * scale_txt))
         if L["spec"].get("fundido_salida") and end_left < 0.5:
             img.alpha_composite(Image.new("RGBA", img.size, (0, 0, 0, int(255 * (1 - end_left / 0.5)))))
         # --- etiquetas de nombre

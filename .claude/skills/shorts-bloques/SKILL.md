@@ -113,15 +113,22 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
   `altura`, `fov`. Si una línea no trae cámara, se mantiene la anterior.
 - **Movimiento de cámara** `mov`: `suave` (por defecto), `acercar`, `alejar`, `orbita`, `subir`, `fijo`.
 - **Acciones**: `quieto`, `caminar`, `correr`, `correr_asustado`, `saludar`, `saltar`, `bailar`, `sorpresa`, `asustado`,
-  `llorar`, `sentado`, `tumbado`, `dormir`, `caer`, `señalar`, `enojado`, `reir`, `pensar`, `celebrar`, `leer`, `temblar`.
+  `llorar`, `sentado`, `tumbado`, `dormir`, `caer`, `señalar`, `enojado`, `reir`, `pensar`, `celebrar`, `leer`, `temblar`,
+  `encogerse` (¿y yo qué?), `panico` (brazos arriba), `agitarse` (en el aire), `teclear`, `brazos_cruzados`.
   Con `"a": [x,z]` el personaje camina/corre hasta ahí y luego hace `despues`.
 - **Caras**: `normal`, `feliz`, `risa`, `shock`, `miedo`, `triste`, `llorar`, `enojado`, `sospecha`, `presumido`,
-  `amor`, `muerto`, `dormido`, `pensativo`, `nervioso` (+ alias como `cansado`, `sorprendido`, `furioso`…).
+  `amor`, `muerto`, `dormido`, `pensativo`, `nervioso`, `de_lado` (mirada de reojo), `incomodo` (sonrisa forzada),
+  `mareado` (ojos en X y lengua), `mueca` (+ alias como `cansado`, `sorprendido`, `furioso`…).
   La boca se sincroniza sola con la voz del personaje que habla.
 - **Poderes** (en `hacer` o en `actores`): `aura` (color o null), `brillo` (pelo brillante 0–1), `color_pelo`
   (transformación), cara `poder` (ojos que brillan), cara `malvado`; acciones `poder`, `flotar`, `lanzar`,
   `lanzar_flotando`, `comer`; `rayo` en la línea dispara un haz de energía entre dos personajes.
 - **Objetos en la mano**: `fruta` (+ `color_objeto`), `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`.
+- **Romperse en bloques** (el que pierde): `"romper": {"quien": "jonathan", "t": 0.25, "texto": "oof"}` en la línea.
+  El personaje salta en 6 piezas (cabeza, torso, brazos, piernas) que caen, rebotan y se quedan meciéndose,
+  con la cabeza mareada y la palabra flotando encima. Gira al personaje hacia la cámara (`mira`) para ver su cara.
+- **Transiciones**: `"transicion": "barrido"` en una línea hace un barrido horizontal con desenfoque al pasar a la
+  siguiente; a nivel de guion se aplica en cada cambio de escena. `"grano": true` añade grano de película suave.
 - **fx**: `zoom` (golpe de zoom), `temblor`, `flash`, `rojo`, `bn` (blanco y negro, para recuerdos), `fundido`.
 - **sfx**: `boom`, `whoosh`, `pop`, `ding`, `golpe`, `sirena`, `error`, `dinero`, `grillos`, `latido`, `suspenso`,
   `campana`, `toc`, `risa`, `fallo`, `exito` (lista o `{"nombre": "boom", "t": 0.5, "vol": 0.7}`).
@@ -167,6 +174,11 @@ Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excus
 - Historia/parodias: personajes con `corona`, `casco`, `traje`; lugares `calle`/`parque`; narra con humor y datos reales.
 - Revisa siempre los fotogramas del borrador antes del render final.
 
+## Créditos
+El efecto de romperse en bloques, las caras `de_lado`/`incomodo`/`mareado`/`mueca`, las poses `encogerse`/`panico`/`agitarse`
+y la transición en barrido están adaptados de [claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills)
+(Artem Novitckii, licencia MIT), reescritos para este motor.
+
 ## Archivos
 - `scripts/render_short.py` — guion → vídeo (cámara, línea de tiempo, subtítulos, mezcla de audio)
 - `scripts/engine.py` — motor 3D (mallas, sombras, cielo, iluminación)
@@ -175,5 +187,6 @@ Obsesión (se rompe a sí misma), Locura/Talento (atajo caótico), Pereza, Excus
 - `scripts/audio.py` — voces Piper, música sintetizada y efectos
 - `scripts/panels.py` — formato paneles (motivación)
 - `ejemplos/` — guiones de ejemplo: `leer_es_ilegal.json` (historia), `fruta_ancestral.json` (poderes/anime),
-  `motivacion_puerta.json` (paneles)
+  `motivacion_puerta.json` (paneles), `no_hagas_push.json` y `por_que_no_push.json` (explicador con razones,
+  transiciones en barrido y personaje que se rompe en bloques)
 - `fuentes/` — Lilita One (licencia OFL)

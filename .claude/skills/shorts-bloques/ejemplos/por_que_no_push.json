@@ -1,0 +1,446 @@
+{
+ "titulo": "¿Por qué Jonathan NO puede hacer push?",
+ "musica": "comedia",
+ "volumen_musica": 0.26,
+ "transicion": "barrido",
+ "grano": true,
+ "personajes": {
+  "jonathan": {
+   "nombre": "Jonathan",
+   "pelo": "corto",
+   "color_pelo": "#3b2414",
+   "piel": "clara",
+   "camisa": "sudadera",
+   "color_camisa": "#2f6fd6",
+   "pantalon": "#2b2f3a",
+   "zapatos": "#f2f2f2",
+   "accesorios": [
+    "lentes"
+   ],
+   "voz": {
+    "voz": "em_alex:0.5+em_santa:0.5",
+    "velocidad": 1.28,
+    "tono": 1.06
+   }
+  },
+  "alejandro": {
+   "nombre": "Alejandro",
+   "pelo": "despeinado",
+   "color_pelo": "#141414",
+   "piel": "media",
+   "camisa": "camiseta",
+   "color_camisa": "#e8402f",
+   "pantalon": "#3b4d6b",
+   "zapatos": "#222222",
+   "voz": {
+    "voz": "em_santa",
+    "velocidad": 1.28,
+    "tono": 0.95
+   }
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "habitacion",
+   "hora": "tarde",
+   "actores": {
+    "jonathan": {
+     "pos": [
+      -1.2,
+      -1.45
+     ],
+     "mira": "alejandro",
+     "accion": "quieto",
+     "cara": "incomodo"
+    },
+    "alejandro": {
+     "pos": [
+      0.7,
+      -0.6
+     ],
+     "mira": "jonathan",
+     "accion": "brazos_cruzados",
+     "cara": "sospecha"
+    }
+   },
+   "props": [
+    {
+     "tipo": "mesa",
+     "pos": [
+      -1.2,
+      -2.45
+     ]
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "texto": "$ git commit -m \"arreglado\"\n$ git push origin main_"
+    }
+   ],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "¿Por qué Jonathan **no puede** hacer push?",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "mov": "acercar"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "jonathan",
+     "texto": "Venga, Alejandro. ¡Es **un push** de nada!",
+     "camara": {
+      "plano": "dos",
+      "de": "alejandro",
+      "a": "jonathan"
+     },
+     "hacer": {
+      "jonathan": {
+       "accion": "encogerse"
+      }
+     },
+     "cara": {
+      "jonathan": "feliz"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "escuela",
+   "hora": "dia",
+   "pizarra": "REGLA 1:\nNO PUSH\nEN VIERNES",
+   "actores": {
+    "alejandro": {
+     "pos": [
+      -2.0,
+      -4.0
+     ],
+     "mira": 25,
+     "accion": "señalar",
+     "cara": "sospecha"
+    }
+   },
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Razón número uno: **es viernes.**",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.6,
+       2.7,
+       6.2
+      ],
+      "mira": [
+       -0.5,
+       2.0,
+       -4.8
+      ]
+     },
+     "sfx": "campana"
+    },
+    {
+     "quien": "alejandro",
+     "texto": "Si algo se rompe, ##nadie## lo arregla hasta el lunes.",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro"
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "quieto"
+      }
+     },
+     "cara": {
+      "alejandro": "enojado"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "habitacion",
+   "hora": "tarde",
+   "actores": {
+    "jonathan": {
+     "pos": [
+      -1.2,
+      -1.45
+     ],
+     "mira": 180,
+     "accion": "teclear",
+     "cara": "nervioso"
+    },
+    "alejandro": {
+     "pos": [
+      0.7,
+      -0.6
+     ],
+     "mira": "jonathan",
+     "accion": "brazos_cruzados",
+     "cara": "sospecha"
+    }
+   },
+   "props": [
+    {
+     "tipo": "mesa",
+     "pos": [
+      -1.2,
+      -2.45
+     ]
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "hasta": 3,
+     "fondo": "#1a0f0f",
+     "texto": "$ npm test\n!✗ 347 tests fallando\n!✗ 12 sin terminar\n✓ 1 pasa (por suerte)"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 3,
+     "hasta": 4,
+     "texto": "$ git push origin main\n!remote: rechazado\n!main está PROTEGIDA\n!necesita 1 aprobación"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 4,
+     "hasta": 6,
+     "texto": "$ git push --force_"
+    },
+    {
+     "tipo": "computadora",
+     "pos": [
+      -1.2,
+      -2.45
+     ],
+     "altura": 0.82,
+     "aparece": 6,
+     "fondo": "#3a0000",
+     "texto": "!FATAL: todo roto\n!FATAL: todo roto\n!FATAL: todo roto\n!:("
+    }
+   ],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Razón dos: ##347 tests## en rojo.",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.15,
+       1.8,
+       -1.95
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "sfx": "error"
+    },
+    {
+     "quien": "jonathan",
+     "texto": "Eso son... advertencias.",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "angulo": 25
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": "alejandro",
+       "accion": "encogerse"
+      }
+     },
+     "cara": {
+      "jonathan": "incomodo"
+     }
+    },
+    {
+     "quien": "alejandro",
+     "texto": "Son **errores**, Jonathan.",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro",
+      "angulo": 40,
+      "dist": 1.15
+     },
+     "cara": {
+      "alejandro": "de_lado"
+     },
+     "transicion": "barrido"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Razón tres: main está **protegida.** Y Alejandro no aprueba.",
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       0.15,
+       1.8,
+       -1.95
+      ],
+      "mira": [
+       -1.2,
+       1.4,
+       -2.6
+      ]
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": 180,
+       "accion": "teclear"
+      }
+     },
+     "sfx": "fallo"
+    },
+    {
+     "quien": "jonathan",
+     "texto": "Pues... ##push --force.##",
+     "camara": {
+      "plano": "cara",
+      "de": "jonathan",
+      "angulo": -25,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": "alejandro",
+       "accion": "quieto"
+      }
+     },
+     "cara": {
+      "jonathan": "malvado"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "alejandro",
+     "texto": "##¡¡NOOO!!##",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro",
+      "angulo": 35,
+      "dist": 1.45
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "panico"
+      }
+     },
+     "cara": {
+      "alejandro": "miedo"
+     },
+     "fx": [
+      "zoom",
+      "temblor"
+     ]
+    },
+    {
+     "quien": "narrador",
+     "texto": "**Boom.**",
+     "duracion": 2.4,
+     "camara": {
+      "plano": "fija",
+      "pos": [
+       -4.3,
+       2.6,
+       2.5
+      ],
+      "mira": [
+       -1.1,
+       0.7,
+       -1.5
+      ]
+     },
+     "hacer": {
+      "jonathan": {
+       "mira": -40
+      }
+     },
+     "romper": {
+      "quien": "jonathan",
+      "t": 0.25,
+      "texto": "oof"
+     },
+     "fx": [
+      "flash",
+      "temblor"
+     ],
+     "sfx": [
+      "boom",
+      {
+       "nombre": "pop",
+       "t": 0.25
+      }
+     ],
+     "particulas": [
+      {
+       "tipo": "explosion",
+       "en": [
+        -1.2,
+        1.5,
+        -2.5
+       ]
+      },
+      {
+       "tipo": "humo",
+       "en": [
+        -1.2,
+        1.7,
+        -2.6
+       ],
+       "duracion": 2.0
+      }
+     ],
+     "musica": "parar"
+    },
+    {
+     "quien": "alejandro",
+     "texto": "Por eso, Jonathan. **Por eso.**",
+     "camara": {
+      "plano": "cara",
+      "de": "alejandro",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "alejandro": {
+       "accion": "encogerse",
+       "mira": 15
+      }
+     },
+     "cara": {
+      "alejandro": "de_lado"
+     },
+     "sfx": {
+      "nombre": "risa",
+      "t": 0.9,
+      "vol": 0.45
+     },
+     "fundido_salida": true
+    }
+   ]
+  }
+ ]
+}
