@@ -457,9 +457,9 @@ def main():
              (57, "contra", "B", -5), (59, "cerca", "A", 0), (61, "split", None, 0), (63.5, "final", None, 0)]
     def plano(t):
         bt = (t - B0) / P
-        i = max(k for k, s in enumerate(SHOTS) if s[0] <= bt)
+        i = max((k for k, s in enumerate(SHOTS) if s[0] <= bt), default=0)
         b0 = SHOTS[i][0]; b1 = SHOTS[i + 1][0] if i + 1 < len(SHOTS) else (total - B0) / P + 0.01
-        return i, SHOTS[i], min(1.0, (bt - b0) / (b1 - b0)), beat(b0)
+        return i, SHOTS[i], max(0.0, min(1.0, (bt - b0) / (b1 - b0))), beat(b0)
 
     def pos(nm, t):
         x, y, _, _ = (estado_A if nm == "A" else estado_B)(t)
