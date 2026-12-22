@@ -518,10 +518,23 @@ CATALOGO = {
                "piramide_cajas", "pozo", "molino", "tienda_puesto", "coche", "hoguera", "maceta"],
     "naturaleza_cielo": ["seta", "flor", "nube_lluvia", "sol", "cohete"],
 }
+CATALOGO["esculpidos"] = ["moai", "moai_sombrero", "pato_goma", "pollo_goma", "gnomo", "flamenco", "retrete", "banera",
+                          "platano", "pina", "sandia", "donut", "hamburguesa", "huevo_frito", "helado", "calabaza",
+                          "cono_trafico", "semaforo", "extintor", "tostadora", "tele_antigua", "sofa", "nevera", "piano",
+                          "guitarra", "maleta", "pesa_tonelada", "pesa_rusa", "cerebro", "fajo_billetes", "lingotes",
+                          "bolsa_dinero", "cactus"]
+CATALOGO["esculpidos2"] = ["moai_cabeza", "caca", "gafas_sol", "sombrero_copa", "bomba", "tarta", "espada", "espada_piedra",
+                           "escudo", "tortuga", "caracol", "conejo", "dado", "rey_ajedrez", "roca_sisifo",
+                           "muro_ladrillos", "brote", "ancla", "antorcha", "microfono", "zapatilla", "yunque_toon",
+                           "megafono", "calavera", "reloj_pared"]
 TODOS = [n for v in CATALOGO.values() for n in v]
 _CACHE = {}
 
 def piezas(nombre):
+    import esculturas
+    if nombre in esculturas.MODELOS:
+        if nombre not in _CACHE: _CACHE[nombre] = esculturas.piezas(nombre)
+        return _CACHE[nombre]
     if nombre not in _CACHE:
         _CACHE[nombre] = {k: (np.asarray(m, "f4"), c, o) for k, (m, c, o) in globals()[nombre]().items()}
     return _CACHE[nombre]

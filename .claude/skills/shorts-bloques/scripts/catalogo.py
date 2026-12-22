@@ -15,9 +15,9 @@ from reel_ritmo import _font
 
 def main():
     tipo, salida = sys.argv[1], sys.argv[2]
-    if tipo == "props":
+    if tipo == "props" or tipo.startswith("esculpidos"):
         import props as P
-        nombres = P.TODOS
+        nombres = P.CATALOGO[tipo] if tipo.startswith("esculpidos") else P.TODOS
         def poner(R, out, n, M): P.poner_obj(R, out, n, M)
         def med(n): a, b = P.medidas(n); return b - a, (a + b) / 2
     else:

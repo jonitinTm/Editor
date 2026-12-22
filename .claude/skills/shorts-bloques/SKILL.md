@@ -255,6 +255,17 @@ tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe a
   rocas con musgo/nieve, plantas, trigo, maíz, nenúfar...). `modelos_ext.poner(R, out, "Willow_Autumn_2", M)`.
 - Poly Haven: `catalogo.py polyhaven` muestra los ids probados (rocas escaneadas, faroles, cubos, cajas, barriles,
   escalera, herramientas, mesas, farola, boca de incendios...); se descargan solos al usarlos.
+- `esculturas.py`: 58 objetos esculpidos con SDF + marching cubes (formas suaves y detalladas, con materiales con
+  nombre). Reales y con gracia: moái (de cuerpo, con sombrero y solo la cabeza), pato y pollo de goma, gnomo, flamenco,
+  retrete, bañera, caca con ojos, gafas de sol, sombrero de copa, bomba, calavera; comida (plátano, piña, sandía, donut,
+  hamburguesa, huevo frito, helado, tarta, calabaza); casa (tostadora, tele antigua, sofá, nevera, piano, reloj de pared,
+  extintor, semáforo, cono de tráfico); metáforas para historias de superación (tortuga, conejo, caracol, brote, roca de
+  Sísifo, muro de ladrillos, espada en la piedra, escudo, ancla, antorcha, rey de ajedrez, dado, cerebro, pesa de una
+  tonelada, pesa rusa, yunque, zapatilla, micrófono, megáfono) y dinero (fajo, lingotes, bolsa).
+  Se usan igual: `poner_obj(R, out, "moai", T(x, 0, z) @ S(2, 2, 2))`. La primera vez cada uno tarda unos segundos en
+  generarse y se guarda en `~/.cache/shorts-bloques/sdf`. Requiere `pip install scikit-image`.
+  Para crear uno nuevo: función con `Escultura(lo, hi)`, `.mat(nombre, color)`, y `U` (unir), `D` (restar), `I`
+  (intersecar), `P` (pintar), `X` (relieve) sobre primitivas `esf, eli, caja, cap, cono_r, cil, toro, cadena`.
 - `python3 scripts/catalogo.py props|quaternius|polyhaven salida.jpg [ids...]` regenera las hojas de contacto.
 
 ### Reel con varios personajes: «la escalada» (`scripts/reel_escalada.py`)
@@ -307,6 +318,7 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
 - `scripts/modelos.py`, `scripts/modelos_ext.py` — modelos 3D (procedurales, Quaternius y Poly Haven)
 - `modelos/quaternius/` — pack de naturaleza CC0 de Quaternius (150 modelos)
+- `scripts/esculturas.py` — 58 objetos esculpidos (SDF): moái, pato de goma, comida, metáforas...
 - `scripts/props.py` — 66 objetos procedurales propios; `scripts/catalogo.py` — hojas de contacto
 - `scripts/estudio.py` — estudio de escultor: mallas procedurales (bustos, rocas, torneados) y escenario
 - `fuentes/` — Lilita One y Poppins Bold (licencia OFL; Poppins viene de la skill stick-figure)
