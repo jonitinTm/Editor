@@ -1,0 +1,122 @@
+{
+ "musica": "/root/.claude/uploads/53decc49-8293-5010-8e04-13e0bb8533ff/b6312bdd-YTSave.to_YouTube_Media_xqe0-uYHqnM_X-COOL-Instrumental-Ultra-Slowed_008_256k.m4a",
+ "musica_desde": 0.0,
+ "volumen_musica": 0.95,
+ "fundido": 1.8,
+ "periodo": 0.53281,
+ "primer_pulso": 0.512,
+ "caida": 15,
+ "duracion": 36.5,
+ "titulo": "La escalada",
+ "frases": [
+  {
+   "b": 1,
+   "texto": "todos querían",
+   "hasta": 4
+  },
+  {
+   "b": 4,
+   "texto": "llegar a la cima",
+   "resaltar": [
+    "cima"
+   ],
+   "hasta": 8
+  },
+  {
+   "b": 15,
+   "texto": "¡a subir!",
+   "tam": 120,
+   "resaltar": [
+    "subir!"
+   ],
+   "hasta": 17,
+   "y": 0.5
+  },
+  {
+   "b": 23,
+   "texto": "uno se distrajo",
+   "hasta": 27
+  },
+  {
+   "b": 29,
+   "texto": "otro tuvo miedo",
+   "resaltar": [
+    "miedo"
+   ],
+   "hasta": 33
+  },
+  {
+   "b": 33,
+   "texto": "otro se comparó",
+   "hasta": 37
+  },
+  {
+   "b": 37,
+   "texto": "otro fue tan rápido",
+   "hasta": 39
+  },
+  {
+   "b": 39,
+   "texto": "que se cayó",
+   "resaltar": [
+    "cayó"
+   ],
+   "hasta": 43
+  },
+  {
+   "b": 43,
+   "texto": "solo uno siguió",
+   "resaltar": [
+    "siguió"
+   ],
+   "hasta": 47
+  },
+  {
+   "b": 47,
+   "texto": "paso a paso",
+   "hasta": 51
+  },
+  {
+   "b": 51,
+   "texto": "sin mirar atrás",
+   "resaltar": [
+    "sin"
+   ],
+   "hasta": 55
+  },
+  {
+   "b": 55,
+   "texto": "¡LA CIMA!",
+   "tam": 130,
+   "resaltar": [
+    "cima!"
+   ],
+   "hasta": 57.5,
+   "y": 0.42
+  },
+  {
+   "b": 57.5,
+   "texto": "no gana el más rápido",
+   "hasta": 59
+  },
+  {
+   "b": 61.5,
+   "texto": "gana el que no para",
+   "resaltar": [
+    "no",
+    "para"
+   ],
+   "hasta": 64,
+   "y": 0.6
+  },
+  {
+   "b": 64,
+   "texto": "sigue subiendo",
+   "tam": 110,
+   "resaltar": [
+    "subiendo"
+   ],
+   "y": 0.6
+  }
+ ]
+}

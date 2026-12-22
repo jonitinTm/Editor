@@ -221,7 +221,7 @@ def chispas_aura(img, vp, x, y, col, k, t, seed):
             c = tuple(min(255, int(v * 0.5 + 128)) for v in col) + (int(230 * (1 - u)),)
             d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=c)
 
-def nubes(img, vp, lista, t):
+def nubes(img, vp, lista, t, col=(214, 182, 140), ink=(110, 78, 52)):
     """Nubes de polvo de dibujo animado (círculos con contorno) que se hinchan y se van."""
     W, H = img.size; foc = H / 2 / math.tan(math.radians(40) / 2)
     lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay); hay = False
@@ -236,7 +236,7 @@ def nubes(img, vp, lista, t):
             if not q: continue
             r = (0.12 + 0.22 * k ** 0.5) * size * rng.uniform(0.7, 1.2) * foc / q[2] * (1 - k ** 3)
             al = int(235 * (1 - k ** 2))
-            d.ellipse([q[0] - r - 3, q[1] - r - 3, q[0] + r + 3, q[1] + r + 3], fill=(110, 78, 52, al))
+            d.ellipse([q[0] - r - 3, q[1] - r - 3, q[0] + r + 3, q[1] + r + 3], fill=tuple(ink) + (al,))
         rng = random.Random(seed)
         for i in range(n):
             ang = rng.uniform(PI * 0.6, PI * 2.4); sp = rng.uniform(0.4, 1.0) * size
@@ -245,7 +245,7 @@ def nubes(img, vp, lista, t):
             if not q: continue
             r = (0.12 + 0.22 * k ** 0.5) * size * rng.uniform(0.7, 1.2) * foc / q[2] * (1 - k ** 3)
             al = int(235 * (1 - k ** 2))
-            d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(214, 182, 140, al))
+            d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=tuple(col) + (al,))
     if hay: img.alpha_composite(lay)
 
 def gotas(img, vp, head, t, t0, t1, seed):

@@ -230,6 +230,18 @@ tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe a
 - Zona segura: rótulos al 10 % de alto, frases al 70 % (nada en el 20 % de abajo ni pegado a la derecha).
 - Sin efectos de sonido por defecto: la gracia es la canción (`"efectos_sonido": true` para activarlos).
 
+### Reel con varios personajes: «la escalada» (`scripts/reel_escalada.py`)
+Cinco palitos de colores escalan una pared de montaña al pulso. Cada uno abandona por un motivo que se ve
+(el distraído con el móvil, el miedoso que mira abajo y baja, el que se compara y se sienta, el impaciente que se
+cae y queda mareado); el constante sube un paso por pulso y llega a la cima en el clímax (bandera, amanecer, aura
+dorada). El aura es la motivación: se apaga al rendirse. Mismo formato que los mineros, más un mosaico 2x2 con los
+cuatro que se rindieron y un altímetro con un punto por personaje.
+```
+python3 scripts/reel_escalada.py ejemplos/reel_escalada.json salida.mp4 [--rapido] [--fotos carpeta]
+```
+Para más personajes: cada uno con su color, su carril, su nombre y un motivo visual distinto; que el rótulo
+aparezca en cada primer plano y que el espectador vea a todos juntos al final.
+
 ## Gráficos
 
 - Iluminación: sol con halo, sombras suaves (PCF), oclusión ambiental (SSAO), luz de relleno de cámara, rim light, niebla y bloom.
@@ -264,6 +276,7 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
   `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
   `reel_palitos.json` (el mismo reel con palitos 2D)
+- `scripts/reel_escalada.py` — reel de cinco escaladores (varios personajes, mosaico, altímetro)
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
 - `scripts/estudio.py` — estudio de escultor: mallas procedurales (bustos, rocas, torneados) y escenario
 - `fuentes/` — Lilita One y Poppins Bold (licencia OFL; Poppins viene de la skill stick-figure)
