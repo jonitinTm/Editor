@@ -358,7 +358,7 @@ def main():
             if 0 <= t - te < 0.5:
                 q = _pr(vp, (0.0, 1.9, 0.6), W, H)
                 if q: onda(img, q[:2], t - te, sc); onda(img, q[:2], t - te - 0.1, sc * 0.7)
-        if t >= t_fin and t - t_fin < 0.2:
+        if t >= t_fin and t - t_fin < 0.15:
             q = _pr(vp, (0.0, 2.4, 0.6), W, H)
             if q: burst(img, q[:2], t - t_fin, sc * 2.6, seed=4)
         return img

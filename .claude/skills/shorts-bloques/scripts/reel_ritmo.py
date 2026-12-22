@@ -977,6 +977,7 @@ def camera_at(shots, t, ax, blocks):
 def burst(img, pt, a, s, seed=0):
     rng = random.Random(seed)
     k = a / 0.16
+    if k < 0 or k >= 1: return
     lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
     x, y = pt
     r0 = 40 * s + 180 * s * k; al = int(255 * (1 - k) ** 1.3)
