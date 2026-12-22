@@ -286,6 +286,31 @@ def medidor(img, sc, fA, fB, t, colA, colB):
         d.ellipse([x + dx * 14 * sc - rr, yy - rr, x + dx * 14 * sc + rr, yy + rr], fill=tuple(cf) + (255,), outline=tuple(ci) + (255,),
                   width=max(2, int(4 * sc)))
 
+
+def glitch(img, k, seed):
+    """Separación RGB y franjas desplazadas."""
+    rng = random.Random(seed); W, H = img.size
+    r, g_, b, a = img.split(); o = int(18 * k * W / 1080) + 1
+    img = Image.merge("RGBA", (r.transform(img.size, Image.AFFINE, (1, 0, o, 0, 1, 0)), g_,
+                               b.transform(img.size, Image.AFFINE, (1, 0, -o, 0, 1, 0)), a))
+    for _ in range(int(6 * k)):
+        y = rng.randrange(0, H - 40); h = rng.randrange(10, int(60 * W / 1080) + 11); dx = rng.randint(-60, 60) * W // 1080
+        strip = img.crop((0, y, W, y + h)); img.paste(strip, (dx, y))
+    return img
+
+def transicion(img, tipo, a, ov):
+    if tipo == "whip": return ov.whip(img, (1 - a / 0.12) ** 2, 1) if a < 0.12 else img
+    if tipo == "zoom":
+        k = 1 + 0.35 * (1 - a / 0.16) ** 2; W, H = img.size
+        big = img.resize((int(W * k), int(H * k)), Image.BILINEAR)
+        img2 = big.crop(((big.width - W) // 2, (big.height - H) // 2, (big.width - W) // 2 + W, (big.height - H) // 2 + H))
+        return Image.blend(img2.filter(ImageFilter.GaussianBlur(10 * (1 - a / 0.16))), img2, a / 0.16)
+    if tipo == "glitch": return glitch(img, 1 - a / 0.16, int(a * 1000)) if a < 0.12 else img
+    if tipo == "flash":
+        img = img.copy(); img.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, int(220 * max(0.0, 1 - a / 0.12)))))
+        return img
+    return img
+
 # ----------------------------------------------------------------- poses
 def pose_cansado(t):
     br = math.sin(t * 7) * 0.05
@@ -327,15 +352,13 @@ def pose_caer(a):
 # ----------------------------------------------------------------- audio
 def build_audio(g, hitsA, hitsB, t_rompe, t_suelta, total, tmp):
     n = int((total + 1.0) * A.SR); fx = np.zeros(n)
-    for i, h in enumerate(hitsA):
-        A._place(fx, sfx_piedra(False, i) * 0.45, h)
-    for i, h in enumerate(hitsB):
-        A._place(fx, sfx_piedra(i % 4 == 0, 100 + i) * 0.85, h)
-        A._place(fx, A.sfx("whoosh")[: int(A.SR * 0.3)] * 0.12, h - 0.26)
-    A._place(fx, sfx_piedra(True, 999) * 1.2, t_rompe)
-    A._place(fx, A.sfx("exito") * 0.4, t_rompe + 0.15)
-    A._place(fx, A.sfx("ding") * 0.3, t_rompe + 0.6)
-    A._place(fx, A.sfx("toc")[: int(A.SR * 0.12)] * 0.5, t_suelta + 0.3)
+    if g.get("efectos_sonido", False):              # por defecto, solo la canción
+        for i, h in enumerate(hitsA):
+            A._place(fx, sfx_piedra(False, i) * 0.45, h)
+        for i, h in enumerate(hitsB):
+            A._place(fx, sfx_piedra(i % 4 == 0, 100 + i) * 0.85, h)
+        A._place(fx, sfx_piedra(True, 999) * 1.2, t_rompe)
+        A._place(fx, A.sfx("exito") * 0.4, t_rompe + 0.15)
     fx_path = os.path.join(tmp, "sfx.wav"); A.write_wav(fx_path, fx * float(g.get("volumen_efectos", 0.8)))
     out = os.path.join(tmp, "mezcla.wav")
     mus = g.get("musica")
@@ -422,35 +445,72 @@ def main():
                                                  bob=-0.3 * k, lean=0.3 * k, sh_r=1.0, sh_l=0.8)
         return SB - 0.25, CY0, PI / 2 - 0.6 * ss(0, 0.6, b), pose_victoria(b - 0.35)
 
-    # --- cámara
+    # --- cámara: lista de planos al pulso (un corte cada 1-2 compases en la parte fuerte)
     FOV = 40.0
-    def camara(t):
-        b = (t - B0) / P
-        tx, ty, d = 0.0, 0.0, 12.0
-        if b < 13:
-            k = ss(0.5, 12.5, b)
-            tx = lerp(-0.6, 0.1, k); ty = lerp(CY0 + 1.0, 0.8, k); d = lerp(6.2, 11.5, k)
-        elif b < D:
-            tx, ty, d = 0.1, 0.8, 11.5
-        elif b < D + 24:
-            a_, b_ = dA(t), dB(t)
-            ty = -(a_ + b_) / 2 + 0.9; d = max(12.0, (abs(a_ - b_) + 4.2) / (2 * math.tan(math.radians(FOV / 2))))
-            tx = 0.1
-        elif b < D + 28:
-            k = ss(D + 24, D + 24.6, b)
-            tx, ty, d = -0.9, lerp(-dA(t) - 0.2, -9.9, k), lerp(9.0, 8.4, k)
-        elif b < D + 32:
+    SHOTS = [(0, "diamantes", None, 0), (3, "subida", None, 0), (9, "ancho", None, 0), (11, "cerca", "A", 0),
+             (13, "cerca", "B", 0), (15, "pico", "A", 7), (17, "ancho", None, 0), (19, "contra", "A", 0),
+             (21, "split", None, 0), (23, "cerca", "B", -5), (25, "picado", None, 0), (27, "cerca", "A", 7),
+             (29, "diamantes", "A", 0), (31, "ancho", None, 0), (33, "cerca", "A", -4), (35, "split", None, 0),
+             (37, "contra", "B", 0), (39, "cerca", "A", 0), (41, "cm40", None, 0), (43, "trepa", None, 0),
+             (45, "diamantes", "A", 0), (47, "contra", "B", 6), (49, "ancho", None, 0), (51, "pico", "B", 8),
+             (52, "cerca", "B", -7), (53, "pico", "B", -8), (54, "cerca", "B", 4), (55, "caida", None, 0),
+             (57, "contra", "B", -5), (59, "cerca", "A", 0), (61, "split", None, 0), (63.5, "final", None, 0)]
+    def plano(t):
+        bt = (t - B0) / P
+        i = max(k for k, s in enumerate(SHOTS) if s[0] <= bt)
+        b0 = SHOTS[i][0]; b1 = SHOTS[i + 1][0] if i + 1 < len(SHOTS) else (total - B0) / P + 0.01
+        return i, SHOTS[i], min(1.0, (bt - b0) / (b1 - b0)), beat(b0)
+
+    def pos(nm, t):
+        x, y, _, _ = (estado_A if nm == "A" else estado_B)(t)
+        return x, y
+
+    def grupo(t):
+        a_, b_ = dA(t), dB(t)
+        ty = -(a_ + b_) / 2 + 0.9
+        d = max(12.0, (abs(a_ - b_) + 4.2) / (2 * math.tan(math.radians(FOV / 2))))
+        return 0.1, ty, d
+
+    def camara(t, kind, subj, u, idx):
+        side = 1 if idx % 2 else -1
+        ue = ss(0, 1, u)
+        if kind in ("cerca", "contra", "pico", "split_sub"):
+            x, y = pos(subj, t)
+            if kind == "cerca":
+                tgt = np.array([x + 0.35, y + 1.05, 0]); eye = tgt + np.array([side * 1.3, 0.35, lerp(5.6, 4.7, ue)])
+            elif kind == "contra":
+                tgt = np.array([x + 0.3, y + 1.3, 0]); eye = tgt + np.array([side * 0.9, -1.6, lerp(4.9, 4.3, ue)])
+            elif kind == "pico":
+                tgt = np.array([x + 0.5, y + 0.95, 0]); eye = tgt + np.array([-1.1, 0.45, lerp(5.8, 5.1, ue)])
+            else:
+                tgt = np.array([x + 0.35, y + 0.95, 0]); eye = tgt + np.array([side * 0.8, 0.3, lerp(7.0, 6.4, ue)])
+            return eye, tgt, FOV
+        if kind == "diamantes":
+            cx = SA + 0.4 if subj == "A" else lerp(-2.6, -1.4, ue)
+            cy = -10.4 if subj == "A" else CY0 + 1.0
+            tgt = np.array([cx, cy, 0]); eye = tgt + np.array([0.8 - 1.2 * ue, 0.5, lerp(6.4, 5.4, ue)])
+            return eye, tgt, FOV
+        if kind == "subida":
+            tgt = np.array([lerp(-0.6, 0.1, ue), lerp(CY0 + 1.0, 0.8, ue), 0]); d = lerp(6.4, 11.5, ue)
+            return tgt + np.array([0, 0.12 * d, d]), tgt, FOV
+        if kind in ("ancho", "picado"):
+            tx, ty, d = grupo(t); d *= lerp(1.04, 0.96, ue)
+            tgt = np.array([tx, ty, 0])
+            return tgt + (np.array([0, 0.12 * d, d]) if kind == "ancho" else np.array([0, 0.55 * d, 0.85 * d])), tgt, FOV
+        if kind == "cm40":
+            tgt = np.array([-0.9, -9.9, 0]); d = lerp(9.0, 8.0, ue)
+            return tgt + np.array([0.6 - 1.2 * ue, 0.12 * d, d]), tgt, FOV
+        if kind == "trepa":
             ya = estado_A(t)[1]
-            tx, ty, d = -1.0, max(-10.4, min(0.8, ya + 0.9)), 8.5
-        elif b < D + 40:
-            ty = -dB(t) - 0.6; tx = 0.2; d = 11.0
-        else:
-            a = t - t_rompe
-            k = ss(1.3, 3.8, a)
-            tx = lerp(0.6, 0.0, k); ty = lerp(lerp(-10.6, -11.0, ss(0, 0.6, a)), -5.7, k); d = lerp(9.5, 22.5, k)
-        tgt = np.array([tx, ty, 0.0])
-        eye = tgt + np.array([0.0, 0.12 * d, d])
-        return eye, tgt, FOV
+            tgt = np.array([-1.0, max(-10.4, min(0.8, ya + 0.9)), 0])
+            return tgt + np.array([0, 1.0, 8.5]), tgt, FOV
+        if kind == "caida":
+            tgt = np.array([SB, lerp(-10.4, -11.3, ue), 0])
+            return tgt + np.array([1.2, -1.2, 6.8]), tgt, FOV
+        # final: se aleja para enseñar a los dos
+        k = ss(0, 0.75, u)
+        tgt = np.array([lerp(0.6, 0.0, k), lerp(-11.0, -5.7, k), 0]); d = lerp(9.5, 22.5, k)
+        return tgt + np.array([0, 0.12 * d, d]), tgt, FOV
 
     # --- terrones y partículas
     rng = random.Random(7)
@@ -494,50 +554,23 @@ def main():
                            "-crf", "18" if not args.rapido else "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                            "-shortest", "-movflags", "+faststart", args.salida], stdin=subprocess.PIPE)
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
-    cortes = [beat(D), beat(D + 24), beat(D + 32)]
     t0w = time.time()
-    for fi in range(nframes):
-        t = t_a + fi / fps
+    def vista(t, dyn, eye, tgt, fov, kind, foco=None):
+        """Renderiza una vista con todos los efectos pegados al mundo (aura, polvo, estallidos...)."""
         da, db, rt = dA(t), dB(t), roto(t)
-        dyn = defaultdict(list)
-        build_tierra(R, dyn, da, db, rt)
-        # montones de tierra junto a cada pozo (crecen con lo cavado)
-        for x, d_ in ((SA - HW - 1.1, da), (SB + HW + 1.1, db + (2.0 if rt else 0))):
-            s_ = 0.3 + 0.13 * d_
-            mesh_inst(R, dyn, ("monton",), lambda: mesh_rock(77, 2, 0.15, (1, 0.45, 0.8)), T(x, 0.0, -0.3) @ S(s_, s_, s_),
-                      (0.5, 0.5, 0.5), (0.6, 0.6, 0.6), scl=(s_,) * 3, **TIERRA)
-        # cuerdas y faroles
-        for c, d_, k in ((SA, da, 0), (SB, db, 1)):
-            cyl(R, dyn, T(c + 0.45, 0.35, -0.2), 0.05, 0.05, 0.5, "#6b4a2c")
-            bottom = -d_ + 0.1 if not (k and rt) else CY0
-            cyl(R, dyn, T(c + 0.45, bottom, -0.2), 0.018, 0.018, 0.7 - bottom, "#c9a46a")
-            cube(R, dyn, T(c - HW + 0.18, -d_ + 1.9, ZB + 0.85), (0.16, 0.24, 0.16), (1.0, 0.75, 0.35), emis=1.0, edge=0)
-        if t >= t_suelta + 0.3:              # el pico abandonado al fondo del pozo
-            M = T(SA + 0.1, -9.5 + 0.06, 0.1) @ Rz(PI / 2 - 0.05)
-            cyl(R, dyn, M @ T(0, -0.35, 0), 0.03, 0.03, 0.7, "#7e5432")
-            cube(R, dyn, M @ T(0, 0.35, 0), (0.08, 0.08, 0.7), "#8e949e", edge=0, spec=0.8)
-        for p, pozo in terrones:
-            if t < p["t"] or t - p["t"] > 4.0: continue
-            if pozo == "C":
-                volar(R, dyn, dict(p, col="#7d6a5a", kw=dict(pat="piedra", col2="#5a4c40", pp=(3, 0, 0))), t, CY0)
-                continue
-            d_ = dA(p["t"]) if pozo == "A" else dB(p["t"])
-            q = dict(p, c=p["c"] + np.array([0, -d_, 0]))
-            volar(R, dyn, q, t, -d_)
-        eye, tgt, fov = camara(t)
-        # temblor en los golpes
         th = max((h for h in hitsB_all + hitsA if h <= t), default=None)
         if th is not None and t - th < 0.3:
             big = th == t_rompe
             amp = (0.35 if big else (0.07 if th in hitsB_all else 0.05)) * math.exp(-(t - th) * 10)
+            if kind in ("cerca", "contra", "pico", "split_sub"): amp *= 0.5
             eye = eye + np.array([math.sin(t * 91) * amp, math.sin(t * 77) * amp, 0])
         bt_ = (t - B0) / P
         if D <= bt_ < D + 40:
-            fov *= 1 - (0.025 if bt_ < D + 32 else 0.04) * math.exp(-((bt_ % 1.0) * P) * 9)
+            fov *= 1 - (0.03 if bt_ < D + 32 else 0.05) * math.exp(-((bt_ % 1.0) * P) * 9)
         if t >= t_rompe and t - t_rompe < 0.6:
             fov *= 1 - 0.12 * math.exp(-(t - t_rompe) * 5)
         img, vp = R.render(merge(fijo, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1] + [0, tgt[1], 0],
-                           shadow_extent=14, ao=float(os.environ.get("AO", "1")))
+                           shadow_extent=14, ao=1.0)
         img = ov.grade(img).convert("RGBA")
         # luz 2D: diamantes, faroles
         arr = np.asarray(img.convert("RGB"), np.float32)
@@ -558,7 +591,7 @@ def main():
         fx_2d(img, vp, fov, t, [dict(f, c=f["c"] + np.array([0, -(dA(f["t0"]) if f.get("pozo") == "A" else dB(f["t0"])) if f.get("pozo") else 0, 0]))
                                for f in fx2], "detras")
         # palitos con aura, estelas y fantasmas de velocidad
-        bt = (t - B0) / P
+        bt = bt_
         pul = math.exp(-((bt % 1.0) * P) * 7) if D <= bt < D + 40 else 0.0     # latido en cada pulso
         kA = (0.45 * ss(D - 2, D, bt) + 0.55 * ss(D - 0.2, D, bt) + 0.35 * pul) * (1 - ss(D + 16, D + 22, bt))
         kB = (0.3 * ss(D - 2, D, bt) + 0.25 * pul + 0.4 * ss(D + 30, D + 40, bt) + 0.35 * pul * ss(D + 32, D + 40, bt))
@@ -634,22 +667,78 @@ def main():
                 tg = tag_img("40 cm", int((70 + 10 * math.sin(t * 9)) * sc), (255, 214, 58), (60, 30, 0), max(4, int(7 * sc)))
                 img.alpha_composite(con_alfa(tg, k), (int(x_ + 30 * sc), int((qa[1] + qb[1]) / 2 - tg.height / 2)))
         # rótulos encima de la cabeza (quién es quién)
-        if D - 2 <= bt < D + 24:
-            k = ss(D - 2, D - 1.5, bt) * (1 - ss(D + 23, D + 24, bt))
+        if D - 2 <= bt < D + 24 and kind in ("ancho", "picado"):
+            k = 1.0
             for nm, txt in (("A", "EL IMPACIENTE"), ("B", "EL CONSTANTE")):
                 q = _pr(vp, heads[nm] + np.array([0, 0.55, 0.3]), W, H)
                 if q:
                     tg = tag_img(txt, int(44 * sc), COLORES[nm][0], COLORES[nm][1], max(3, int(5 * sc)))
                     tg = tag_img(txt, int(44 * sc), (255, 255, 255), COLORES[nm][1], max(4, int(7 * sc))) if False else tg
                     img.alpha_composite(con_alfa(tg, k), (int(q[0] - tg.width / 2), int(q[1] - tg.height)))
-        # etiqueta arriba a la izquierda cuando la cámara sigue a uno (como el vídeo de referencia)
-        for b0_, b1_, nm, txt in ((D + 24, D + 32, "A", "EL IMPACIENTE"), (D + 32, D + 40, "B", "EL CONSTANTE")):
-            if b0_ <= bt < b1_:
-                tg = tag_img(txt, int(58 * sc), COLORES[nm][0], COLORES[nm][1], max(4, int(7 * sc)))
-                img.alpha_composite(con_alfa(tg, min(1.0, (bt - b0_) * 4)), (int(48 * sc), int(120 * sc)))
-        # medidor de profundidad (la carrera)
-        if D <= bt < D + 40:
-            medidor(img, sc, dA(t) / abs(CY1), dB(t) / abs(CY1), t, COLORES["A"], COLORES["B"])
+        return img
+
+    for fi in range(nframes):
+        t = t_a + fi / fps
+        bt = (t - B0) / P
+        da, db, rt = dA(t), dB(t), roto(t)
+        dyn = defaultdict(list)
+        build_tierra(R, dyn, da, db, rt)
+        # montones de tierra junto a cada pozo (crecen con lo cavado)
+        for x, d_ in ((SA - HW - 1.1, da), (SB + HW + 1.1, db + (2.0 if rt else 0))):
+            s_ = 0.3 + 0.13 * d_
+            mesh_inst(R, dyn, ("monton",), lambda: mesh_rock(77, 2, 0.15, (1, 0.45, 0.8)), T(x, 0.0, -0.3) @ S(s_, s_, s_),
+                      (0.5, 0.5, 0.5), (0.6, 0.6, 0.6), scl=(s_,) * 3, **TIERRA)
+        # cuerdas y faroles
+        for c, d_, k in ((SA, da, 0), (SB, db, 1)):
+            cyl(R, dyn, T(c + 0.45, 0.35, -0.2), 0.05, 0.05, 0.5, "#6b4a2c")
+            bottom = -d_ + 0.1 if not (k and rt) else CY0
+            cyl(R, dyn, T(c + 0.45, bottom, -0.2), 0.018, 0.018, 0.7 - bottom, "#c9a46a")
+            cube(R, dyn, T(c - HW + 0.18, -d_ + 1.9, ZB + 0.85), (0.16, 0.24, 0.16), (1.0, 0.75, 0.35), emis=1.0, edge=0)
+        if t >= t_suelta + 0.3:              # el pico abandonado al fondo del pozo
+            M = T(SA + 0.1, -9.5 + 0.06, 0.1) @ Rz(PI / 2 - 0.05)
+            cyl(R, dyn, M @ T(0, -0.35, 0), 0.03, 0.03, 0.7, "#7e5432")
+            cube(R, dyn, M @ T(0, 0.35, 0), (0.08, 0.08, 0.7), "#8e949e", edge=0, spec=0.8)
+        for p, pozo in terrones:
+            if t < p["t"] or t - p["t"] > 4.0: continue
+            if pozo == "C":
+                volar(R, dyn, dict(p, col="#7d6a5a", kw=dict(pat="piedra", col2="#5a4c40", pp=(3, 0, 0))), t, CY0)
+                continue
+            d_ = dA(p["t"]) if pozo == "A" else dB(p["t"])
+            q = dict(p, c=p["c"] + np.array([0, -d_, 0]))
+            volar(R, dyn, q, t, -d_)
+        idx, shot, u, tcut = plano(t)
+        kind, subj, roll = shot[1], shot[2], shot[3]
+        if kind == "split":
+            fin = bt >= 59
+            vs = []
+            for nm in ("A", "B"):
+                e_, g_, f_ = camara(t, "split_sub", nm, u, idx)
+                if fin and nm == "A":       # el impaciente sentado arriba
+                    x, y = pos("A", t); g_ = np.array([x + 0.3, y + 0.7, 0]); e_ = g_ + np.array([0.8, 0.4, 6.2])
+                vs.append(vista(t, dyn, e_, g_, f_, "split_sub"))
+            img = Image.new("RGBA", (W, H))
+            img.paste(vs[0].crop((0, H // 4, W, H // 4 + H // 2)), (0, 0))
+            img.paste(vs[1].crop((0, H // 4, W, H // 4 + H // 2)), (0, H // 2))
+            dd = ImageDraw.Draw(img)
+            dd.rectangle([0, H // 2 - int(5 * sc), W, H // 2 + int(5 * sc)], fill=(255, 255, 255, 255))
+            for nm, y0_ in (("A", int(H * 0.1)), ("B", H // 2 + int(40 * sc))):
+                tg = tag_img("EL IMPACIENTE" if nm == "A" else "EL CONSTANTE", int(58 * sc), COLORES[nm][0], COLORES[nm][1],
+                             max(4, int(7 * sc)))
+                img.alpha_composite(tg, (int(48 * sc), y0_))
+        else:
+            eye, tgt, fov = camara(t, kind, subj, u, idx)
+            img = vista(t, dyn, eye, tgt, fov, kind)
+            if roll:                       # plano holandés: la imagen ligeramente inclinada
+                ang = roll * (1 - 0.3 * u)
+                z = 1 + abs(math.sin(math.radians(ang))) * 1.15
+                big = img.resize((int(W * z), int(H * z)), Image.BICUBIC).rotate(ang, Image.BICUBIC)
+                img = big.crop(((big.width - W) // 2, (big.height - H) // 2, (big.width - W) // 2 + W, (big.height - H) // 2 + H))
+            if kind in ("cerca", "contra", "pico") and D - 4 <= bt < 61:     # quién es quién
+                tg = tag_img("EL IMPACIENTE" if subj == "A" else "EL CONSTANTE", int(58 * sc), COLORES[subj][0], COLORES[subj][1],
+                             max(4, int(7 * sc)))
+                img.alpha_composite(con_alfa(tg, min(1.0, (t - tcut) * 6)), (int(48 * sc), int(H * 0.1)))
+            if D <= bt < D + 40 and kind in ("ancho", "picado", "cm40", "trepa", "diamantes"):
+                medidor(img, sc, dA(t) / abs(CY1), dB(t) / abs(CY1), t, COLORES["A"], COLORES["B"])
         # momentos top: destello y líneas de acción en la caída, el sprint final y la rotura
         for tm, dur, fl in ((beat(D), 0.5, 110), (beat(D + 32), 0.45, 120), (t_rompe, 0.7, 0)):
             a_ = t - tm
@@ -658,10 +747,17 @@ def main():
                 if fl and a_ < 0.2: img.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, int(fl * (1 - a_ / 0.2)))))
         if rt and t - t_rompe < 0.25:
             img.alpha_composite(Image.new("RGBA", img.size, (220, 250, 255, int(200 * (1 - (t - t_rompe) / 0.25)))))
-        for tc in cortes:
-            dd = t - tc
-            if -0.1 < dd < 0: img = ov.whip(img, (1 + dd / 0.1) ** 2, -1)
-            elif 0 <= dd < 0.12: img = ov.whip(img, (1 - dd / 0.12) ** 2, 1)
+        # transición en cada corte (rotan para que no canse)
+        a_ = t - tcut
+        tipo = ("whip", "zoom", "glitch", "flash")[idx % 4] if idx > 0 else None
+        nxt = SHOTS[idx + 1][0] if idx + 1 < len(SHOTS) else None
+        if nxt is not None and ("whip", "zoom", "glitch", "flash")[(idx + 1) % 4] == "whip" and -0.1 < t - beat(nxt) < 0:
+            img = ov.whip(img, (1 + (t - beat(nxt)) / 0.1) ** 2, -1)
+        if tipo and a_ < 0.16:
+            img = transicion(img, tipo, a_, ov)
+        # latido: separación de color en cada primer pulso del compás
+        if D <= bt < D + 40 and (bt % 4.0) * P < 0.07:
+            img = glitch(img, 0.5, int(bt))
         # frases cortas al pulso
         fr = g.get("frases", [])
         for i, ph in enumerate(fr):
@@ -675,7 +771,7 @@ def main():
             k *= min(1.0, 0.7 + age * 6)
             im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BICUBIC)
             img.alpha_composite(con_alfa(im, min(1.0, age * 12) * min(1.0, (t1 - t) / 0.08)),
-                                (int((W - im.width) / 2), int(H * ph.get("y", 0.8) - im.height / 2)))
+                                (int((W - im.width) / 2), int(H * ph.get("y", 0.7) - im.height / 2)))
         img = ov.grain(img, fi, 0.02)
         frame = img.convert("RGB")
         ff.stdin.write(frame.tobytes())

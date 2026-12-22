@@ -219,6 +219,17 @@ python3 scripts/reel_minero.py ejemplos/reel_mineros.json salida.mp4 [--rapido] 
 Usa el mismo pulso que `reel_ritmo.py` (`periodo`, `primer_pulso`, `caida` de `--analizar`). Para reels de este
 tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe algo que el personaje no).
 
+**Formato «adictivo» (lo que funciona en estos reels):**
+- Un corte cada 1-2 compases en la parte fuerte, cada plano con un movimiento propio (acercarse, deslizarse):
+  primer plano, contrapicado, plano detalle del golpe, pantalla partida (los dos a la vez), plano holandés
+  (inclinado), inserto de lo que el personaje no ve, plano general. Lista de planos en `SHOTS` (pulso, tipo,
+  personaje, inclinación).
+- Cada corte con una transición distinta que rota: barrido, zoom, glitch RGB, destello.
+- Latido en cada pulso (zoom) y glitch en el primer pulso de cada compás; destello y líneas de acción en los
+  momentos top (la caída, el sprint final, el clímax).
+- Zona segura: rótulos al 10 % de alto, frases al 70 % (nada en el 20 % de abajo ni pegado a la derecha).
+- Sin efectos de sonido por defecto: la gracia es la canción (`"efectos_sonido": true` para activarlos).
+
 ## Gráficos
 
 - Iluminación: sol con halo, sombras suaves (PCF), oclusión ambiental (SSAO), luz de relleno de cámara, rim light, niebla y bloom.
