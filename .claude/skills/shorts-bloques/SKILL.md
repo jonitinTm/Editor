@@ -207,6 +207,18 @@ Ejemplo: `ejemplos/reel_palitos.json`.
 La música solo si la aporta el usuario (no uses canciones de los vídeos de referencia). La mezcla la hace ffmpeg en estéreo,
 con fundido final. Los personajes pueden llevar `"hold"`: `martillo`, `cincel`, `lapiz` (además de los objetos de siempre).
 
+### Reel visual sin texto: «los dos mineros» (`scripts/reel_minero.py`)
+Cuenta la historia solo con imágenes, en corte transversal de la tierra (encaja con el formato vertical).
+Dos palitos cavan al pulso de la canción: uno empieza a tope (dos golpes por pulso), se cansa y lo deja a 40 cm de
+una cueva de diamantes que el espectador ve desde el primer plano; el otro da un golpe por pulso sin parar y en el
+último rompe el techo de la cueva (destello, derrumbe, diamantes). La cámara sube desde la cueva al empezar y se
+aleja al final para enseñar a los dos. Solo una frase al final (`frase_final`).
+```
+python3 scripts/reel_minero.py ejemplos/reel_mineros.json salida.mp4 [--rapido] [--fotos carpeta]
+```
+Usa el mismo pulso que `reel_ritmo.py` (`periodo`, `primer_pulso`, `caida` de `--analizar`). Para reels de este
+tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe algo que el personaje no).
+
 ## Gráficos
 
 - Iluminación: sol con halo, sombras suaves (PCF), oclusión ambiental (SSAO), luz de relleno de cámara, rim light, niebla y bloom.
@@ -241,5 +253,6 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
   `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
   `reel_palitos.json` (el mismo reel con palitos 2D)
+- `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
 - `scripts/estudio.py` — estudio de escultor: mallas procedurales (bustos, rocas, torneados) y escenario
 - `fuentes/` — Lilita One y Poppins Bold (licencia OFL; Poppins viene de la skill stick-figure)

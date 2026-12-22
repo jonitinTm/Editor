@@ -687,21 +687,26 @@ def stick_points(root, pose):
             it = P("hold")
             if it == "martillo":
                 hold = ("martillo", pt(Hm, 0, 0.06, 0), pt(Hm, 0, -0.5, 0), pt(Hm, 0, -0.56, -0.25), pt(Hm, 0, -0.56, 0.25))
+            elif it == "pico":
+                hold = ("pico", pt(Hm, 0, 0.08, 0), pt(Hm, 0, -0.56, 0), pt(Hm, 0, -0.5, -0.36), pt(Hm, 0, -0.6, 0),
+                        pt(Hm, 0, -0.5, 0.36))
             elif it in ("lapiz", "cincel"):
                 hold = (it, pt(Hm, 0, 0.0, 0.03), pt(Hm, 0, -0.32 if it == "lapiz" else -0.4, 0.03))
     neck = tor @ T(0, 0.7, 0) @ Ry(P("head_y", 0.0)) @ Rx(P("head_x", 0.0)) @ Rz(P("head_z", 0.0))
     J["cabeza"] = pt(neck, 0, 0.33, 0)
     return J, hold
 
-INK2 = (22, 20, 26)
+INK_DEF = (22, 20, 26)
 
 def _pr(vp, p, W, H):
     q = vp @ np.array([*p, 1.0])
     if q[3] <= 0.05: return None
     return ((q[0] / q[3] * 0.5 + 0.5) * W, (1 - (q[1] / q[3] * 0.5 + 0.5)) * H, q[3])
 
-def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(245, 245, 242)):
-    """Palito plano de un solo color: todo el cuerpo es una silueta con un único contorno (sin juntas visibles)."""
+def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(245, 245, 242), ink=None):
+    """Palito plano de un solo color: todo el cuerpo es una silueta con un único contorno (sin juntas visibles).
+    color: relleno del cuerpo; ink: color del contorno (por defecto tinta oscura)."""
+    INK2 = tuple(ink) if ink else INK_DEF
     W, H = img.size
     foc = H / 2 / math.tan(math.radians(fov) / 2)
     P2 = {k: _pr(vp, v, W, H) for k, v in J.items()}
@@ -747,6 +752,12 @@ def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(245, 245, 242)):
     near_r = P2["hombro_r"][2] < P2["hombro_l"][2]
     def tool(outline):
         if not hold: return
+        if hold[0] == "pico":
+            for (A_, B_, r, col) in ((hp[0], hp[1], 0.045, (126, 84, 50)), (hp[2], hp[3], 0.06, (150, 156, 168)),
+                                     (hp[3], hp[4], 0.06, (150, 156, 168))):
+                w = wpx(A_, r)
+                capsule(A_, B_, w + 2 * ol if outline else w, INK2 + (255,) if outline else col + (255,))
+            return
         if hold[0] == "martillo":
             for (A_, B_, r, col) in ((hp[0], hp[1], 0.045, (126, 84, 50)), (hp[2], hp[3], 0.15, (88, 94, 106))):
                 w = wpx(A_, r)

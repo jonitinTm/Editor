@@ -268,6 +268,21 @@ void main(){
     float e = min(min(q.x * 2.1, (1.0 - q.x) * 2.1), min(q.y, 1.0 - q.y));
     base *= mix(0.35, 1.0, smoothstep(0.0, 0.06, e));
   }
+  if (pat == 16) {   // tierra: estratos según la profundidad (coordenadas de mundo, sin costuras entre piezas)
+    vec3 w = v_w; float y = w.y + 0.35 * noise(vec2(w.x * 0.35, w.z * 0.35 + 3.0)) + 0.25 * sin(w.x * 0.7);
+    vec3 c0 = vec3(0.30, 0.21, 0.14), c1 = vec3(0.36, 0.25, 0.17), c2 = vec3(0.30, 0.28, 0.28), c3 = vec3(0.21, 0.2, 0.24);
+    vec3 c = mix(c0, c1, smoothstep(-0.8, -1.6, -y - 2.0 + 2.0));
+    c = mix(c, c2, 1.0 - smoothstep(-5.2, -3.6, y));
+    c = mix(c, c3, 1.0 - smoothstep(-11.0, -8.0, y));
+    c = mix(c0, c, 1.0 - smoothstep(-1.4, -0.6, y));
+    vec2 q = w.xy + w.z * 0.37;
+    float n = noise(q * 1.7) * 0.5 + noise(q * 5.0) * 0.3 + noise(q * 17.0) * 0.2;
+    base = c * (0.8 + 0.4 * n) * f_col / 0.5;
+    if (abs(fract(y * 1.3 + 0.2 * noise(q * 2.0)) - 0.5) < 0.02) base *= 0.85;          // vetas
+    vec2 g = floor(q * 4.0); float h2 = hash(g);
+    if (h2 > 0.965 && length(fract(q * 4.0) - 0.5) < 0.22) base = mix(base, vec3(0.42, 0.4, 0.4) * (0.7 + 0.5 * hash(g + 3.0)), 0.7);
+    if (hash(floor(q * 40.0)) > 0.975) base *= 0.7;
+  }
   float tl = f_misc.x;
   if (tl >= 0.0 && ln.z > 0.3) {
     vec4 t = texture(u_tex, vec3(v_uv.x, 1.0 - v_uv.y, tl));
@@ -406,7 +421,7 @@ INST_FLOATS = 16 + 3 + 3 + 4 + 4 + 3 + 3 + 4
 
 PATTERNS = {"none": 0, "ventanas": 1, "siding": 2, "ajedrez": 3, "madera": 4, "cesped": 5, "carretera": 6,
             "ladrillo": 7, "tela": 8, "baldosa": 9, "tejas": 10, "rizos": 11, "follaje": 12,
-            "piedra": 13, "losa": 14, "sillar": 15}
+            "piedra": 13, "losa": 14, "sillar": 15, "tierra": 16}
 
 class Renderer:
     def __init__(self, W=1080, H=1920, samples=4, shadow_size=2048, tex_size=512, max_layers=160):
