@@ -12,7 +12,7 @@ Uso:
 import argparse, json, math, os, random, subprocess, sys, time
 from collections import defaultdict
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import Renderer, T, Rx, Ry, Rz, S
@@ -20,7 +20,7 @@ from world import ENVS, merge, cube, cyl, PI
 from estudio import mesh_inst, mesh_lathe, mesh_rock, mesh_cipres, roca
 from render_short import Overlay
 from reel_ritmo import (ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, sfx_piedra,
-                        pose_mazo)
+                        pose_mazo, burst, _font)
 import audio as A
 
 # ----------------------------------------------------------------- medidas del corte
@@ -179,6 +179,113 @@ def volar(R, out, p, t, suelo, G=17.0):
     roca(R, out, T(*pos) @ Rx(p["rot"][0] * aa) @ Rz(p["rot"][1] * aa), p["s"], p.get("col", (0.5, 0.5, 0.5)),
          seed=p["seed"], **p.get("kw", TIERRA))
 
+
+# ----------------------------------------------------------------- efectos 2D exagerados
+def tag_img(text, sz, fill, ink, stroke):
+    """Rótulo con el color del personaje y contorno de su tono oscuro."""
+    f = _font(sz); d0 = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    b = d0.textbbox((0, 0), text, font=f, stroke_width=stroke)
+    im = Image.new("RGBA", (b[2] - b[0] + 4, b[3] - b[1] + 4), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((2 - b[0], 2 - b[1]), text, font=f, fill=tuple(fill), stroke_width=stroke,
+                            stroke_fill=tuple(ink))
+    return im
+
+def con_alfa(im, k):
+    im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * max(0.0, min(1.0, k)))))
+    return im
+
+def aura(img, capa, col, k, t, sc):
+    """Aura de energía: la silueta del personaje desenfocada, de su color, con llamas que suben."""
+    if k <= 0.02: return
+    W, H = img.size
+    a = capa.getchannel("A").resize((W // 4, H // 4), Image.BILINEAR)
+    m1 = np.asarray(a.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(5 * sc + 2)), np.float32)
+    m2 = np.asarray(a.filter(ImageFilter.GaussianBlur(14 * sc + 3)), np.float32)
+    sh = int(6 * sc + 2 + 3 * math.sin(t * 23))           # la llama sube
+    m3 = np.zeros_like(m1); m3[:-sh] = m1[sh:]
+    mk = np.clip(np.maximum(np.maximum(m1, m3 * 0.85) * 2.2, m2 * 2.6) * k, 0, 255).astype(np.uint8)
+    lay = Image.new("RGBA", (W // 4, H // 4), tuple(col) + (0,)); lay.putalpha(Image.fromarray(mk))
+    img.alpha_composite(lay.resize((W, H), Image.BILINEAR))
+
+def chispas_aura(img, vp, x, y, col, k, t, seed):
+    """Motas de energía que suben alrededor del personaje."""
+    if k <= 0.2: return
+    W, H = img.size; d = ImageDraw.Draw(img); rng = random.Random(seed)
+    for i in range(int(18 * min(k, 1.6))):
+        ph = rng.uniform(0, 1); sp = rng.uniform(0.8, 1.6)
+        u = (t * sp * 0.9 + ph) % 1.0
+        p = (x + rng.uniform(-0.5, 0.5) + 0.08 * math.sin(t * 5 + i), y + 0.1 + u * 2.4, 0.3)
+        q = _pr(vp, p, W, H)
+        if q:
+            r = max(1.5, 0.035 * H / 2 / math.tan(math.radians(40) / 2) / q[2] * (1 - u))
+            c = tuple(min(255, int(v * 0.5 + 128)) for v in col) + (int(230 * (1 - u)),)
+            d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=c)
+
+def nubes(img, vp, lista, t):
+    """Nubes de polvo de dibujo animado (círculos con contorno) que se hinchan y se van."""
+    W, H = img.size; foc = H / 2 / math.tan(math.radians(40) / 2)
+    lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(lay); hay = False
+    for (t0, c, n, size, seed) in lista:
+        a = t - t0
+        if a < 0 or a > 0.55: continue
+        rng = random.Random(seed); k = a / 0.55; hay = True
+        for i in range(n):
+            ang = rng.uniform(PI * 0.6, PI * 2.4); sp = rng.uniform(0.4, 1.0) * size
+            p = c + np.array([math.cos(ang) * sp * (0.3 + k), abs(math.sin(ang)) * sp * (0.2 + 0.8 * k) + 0.05, 0.35])
+            q = _pr(vp, p, W, H)
+            if not q: continue
+            r = (0.12 + 0.22 * k ** 0.5) * size * rng.uniform(0.7, 1.2) * foc / q[2] * (1 - k ** 3)
+            al = int(235 * (1 - k ** 2))
+            d.ellipse([q[0] - r - 3, q[1] - r - 3, q[0] + r + 3, q[1] + r + 3], fill=(110, 78, 52, al))
+        rng = random.Random(seed)
+        for i in range(n):
+            ang = rng.uniform(PI * 0.6, PI * 2.4); sp = rng.uniform(0.4, 1.0) * size
+            p = c + np.array([math.cos(ang) * sp * (0.3 + k), abs(math.sin(ang)) * sp * (0.2 + 0.8 * k) + 0.05, 0.35])
+            q = _pr(vp, p, W, H)
+            if not q: continue
+            r = (0.12 + 0.22 * k ** 0.5) * size * rng.uniform(0.7, 1.2) * foc / q[2] * (1 - k ** 3)
+            al = int(235 * (1 - k ** 2))
+            d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=(214, 182, 140, al))
+    if hay: img.alpha_composite(lay)
+
+def gotas(img, vp, head, t, t0, t1, seed):
+    """Gotas de sudor que saltan de la cabeza (cansancio / esfuerzo exagerado)."""
+    W, H = img.size; foc = H / 2 / math.tan(math.radians(40) / 2); d = ImageDraw.Draw(img)
+    rng = random.Random(seed)
+    for i in range(int((t1 - t0) / 0.22)):
+        ts = t0 + i * 0.22 + rng.uniform(0, 0.1); a = t - ts
+        if a < 0 or a > 0.5: continue
+        vx = rng.choice([-1, 1]) * rng.uniform(0.8, 1.6); vy = rng.uniform(1.5, 2.6)
+        p = head + np.array([vx * a, 0.15 + vy * a - 6 * a * a, 0.3])
+        q = _pr(vp, p, W, H)
+        if not q: continue
+        r = 0.07 * foc / q[2]; al = int(255 * (1 - a / 0.5))
+        x, y = q[0], q[1]
+        poly = [(x, y - 1.9 * r), (x + r, y), (x, y + r), (x - r, y)]
+        d.polygon(poly, fill=(150, 215, 255, al), outline=(30, 80, 140, al))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(150, 215, 255, al), outline=(30, 80, 140, al))
+
+def onda(img, pt, a, s):
+    """Anillo de choque que se expande."""
+    if a < 0 or a > 0.5: return
+    d = ImageDraw.Draw(img); r = s * (60 + 900 * a ** 0.6); w = max(2, int(s * 26 * (1 - a / 0.5)))
+    d.ellipse([pt[0] - r, pt[1] - r, pt[0] + r, pt[1] + r], outline=(255, 255, 255, int(255 * (1 - a / 0.5))), width=w)
+
+def medidor(img, sc, fA, fB, t, colA, colB):
+    """Barra de profundidad a la izquierda: una carrera hacia los diamantes."""
+    W, H = img.size; d = ImageDraw.Draw(img)
+    x = int(70 * sc); y0 = int(330 * sc); y1 = int(1350 * sc)
+    d.rounded_rectangle([x - 9 * sc, y0, x + 9 * sc, y1], radius=int(9 * sc), fill=(20, 16, 22, 170), outline=(255, 255, 255, 200),
+                        width=max(2, int(3 * sc)))
+    gy = y1 + 40 * sc; r = 30 * sc + 3 * sc * math.sin(t * 6)
+    d.polygon([(x, gy - r), (x + r * 0.8, gy - r * 0.2), (x, gy + r), (x - r * 0.8, gy - r * 0.2)], fill=(127, 233, 255, 255),
+              outline=(14, 84, 150, 255))
+    for f, (cf, ci), dx in ((fA, colA, -1), (fB, colB, 1)):
+        yy = y0 + (y1 - y0) * min(1.0, f)
+        rr = 17 * sc
+        d.ellipse([x + dx * 14 * sc - rr, yy - rr, x + dx * 14 * sc + rr, yy + rr], fill=tuple(cf) + (255,), outline=tuple(ci) + (255,),
+                  width=max(2, int(4 * sc)))
+
 # ----------------------------------------------------------------- poses
 def pose_cansado(t):
     br = math.sin(t * 7) * 0.05
@@ -331,7 +438,7 @@ def main():
             tx = 0.1
         elif b < D + 28:
             k = ss(D + 24, D + 24.6, b)
-            tx, ty, d = -1.1, lerp(-dA(t) - 0.2, -10.4, k), lerp(8.5, 7.2, k)
+            tx, ty, d = -0.9, lerp(-dA(t) - 0.2, -9.9, k), lerp(9.0, 8.4, k)
         elif b < D + 32:
             ya = estado_A(t)[1]
             tx, ty, d = -1.0, max(-10.4, min(0.8, ya + 0.9)), 8.5
@@ -422,8 +529,13 @@ def main():
         th = max((h for h in hitsB_all + hitsA if h <= t), default=None)
         if th is not None and t - th < 0.3:
             big = th == t_rompe
-            amp = (0.25 if big else (0.05 if th in hitsB_all else 0.025)) * math.exp(-(t - th) * 10)
+            amp = (0.35 if big else (0.07 if th in hitsB_all else 0.05)) * math.exp(-(t - th) * 10)
             eye = eye + np.array([math.sin(t * 91) * amp, math.sin(t * 77) * amp, 0])
+        bt_ = (t - B0) / P
+        if D <= bt_ < D + 40:
+            fov *= 1 - (0.025 if bt_ < D + 32 else 0.04) * math.exp(-((bt_ % 1.0) * P) * 9)
+        if t >= t_rompe and t - t_rompe < 0.6:
+            fov *= 1 - 0.12 * math.exp(-(t - t_rompe) * 5)
         img, vp = R.render(merge(fijo, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1] + [0, tgt[1], 0],
                            shadow_extent=14, ao=float(os.environ.get("AO", "1")))
         img = ov.grade(img).convert("RGBA")
@@ -445,28 +557,125 @@ def main():
         img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
         fx_2d(img, vp, fov, t, [dict(f, c=f["c"] + np.array([0, -(dA(f["t0"]) if f.get("pozo") == "A" else dB(f["t0"])) if f.get("pozo") else 0, 0]))
                                for f in fx2], "detras")
-        # palitos
-        for est, (cf, ci) in ((estado_A, COLORES["A"]), (estado_B, COLORES["B"])):
+        # palitos con aura, estelas y fantasmas de velocidad
+        bt = (t - B0) / P
+        pul = math.exp(-((bt % 1.0) * P) * 7) if D <= bt < D + 40 else 0.0     # latido en cada pulso
+        kA = (0.45 * ss(D - 2, D, bt) + 0.55 * ss(D - 0.2, D, bt) + 0.35 * pul) * (1 - ss(D + 16, D + 22, bt))
+        kB = (0.3 * ss(D - 2, D, bt) + 0.25 * pul + 0.4 * ss(D + 30, D + 40, bt) + 0.35 * pul * ss(D + 32, D + 40, bt))
+        if rt:
+            a_ = t - t_rompe; kB = 0.9 + 1.4 * math.exp(-a_ * 1.5) + 0.15 * math.sin(a_ * 6)
+        colB_aura = (60, 190, 255) if not rt else tuple(int(lerp(c1, c2, ss(0, 1.0, t - t_rompe))) for c1, c2 in
+                                                         zip((60, 190, 255), (255, 214, 70)))
+        heads = {}
+        for nm, est, (cf, ci), ka, cola, hits_, wl_ in (("A", estado_A, COLORES["A"], kA, (255, 120, 30), hitsA, wl),
+                                                        ("B", estado_B, COLORES["B"], kB, colB_aura, hitsB_all, wlB)):
             x, y, yaw, pose = est(t)
             J, hold = stick_points(T(x, y, 0.05) @ Ry(yaw), pose)
-            draw_stick2d(img, vp, eye, fov, J, hold, color=cf, ink=ci)
+            heads[nm] = J["cabeza"]
+            capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            draw_stick2d(capa, vp, eye, fov, J, hold, color=cf, ink=ci)
+            aura(img, capa, cola, ka, t, sc)
+            chispas_aura(img, vp, x, y, cola, ka, t, 11 if nm == "A" else 22)
+            # fantasmas (afterimages) del impaciente mientras va a tope
+            if nm == "A" and D <= bt < D + 17:
+                for kk, al in ((3, 0.22), (2, 0.32), (1, 0.45)):
+                    x2, y2, yw2, p2 = est(t - kk * 0.035)
+                    J2, h2 = stick_points(T(x2, y2, 0.05) @ Ry(yw2), p2)
+                    g_ = Image.new("RGBA", img.size, (0, 0, 0, 0))
+                    draw_stick2d(g_, vp, eye, fov, J2, h2, color=cf, ink=cf)
+                    img.alpha_composite(con_alfa(g_, al))
+            # estela blanca del pico
+            tr = []
+            for kk in range(7, -1, -1):
+                x2, y2, yw2, p2 = est(t - kk * 0.016)
+                _, h2 = stick_points(T(x2, y2, 0.05) @ Ry(yw2), p2)
+                if h2 and h2[0] == "pico":
+                    q = _pr(vp, h2[4], W, H)
+                    if q: tr.append(q)
+            if len(tr) > 2 and math.hypot(tr[-1][0] - tr[0][0], tr[-1][1] - tr[0][1]) > 0.07 * W:
+                lt = Image.new("RGBA", img.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lt)
+                for i in range(len(tr) - 1):
+                    kq = (i + 1) / len(tr)
+                    dl.line([tr[i][:2], tr[i + 1][:2]], fill=(255, 255, 255, int(200 * kq)),
+                            width=max(2, int(0.17 * foc / tr[i][2] * (0.2 + 0.8 * kq))))
+                img.alpha_composite(lt)
+            img.alpha_composite(capa)
         fx_2d(img, vp, fov, t, [dict(f, c=f["c"] + np.array([0, -(dA(f["t0"]) if f.get("pozo") == "A" else dB(f["t0"])) if f.get("pozo") else 0, 0]))
                                for f in fx2], "delante")
+        nubes(img, vp, [(h, np.array([SA + 0.6, -dA(h), 0]), 6, 0.9, int(h * 100)) for h in hitsA if 0 <= t - h < 0.6] +
+                       [(h, np.array([SB + 0.6, -dB(h), 0]), 4, 0.7, int(h * 100)) for h in hitsB if 0 <= t - h < 0.6], t)
+        # sudor: a tope y al cansarse
+        gotas(img, vp, heads["A"], t, beat(D + 10), beat(D + 27), 5)
+        if D + 36 <= bt < D + 40: gotas(img, vp, heads["B"], t, beat(D + 36), beat(D + 40), 6)
+        # estallidos de impacto (como el vídeo de referencia)
+        for hh, s_, pozo in [(h, 0.45, "A") for h in hitsA] + [(h, 0.8 if bt < D + 32 else 1.1, "B") for h in hitsB]:
+            if 0 <= t - hh < 0.16:
+                c = SA if pozo == "A" else SB
+                q = _pr(vp, (c + 0.6, -(dA(hh) if pozo == "A" else dB(hh)) + 0.05, 0.3), W, H)
+                if q: burst(img, q[:2], t - hh, sc * s_ * 10 / max(6, eye[2]) * 1.4, seed=int(hh * 100))
+        if rt:
+            a_ = t - t_rompe
+            q = _pr(vp, (SB, CY1, 0.3), W, H)
+            if q:
+                if a_ < 0.16: burst(img, q[:2], a_, sc * 2.6, seed=3)
+                onda(img, q[:2], a_, sc); onda(img, q[:2], a_ - 0.12, sc * 0.7)
+        # marcador de «40 cm»
+        if D + 25.5 <= bt < D + 32:
+            k = ss(D + 25.5, D + 26.2, bt) * (1 - ss(D + 31.5, D + 32, bt))
+            qa, qb = _pr(vp, (SA + HW + 0.25, -9.5, 0.8), W, H), _pr(vp, (SA + HW + 0.25, CY1, 0.8), W, H)
+            if qa and qb:
+                lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
+                c = (255, 214, 58, int(255 * k)); ww = max(3, int(7 * sc)); x_ = qa[0]
+                for (p1, p2) in (((x_, qa[1]), (x_, qb[1])), ((x_ - 22 * sc, qa[1]), (x_ + 22 * sc, qa[1])),
+                                 ((x_ - 22 * sc, qb[1]), (x_ + 22 * sc, qb[1]))):
+                    dl.line([p1, p2], fill=(40, 26, 8, int(255 * k)), width=ww + 6)
+                    dl.line([p1, p2], fill=c, width=ww)
+                img.alpha_composite(lay)
+                tg = tag_img("40 cm", int((70 + 10 * math.sin(t * 9)) * sc), (255, 214, 58), (60, 30, 0), max(4, int(7 * sc)))
+                img.alpha_composite(con_alfa(tg, k), (int(x_ + 30 * sc), int((qa[1] + qb[1]) / 2 - tg.height / 2)))
+        # rótulos encima de la cabeza (quién es quién)
+        if D - 2 <= bt < D + 24:
+            k = ss(D - 2, D - 1.5, bt) * (1 - ss(D + 23, D + 24, bt))
+            for nm, txt in (("A", "EL IMPACIENTE"), ("B", "EL CONSTANTE")):
+                q = _pr(vp, heads[nm] + np.array([0, 0.55, 0.3]), W, H)
+                if q:
+                    tg = tag_img(txt, int(44 * sc), COLORES[nm][0], COLORES[nm][1], max(3, int(5 * sc)))
+                    tg = tag_img(txt, int(44 * sc), (255, 255, 255), COLORES[nm][1], max(4, int(7 * sc))) if False else tg
+                    img.alpha_composite(con_alfa(tg, k), (int(q[0] - tg.width / 2), int(q[1] - tg.height)))
+        # etiqueta arriba a la izquierda cuando la cámara sigue a uno (como el vídeo de referencia)
+        for b0_, b1_, nm, txt in ((D + 24, D + 32, "A", "EL IMPACIENTE"), (D + 32, D + 40, "B", "EL CONSTANTE")):
+            if b0_ <= bt < b1_:
+                tg = tag_img(txt, int(58 * sc), COLORES[nm][0], COLORES[nm][1], max(4, int(7 * sc)))
+                img.alpha_composite(con_alfa(tg, min(1.0, (bt - b0_) * 4)), (int(48 * sc), int(120 * sc)))
+        # medidor de profundidad (la carrera)
+        if D <= bt < D + 40:
+            medidor(img, sc, dA(t) / abs(CY1), dB(t) / abs(CY1), t, COLORES["A"], COLORES["B"])
+        # momentos top: destello y líneas de acción en la caída, el sprint final y la rotura
+        for tm, dur, fl in ((beat(D), 0.5, 110), (beat(D + 32), 0.45, 120), (t_rompe, 0.7, 0)):
+            a_ = t - tm
+            if 0 <= a_ < dur:
+                ov.speed_lines(img, fi, a_)
+                if fl and a_ < 0.2: img.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, int(fl * (1 - a_ / 0.2)))))
         if rt and t - t_rompe < 0.25:
             img.alpha_composite(Image.new("RGBA", img.size, (220, 250, 255, int(200 * (1 - (t - t_rompe) / 0.25)))))
         for tc in cortes:
             dd = t - tc
             if -0.1 < dd < 0: img = ov.whip(img, (1 + dd / 0.1) ** 2, -1)
             elif 0 <= dd < 0.12: img = ov.whip(img, (1 - dd / 0.12) ** 2, 1)
-        # única frase, al final
-        fr = g.get("frase_final")
-        if fr and t >= beat(fr.get("b", 59)):
-            age = t - beat(fr.get("b", 59))
-            im = _text_img(fr["texto"].split(), int(fr.get("tam", 100) * sc), max(6, int(12 * sc)),
-                           set(w.lower() for w in fr.get("resaltar", [])))
-            k = min(1.0, age * 5)
-            im.putalpha(im.getchannel("A").point(lambda v: int(v * k)))
-            img.alpha_composite(im, (int((W - im.width) / 2), int(H * fr.get("y", 0.1) - im.height / 2)))
+        # frases cortas al pulso
+        fr = g.get("frases", [])
+        for i, ph in enumerate(fr):
+            t0 = beat(ph["b"]); t1 = beat(ph["hasta"]) if "hasta" in ph else (beat(fr[i + 1]["b"]) if i + 1 < len(fr) else total)
+            if not (t0 <= t < t1): continue
+            age = t - t0
+            im = _text_img(ph["texto"].split(), int(ph.get("tam", 88) * sc), max(6, int(11 * sc)),
+                           set(w.lower() for w in ph.get("resaltar", [])))
+            if im.width > W * 0.92: im = im.resize((int(W * 0.92), int(im.height * W * 0.92 / im.width)), Image.BICUBIC)
+            k = (1 + 0.22 * math.exp(-age * 16) * math.cos(age * 24)) if age < 0.4 else 1.0
+            k *= min(1.0, 0.7 + age * 6)
+            im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BICUBIC)
+            img.alpha_composite(con_alfa(im, min(1.0, age * 12) * min(1.0, (t1 - t) / 0.08)),
+                                (int((W - im.width) / 2), int(H * ph.get("y", 0.8) - im.height / 2)))
         img = ov.grain(img, fi, 0.02)
         frame = img.convert("RGB")
         ff.stdin.write(frame.tobytes())

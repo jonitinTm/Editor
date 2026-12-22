@@ -7,15 +7,135 @@
  "periodo": 0.53281,
  "primer_pulso": 0.512,
  "caida": 15,
- "duracion": 34.1,
+ "duracion": 36.5,
  "titulo": "Los dos mineros",
- "frase_final": {
-  "b": 59,
-  "texto": "sigue cavando",
-  "resaltar": [
-   "cavando"
-  ],
-  "tam": 110,
-  "y": 0.1
- }
+ "frases": [
+  {
+   "b": 2,
+   "texto": "los diamantes",
+   "hasta": 5
+  },
+  {
+   "b": 5,
+   "texto": "estaban ahí abajo",
+   "hasta": 9
+  },
+  {
+   "b": 9,
+   "texto": "solo había que cavar",
+   "resaltar": [
+    "cavar"
+   ],
+   "hasta": 13
+  },
+  {
+   "b": 15,
+   "texto": "¡a cavar!",
+   "tam": 120,
+   "resaltar": [
+    "cavar!"
+   ],
+   "hasta": 17,
+   "y": 0.5
+  },
+  {
+   "b": 19,
+   "texto": "uno fue a tope",
+   "resaltar": [
+    "tope"
+   ],
+   "hasta": 23
+  },
+  {
+   "b": 23,
+   "texto": "el otro, a su ritmo",
+   "resaltar": [
+    "ritmo"
+   ],
+   "hasta": 27
+  },
+  {
+   "b": 31,
+   "texto": "pero se fue cansando",
+   "hasta": 35
+  },
+  {
+   "b": 35,
+   "texto": "cada golpe pesaba más",
+   "hasta": 39
+  },
+  {
+   "b": 39,
+   "texto": "y lo dejó",
+   "hasta": 41
+  },
+  {
+   "b": 41,
+   "texto": "a 40 cm del tesoro",
+   "resaltar": [
+    "40",
+    "cm"
+   ],
+   "hasta": 47
+  },
+  {
+   "b": 47,
+   "texto": "el constante no paró",
+   "resaltar": [
+    "no",
+    "paró"
+   ],
+   "hasta": 51
+  },
+  {
+   "b": 51,
+   "texto": "golpe",
+   "hasta": 52
+  },
+  {
+   "b": 52,
+   "texto": "a",
+   "hasta": 53
+  },
+  {
+   "b": 53,
+   "texto": "golpe",
+   "hasta": 55
+  },
+  {
+   "b": 55,
+   "texto": "¡LO LOGRÓ!",
+   "tam": 130,
+   "resaltar": [
+    "lo",
+    "logró!"
+   ],
+   "hasta": 57.5,
+   "y": 0.42
+  },
+  {
+   "b": 57.5,
+   "texto": "casi todos se rinden",
+   "hasta": 60,
+   "y": 0.45
+  },
+  {
+   "b": 60,
+   "texto": "a un golpe del éxito",
+   "resaltar": [
+    "éxito"
+   ],
+   "hasta": 62.5,
+   "y": 0.45
+  },
+  {
+   "b": 62.5,
+   "texto": "sigue cavando",
+   "tam": 110,
+   "resaltar": [
+    "cavando"
+   ],
+   "y": 0.45
+  }
+ ]
 }
