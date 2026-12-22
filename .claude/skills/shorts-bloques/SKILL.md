@@ -244,6 +244,19 @@ tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe a
   `farol`, `carretilla`, `roca_cincelada`. Si faltan los modelos externos, los helpers vuelven a estos.
 - Requiere `pip install trimesh scipy`. Evita modelos de estilo cúbico/vóxel.
 
+**Biblioteca de modelos para próximos vídeos** (vistas previas en `modelos/catalogo/`):
+- `props.py`: 66 objetos procedurales propios, por categorías (`CATALOGO`): tesoro (cofre, monedas, gemas, llave,
+  corona, regalo), logros (trofeo, medalla, podio, estrella, meta, diana, corazón, globo), esfuerzo (pesas, escaleras,
+  bici), estudio/trabajo (libros, pizarra, portátil, móvil, bombilla, reloj de arena, despertador, mesa, silla, cama),
+  herramientas (pala, martillo, yunque, vagoneta, vías, mina) y pueblo (cabaña, tienda, valla, carteles, banco, farola,
+  barril, pozo, molino, puesto, coche, hoguera), más seta, flor, nube de lluvia, sol y cohete.
+  `poner_obj(R, out, "trofeo", M, colores={"oro": "#c9ced8"})` — cada pieza tiene nombre para recolorearla.
+- `modelos/quaternius/`: los 150 modelos del pack de naturaleza (árboles en 4 estaciones, palmeras, cactus, sauces,
+  rocas con musgo/nieve, plantas, trigo, maíz, nenúfar...). `modelos_ext.poner(R, out, "Willow_Autumn_2", M)`.
+- Poly Haven: `catalogo.py polyhaven` muestra los ids probados (rocas escaneadas, faroles, cubos, cajas, barriles,
+  escalera, herramientas, mesas, farola, boca de incendios...); se descargan solos al usarlos.
+- `python3 scripts/catalogo.py props|quaternius|polyhaven salida.jpg [ids...]` regenera las hojas de contacto.
+
 ### Reel con varios personajes: «la escalada» (`scripts/reel_escalada.py`)
 Cinco palitos de colores escalan una pared de montaña al pulso. Cada uno abandona por un motivo que se ve
 (el distraído con el móvil, el miedoso que mira abajo y baja, el que se compara y se sienta, el impaciente que se
@@ -293,6 +306,7 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
 - `scripts/reel_escalada.py` — reel de cinco escaladores (varios personajes, mosaico, altímetro)
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
 - `scripts/modelos.py`, `scripts/modelos_ext.py` — modelos 3D (procedurales, Quaternius y Poly Haven)
-- `modelos/quaternius/` — pack de naturaleza CC0 de Quaternius
+- `modelos/quaternius/` — pack de naturaleza CC0 de Quaternius (150 modelos)
+- `scripts/props.py` — 66 objetos procedurales propios; `scripts/catalogo.py` — hojas de contacto
 - `scripts/estudio.py` — estudio de escultor: mallas procedurales (bustos, rocas, torneados) y escenario
 - `fuentes/` — Lilita One y Poppins Bold (licencia OFL; Poppins viene de la skill stick-figure)

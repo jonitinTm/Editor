@@ -78,7 +78,10 @@ def cargar_archivo(path, suave=None, max_tris=None):
             if dif is not None:
                 dif = np.asarray(dif[:3], float); dif = dif / 255.0 if dif.max() > 1 else dif
                 if path.endswith(".obj"):      # los .mtl de Blender guardan color lineal: a sRGB suave y más saturado
-                    dif = dif ** (1 / 1.7); g = dif.mean(); dif = g + (dif - g) * 1.45
+                    dif = dif ** (1 / 1.7); g = dif.mean()
+                    casi_gris = (dif.max() - dif.min()) / max(dif.max(), 1e-3) < 0.3     # nieve y roca: casi neutros
+                    dif = g + (dif - g) * (0.35 if casi_gris else 1.45)
+                    if casi_gris and g > 0.55: dif = dif * 1.12                         # nieve más blanca
                 col = tuple(np.clip(dif, 0, 1))
         if tex is None and mat is None and hasattr(vis, "main_color"):
             col = tuple(np.asarray(vis.main_color[:3]) / 255.0)
