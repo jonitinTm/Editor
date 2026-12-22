@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import Renderer, T, Rx, Ry, Rz, S
 from world import ENVS, merge, cube, cyl, PI
 from estudio import mesh_inst, mesh_lathe, mesh_rock, mesh_cipres, roca
+import modelos as MO
+from modelos import pino, arbol, hierba, arbusto
 from render_short import Overlay
 from reel_ritmo import (ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, sfx_piedra,
                         pose_mazo, burst, _font)
@@ -67,24 +69,21 @@ def build_fijo(R, rng):
         x = -40 + k * 10 + rng.uniform(-3, 3); z = -rng.uniform(28, 45); s_ = rng.uniform(7, 13)
         mesh_inst(R, out, ("colina", k % 3), lambda k=k: mesh_rock(300 + k % 3, 2, 0.12), T(x, -s_ * 0.35, z) @ S(s_, s_ * 0.6, s_),
                   "#557f37", (0.6, 0.6, 0.6), scl=(s_, s_ * 0.6, s_), spec=0.05)
-    for k in range(22):
+    for k in range(24):
         x = rng.uniform(-16, 16); z = -rng.uniform(4, 20)
         if abs(x) < 6 and z > -6: continue
-        s_ = rng.uniform(0.45, 0.8)
-        if rng.random() < 0.5:
-            mesh_inst(R, out, "cipres", mesh_cipres, T(x, 0, z) @ S(s_, s_, s_), "#2f5a2c", (0.5, 3, 0.5), scl=(s_, s_, s_),
-                      spec=0.05)
-        else:
-            cyl(R, out, T(x, 0, z), 0.12 * s_ * 2, 0.09 * s_ * 2, 2.2 * s_, "#6b4a2c")
-            mesh_inst(R, out, ("copa", k % 3), lambda k=k: mesh_rock(500 + k % 3, 2, 0.2, (1, 0.85, 1)),
-                      T(x, 2.9 * s_, z) @ S(1.6 * s_, 1.6 * s_, 1.6 * s_), "#3f7a34", (0.6, 0.6, 0.6),
-                      scl=(1.6 * s_,) * 3, spec=0.05)
-    # objetos de superficie: carretilla, cubos, cartel
-    cube(R, out, T(5.6, 0.45, -0.6) @ Rz(0.05), (1.2, 0.35, 0.7), "#7a5634", edge=0)
-    cyl(R, out, T(6.2, 0.22, -0.6) @ Rx(PI / 2) @ T(0, -0.05, 0), 0.22, 0.22, 0.1, "#3d3a3a")
-    for x in (-6.0, 6.8):
+        (pino if k % 2 else arbol)(R, out, x, 0, z, rng.uniform(0.55, 0.9), seed=k)
+    for k in range(40):
+        x = rng.uniform(-9, 9)
+        if any(abs(x - c) < HW + 0.2 for c in (SA, SB)): continue
+        hierba(R, out, x, 0.1, rng.uniform(-1.4, 0.6), rng.uniform(0.8, 1.2), seed=k)
+    for x in (-7.6, 8.2):
+        arbusto(R, out, x, 0.1, -0.6, 1.1, seed=int(x))
+    # carretilla y cubos
+    mesh_inst(R, out, "carretilla", MO.carretilla, T(5.9, 0.1, -0.7) @ Ry(0.3), "#7a5634", (0.6, 0.4, 0.4), spec=0.2)
+    for x in (-6.0, 6.9):
         mesh_inst(R, out, ("cubo",), lambda: mesh_lathe([(0.14, 0), (0.2, 0.36), (0.18, 0.36), (0.12, 0.02), (0.0, 0.02)], seg=16),
-                  T(x, 0, -0.3), "#8a8f99", (0.2, 0.2, 0.2), spec=0.6)
+                  T(x, 0.1, -0.3), "#8a8f99", (0.2, 0.2, 0.2), spec=0.6)
     # raíces, rocas, huesos y gemas sueltas en la tierra (asoman por la cara del corte)
     for k in range(9):
         x = rng.uniform(X0 + 0.5, X1 - 0.5)
@@ -693,11 +692,13 @@ def main():
             cyl(R, dyn, T(c + 0.45, 0.35, -0.2), 0.05, 0.05, 0.5, "#6b4a2c")
             bottom = -d_ + 0.1 if not (k and rt) else CY0
             cyl(R, dyn, T(c + 0.45, bottom, -0.2), 0.018, 0.018, 0.7 - bottom, "#c9a46a")
-            cube(R, dyn, T(c - HW + 0.18, -d_ + 1.9, ZB + 0.85), (0.16, 0.24, 0.16), (1.0, 0.75, 0.35), emis=1.0, edge=0)
+            mesh_inst(R, dyn, "farol", MO.farol, T(c - HW + 0.18, -d_ + 1.72, ZB + 0.85), "#3a3a40", (0.15, 0.2, 0.15), spec=0.8)
+            mesh_inst(R, dyn, "farol_luz", MO.farol_luz, T(c - HW + 0.18, -d_ + 1.72, ZB + 0.85), (1.0, 0.78, 0.4),
+                      (0.1, 0.15, 0.1), emis=1.0)
         if t >= t_suelta + 0.3:              # el pico abandonado al fondo del pozo
             M = T(SA + 0.1, -9.5 + 0.06, 0.1) @ Rz(PI / 2 - 0.05)
             cyl(R, dyn, M @ T(0, -0.35, 0), 0.03, 0.03, 0.7, "#7e5432")
-            cube(R, dyn, M @ T(0, 0.35, 0), (0.08, 0.08, 0.7), "#8e949e", edge=0, spec=0.8)
+            mesh_inst(R, dyn, "pico_cabeza", MO.pico_cabeza, M @ T(0, 0.38, 0) @ Rz(-PI / 2), "#8e949e", (0.3, 0.1, 0.1), spec=1.0)
         for p, pozo in terrones:
             if t < p["t"] or t - p["t"] > 4.0: continue
             if pozo == "C":

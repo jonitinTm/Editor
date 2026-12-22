@@ -164,8 +164,9 @@ def mesh_busto(c, q, seed=0):
     return _grid_surface(rings, closed_top=True, flat=True)
 
 def mesh_cipres():
-    prof = [(0.05, 0), (0.42, 0.4), (0.55, 1.6), (0.5, 3.0), (0.36, 4.4), (0.18, 5.6), (0.0, 6.3)]
-    return mesh_lathe(prof, seg=9, flat=True)
+    prof = [(0.05, 0), (0.3, 0.25), (0.46, 0.6), (0.56, 1.6), (0.52, 2.6), (0.5, 3.2), (0.4, 4.3), (0.27, 5.2),
+            (0.14, 5.9), (0.0, 6.4)]
+    return mesh_lathe(prof, seg=14, flutes=7, fdepth=0.2, flat=True)
 
 # ============================================================ helpers de dibujo
 def mesh_inst(R, out, key, maker, M, col, half, **kw):
@@ -174,7 +175,8 @@ def mesh_inst(R, out, key, maker, M, col, half, **kw):
 
 def roca(R, out, M, size, col, seed=0, **kw):
     v = seed % 10
-    mesh_inst(R, out, ("roca", v), lambda: mesh_rock(1000 + v), M @ S(size, size, size), col,
+    from modelos import roca_cincelada
+    mesh_inst(R, out, ("roca2", v), lambda: roca_cincelada(1000 + v), M @ S(size, size, size), col,
               (0.6, 0.6, 0.6), scl=(size, size, size), **kw)
 
 def jarron(R, out, M, kind, col, s=1.0):

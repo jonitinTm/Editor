@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import Renderer, T, Rx, Ry, Rz, S
 from world import ENVS, merge, cube, cyl, PI
 from estudio import mesh_inst, mesh_rock, mesh_cipres, mesh_lathe, roca
+import modelos as MO
+from modelos import pino, arbol, hierba, arbusto
 from render_short import Overlay
 from reel_ritmo import ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, burst
 from reel_minero import (caja, tag_img, con_alfa, aura, chispas_aura, nubes, gotas, onda, glitch, transicion,
@@ -42,61 +44,63 @@ ROCA = dict(pat="piedra", col2="#4e463f", pp=(0.32, 0, 0), spec=0.15)
 # ----------------------------------------------------------------- escenario
 def build_fijo(R, rng):
     out = defaultdict(list)
-    # suelo, árboles, montañas lejanas y nubes
+    # suelo, montañas con nieve, nubes, bosque
     cube(R, out, T(0, -0.06, -10), (160, 0.12, 100), "#6b9440", edge=0)
+    for k in range(8):
+        x = -70 + k * 20 + rng.uniform(-5, 5); z = -rng.uniform(55, 80); s_ = rng.uniform(22, 34); hy = s_ * rng.uniform(0.8, 1.2)
+        mesh_inst(R, out, ("monte", k % 3), lambda k=k: MO.montana(k % 3), T(x, -1, z) @ Ry(k) @ S(s_, hy, s_), "#6c7aa0",
+                  (1, 1, 1), scl=(s_, hy, s_), spec=0.05)
+        mesh_inst(R, out, ("nieve", k % 3), lambda k=k: MO.nieve(k % 3), T(x, -1, z) @ Ry(k) @ S(s_, hy, s_), "#eef2ff",
+                  (1, 1, 1), scl=(s_, hy, s_), spec=0.3)
     for k in range(10):
-        x = -60 + k * 13 + rng.uniform(-4, 4); z = -rng.uniform(45, 70); s_ = rng.uniform(14, 26)
-        mesh_inst(R, out, ("monte", k % 3), lambda k=k: mesh_rock(700 + k % 3, 2, 0.18, (1, 1.3, 0.8)),
-                  T(x, -2, z) @ S(s_, s_ * 1.1, s_), "#6f7fa6", (0.6, 0.6, 0.6), scl=(s_, s_ * 1.1, s_), spec=0.05)
-    for k in range(9):
-        x = rng.uniform(-40, 40); y = rng.uniform(12, 34); z = -rng.uniform(25, 40); s_ = rng.uniform(2.5, 4.5)
-        mesh_inst(R, out, ("nube", k % 3), lambda k=k: mesh_rock(800 + k % 3, 2, 0.12, (1.6, 0.5, 0.8)),
-                  T(x, y, z) @ S(s_, s_, s_), "#fff1e6", (0.6, 0.6, 0.6), scl=(s_,) * 3, emis=0.35, spec=0.0)
-    for k in range(16):
-        x = rng.choice([-1, 1]) * rng.uniform(7, 16); z = rng.uniform(-6, 8); s_ = rng.uniform(0.5, 0.9)
-        mesh_inst(R, out, "cipres", mesh_cipres, T(x, 0, z) @ S(s_, s_, s_), "#2f5a2c", (0.5, 3, 0.5), scl=(s_,) * 3,
-                  spec=0.05)
-    # la pared: bloque grande + rocas que asoman + grietas + matojos
-    caja(R, out, T(0, TOP / 2, -1.6), (20, TOP, 3.2), "#7f756b", **ROCA)
-    y = 0.0                               # estratos: bandas de roca de tonos distintos que sobresalen un poco
-    while y < TOP - 0.4:
-        h = rng.uniform(0.35, 1.2); col = rng.choice(["#8c8072", "#6f665e", "#9a8c7a", "#7a6a5c", "#5f5a57"])
-        x0 = rng.uniform(-10, -6); x1 = rng.uniform(6, 10)
-        caja(R, out, T((x0 + x1) / 2, y + h / 2, -0.02 + rng.uniform(0, 0.08)), (x1 - x0, h * 0.92, 0.2), col,
-             pat="piedra", col2="#4a423b", pp=(rng.uniform(0.3, 0.6), 0, 0), spec=0.12)
-        y += h + rng.uniform(0.2, 1.6)
-    for k in range(120):
-        x = rng.uniform(-9.5, 9.5); y = rng.uniform(0.3, TOP - 0.3); s_ = rng.uniform(0.5, 1.4)
-        roca(R, out, T(x, y, -0.2 * s_) @ Ry(rng.uniform(0, 6)) @ Rz(rng.uniform(0, 6)), s_,
-             rng.choice(["#857a6e", "#6f665e", "#9a8e80", "#5f5852"]), seed=k, **ROCA)
-    for k in range(14):
-        x = rng.uniform(-9, 9); y0 = rng.uniform(0, TOP - 3); h = rng.uniform(1.5, 4)
-        cube(R, out, T(x, y0 + h / 2, 0.01) @ Rz(rng.uniform(-0.25, 0.25)), (0.06, h, 0.05), "#4a433e", edge=0)
-    for k in range(22):
-        x = rng.uniform(-9, 9); y = rng.uniform(1, TOP - 1); s_ = rng.uniform(0.25, 0.5)
-        mesh_inst(R, out, ("mata", k % 3), lambda k=k: mesh_rock(900 + k % 3, 1, 0.3), T(x, y, 0.05) @ S(s_, s_ * 0.8, s_),
-                  "#4f8a3a", (0.6, 0.6, 0.6), scl=(s_,) * 3, spec=0.05)
+        x = rng.uniform(-45, 45); y = rng.uniform(14, 36); z = -rng.uniform(28, 45); s_ = rng.uniform(2.5, 4.5)
+        mesh_inst(R, out, ("nube", k % 3), lambda k=k: MO.nube(k % 3), T(x, y, z) @ S(s_ * 1.4, s_, s_), "#fff1e6",
+                  (1, 1, 1), scl=(s_ * 1.4, s_, s_), emis=0.4, spec=0.0)
+    for k in range(26):
+        x = rng.choice([-1, 1]) * rng.uniform(10.5, 22); z = rng.uniform(-8, 10); s_ = rng.uniform(0.7, 1.2)
+        (pino if k % 3 else arbol)(R, out, x, 0, z, s_, seed=k)
+    for k in range(70):                     # hierba al pie de la pared
+        hierba(R, out, rng.uniform(-10, 10), 0, rng.uniform(0.3, 4.5), rng.uniform(0.8, 1.4), seed=k)
+    for k in range(8):
+        arbusto(R, out, rng.choice([-1, 1]) * rng.uniform(4, 10), 0, rng.uniform(0.5, 3), rng.uniform(0.8, 1.3), seed=k)
+    # la pared: malla de roca con relieve, estratos y grietas (+ fondo para que no se vea a través)
+    caja(R, out, T(0, TOP / 2, -2.4), (20, TOP, 1.6), "#5f574f", **ROCA)
+    mesh_inst(R, out, "acantilado", lambda: MO.acantilado(5, -10.0, 10.0, 0.0, TOP), T(0, 0, 0), "#857a6e", (10, TOP / 2, 0.5),
+              pat="piedra", col2="#4e463f", pp=(0.32, 0, 0), spec=0.12)
+    for k in range(30):                     # bloques sueltos que sobresalen
+        x = rng.uniform(-9.5, 9.5); y = rng.uniform(0.3, TOP - 0.5); s_ = rng.uniform(0.6, 1.3)
+        roca(R, out, T(x, y, -0.2) @ Ry(rng.uniform(0, 6)) @ Rz(rng.uniform(0, 6)), s_,
+             rng.choice(["#857a6e", "#6f665e", "#9a8e80"]), seed=k, **ROCA)
+    for k in range(26):                     # matojos y hierba en la pared
+        x = rng.uniform(-9.5, 9.5); y = rng.uniform(1, TOP - 1)
+        (hierba if k % 2 else arbusto)(R, out, x, y, 0.1, rng.uniform(0.6, 1.0), seed=k)
     # presas por carril (el camino de cada uno)
     for nm, (_, _, _, _, x) in PJ.items():
         y = 0.6
         while y < TOP - 0.3:
             for sx in (-0.32, 0.32):
-                roca(R, out, T(x + sx, y + (0.3 if sx > 0 else 0), 0.08), 0.13, "#b3a998", seed=int(y * 7 + x * 3) % 10,
+                roca(R, out, T(x + sx, y + (0.3 if sx > 0 else 0), 0.25), 0.15, "#b3a998", seed=int(y * 7 + x * 3) % 10,
                      **ROCA)
             y += 0.7
-    # repisas con hierba
+    # repisas: losas de roca con hierba y arbustos
     for yl in LED:
-        caja(R, out, T(0, yl - 0.2, 0.25), (19, 0.4, 1.3), "#8b8178", **ROCA)
-        caja(R, out, T(0, yl + 0.03, 0.25), (19, 0.08, 1.32), "#6f9a3c", spec=0.05)
-        for k in range(6):
-            x = rng.uniform(-9, 9); s_ = rng.uniform(0.3, 0.55)
-            mesh_inst(R, out, ("mata", k % 3), lambda k=k: mesh_rock(900 + k % 3, 1, 0.3), T(x, yl + 0.1, 0.0) @ S(s_, s_, s_),
-                      "#4f8a3a", (0.6, 0.6, 0.6), scl=(s_,) * 3, spec=0.05)
-    # cima: césped, árboles y un mojón de piedras
+        x = -10.0; k = 0
+        while x < 10:
+            w = rng.uniform(1.8, 2.6)
+            mesh_inst(R, out, ("losa", k % 4), lambda k=k: MO.roca_cincelada(2000 + k % 4, rough=0.12),
+                      T(x + w / 2, yl - 0.27, 0.35) @ S(w * 1.15, 0.6, 1.6), "#8a7f73", (0.5, 0.5, 0.5),
+                      scl=(w * 1.15, 0.6, 1.6), **ROCA)
+            x += w * 0.9; k += 1
+        for k in range(16):
+            hierba(R, out, rng.uniform(-9.5, 9.5), yl + 0.02, rng.uniform(0.0, 0.9), rng.uniform(0.7, 1.1), seed=k + 40)
+        for k in range(5):
+            arbusto(R, out, rng.uniform(-9, 9), yl, rng.uniform(-0.1, 0.4), rng.uniform(0.7, 1.0), seed=k)
+    # cima: césped, pinos, arbustos y un mojón de piedras
     caja(R, out, T(0, TOP + 0.05, -1.6), (20, 0.14, 3.24), "#6f9a3c", spec=0.05)
     for x in (-7.5, -5.2, 5.0, 7.8):
-        mesh_inst(R, out, "cipres", mesh_cipres, T(x, TOP, -2.0) @ S(0.6, 0.6, 0.6), "#2f5a2c", (0.5, 3, 0.5),
-                  scl=(0.6,) * 3, spec=0.05)
+        pino(R, out, x, TOP, -2.0, 0.75, seed=int(x * 3))
+    for k in range(20):
+        hierba(R, out, rng.uniform(-9.5, 9.5), TOP + 0.1, rng.uniform(-1.5, 0.0), 1.0, seed=k + 80)
     for k, (x, s_) in enumerate(((-2.2, 0.45), (-2.2, 0.32), (-2.2, 0.22))):
         roca(R, out, T(x, TOP + 0.2 + k * 0.32, -0.8), s_, "#9a9086", seed=k, **ROCA)
     return out
@@ -347,7 +351,7 @@ def main():
     R = Renderer(W, H, samples=4 if not args.rapido else 2, shadow_size=2048 if not args.rapido else 1024)
     ov = Overlay(W, H)
     fijo = build_fijo(R, random.Random(21))
-    env = dict(ENVS["tarde"]); env.update(fog=0.004, sun_dir=(0.35, 0.55, 0.75), sun_col=(1.05, 0.78, 0.55), fill=0.3)
+    env = dict(ENVS["tarde"]); env.update(fog=0.004, sun_dir=(0.68, 0.5, 0.53), sun_col=(1.1, 0.8, 0.56), fill=0.24)
     tmp = os.path.join(os.path.dirname(os.path.abspath(args.salida)), ".tmp_escalada"); os.makedirs(tmp, exist_ok=True)
     wav = build_audio(g, [], [], 0, 0, total, tmp)
     t_a = args.desde; t_b = args.hasta or total
@@ -461,10 +465,11 @@ def main():
             if 0 <= t - p["t"] < 3: volar(R, dyn, p, t, LED[1] + 0.07)
         if t >= t_cima + 0.3:            # bandera que se clava y ondea
             a = t - t_cima - 0.3; k = ss(0, 0.25, a)
-            cyl(R, dyn, T(0.75, TOP + 2.2 * (1 - k) * 0.4, 0.1), 0.035, 0.035, 2.2, "#e8e8ea")
-            for j in range(4):
-                cube(R, dyn, T(0.75 + 0.2 + j * 0.25, TOP + 1.9 + 2.2 * (1 - k) * 0.4 + 0.06 * math.sin(t * 8 - j), 0.1),
-                     (0.26, 0.6, 0.03), (0.3, 0.75, 1.0), edge=0, emis=0.25)
+            yb = TOP + 0.88 * (1 - k)
+            mesh_inst(R, dyn, "mastil", MO.mastil, T(0.75, yb, 0.1), "#e8e8ea", (0.1, 1.2, 0.1), spec=0.8)
+            fa = int((t * 1.6 % 1.0) * 12)
+            mesh_inst(R, dyn, ("banderin", fa), lambda: MO.banderin(fa / 12), T(0.79, yb + 1.85, 0.1), (0.3, 0.75, 1.0),
+                      (0.5, 0.3, 0.1), emis=0.2)
         idx, shot, u, tcut = plano(t)
         kind, subj, roll = shot[1], shot[2], shot[3]
         if kind in ("split", "mosaico"):
