@@ -953,6 +953,18 @@ def reloj_pared():
     e.U(caja((0.0, 0.2, 0.022), (0.0015, 0.12, 0.002), R=rot(0, 0, 2.6)), "rojo")
     return e
 
+def moai_tallado(etapa, n=5):
+    """Etapas de tallado: 0 = bloque en bruto con marcas de cincel, n = moái terminado."""
+    m = moai(False)
+    if etapa >= n: return m
+    t = etapa / n
+    bloque = caja((0, 1.0, 0.0), (0.5, 1.0, 0.4), 0.08)
+    e = Escultura(m.lo, m.hi); e.mats = dict(m.mats)
+    forma = lambda p: (1 - t) * (bloque(p) + 0.03 * ruido(p, 6, 7) + 0.01 * ruido(p, 17, 8)) + t * m.eval(p)
+    e.U(forma, "piedra")
+    e.X(lambda p: -0.012 * (1 - t) * np.abs(ruido(p, 13, 9)) - 0.004 * (1 - t) * np.abs(ruido(p, 37, 11)))   # golpes
+    return e
+
 MODELOS = {
     "moai": moai, "moai_sombrero": moai_sombrero, "pato_goma": pato_goma, "retrete": retrete, "platano": platano,
     "cono_trafico": cono_trafico, "gnomo": gnomo, "flamenco": flamenco, "pina": pina, "donut": donut,
@@ -964,14 +976,16 @@ MODELOS = {
     "escudo": escudo, "tortuga": tortuga, "caracol": caracol, "conejo": conejo, "dado": dado, "rey_ajedrez": rey_ajedrez,
     "roca_sisifo": roca_sisifo, "muro_ladrillos": muro_ladrillos, "brote": brote, "ancla": ancla, "antorcha": antorcha,
     "microfono": microfono, "zapatilla": zapatilla, "yunque_toon": yunque_toon, "megafono": megafono, "calavera": calavera,
-    "reloj_pared": reloj_pared, "helado": helado, "pollo_goma": pollo_goma, "semaforo": semaforo,
+    "reloj_pared": reloj_pared,
+    **{f"moai_t{k}": (lambda k=k: moai_tallado(k)) for k in range(6)}, "helado": helado, "pollo_goma": pollo_goma, "semaforo": semaforo,
     "maleta": maleta, "guitarra": guitarra, "banera": banera, "calabaza": calabaza, "bolsa_dinero": bolsa_dinero,
 }
 
 def piezas(nombre, res=150):
     """{material: (malla (N,8) f4, color, opciones)} con caché en disco."""
     fn = MODELOS[nombre]
-    src = inspect.getsource(fn) + inspect.getsource(Escultura) + str(res)
+    src = inspect.getsource(fn) + inspect.getsource(Escultura) + str(res) + nombre
+    if nombre.startswith("moai"): src += inspect.getsource(moai) + inspect.getsource(moai_tallado)
     hsh = hashlib.md5(src.encode()).hexdigest()[:10]
     path = os.path.join(CACHE, f"{nombre}_{hsh}.npz")
     e = fn()

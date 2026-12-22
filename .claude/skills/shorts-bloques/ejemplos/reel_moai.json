@@ -1,0 +1,144 @@
+{
+ "musica": "/root/.claude/uploads/53decc49-8293-5010-8e04-13e0bb8533ff/b6312bdd-YTSave.to_YouTube_Media_xqe0-uYHqnM_X-COOL-Instrumental-Ultra-Slowed_008_256k.m4a",
+ "musica_desde": 0.0,
+ "volumen_musica": 0.95,
+ "fundido": 1.8,
+ "periodo": 0.53281,
+ "primer_pulso": 0.512,
+ "caida": 15,
+ "duracion": 36.5,
+ "titulo": "El moái",
+ "frases": [
+  {
+   "b": 1,
+   "texto": "todos quieren su moái",
+   "resaltar": [
+    "moái"
+   ],
+   "hasta": 4
+  },
+  {
+   "b": 4,
+   "texto": "nadie quiere tallarlo",
+   "resaltar": [
+    "tallarlo"
+   ],
+   "hasta": 8
+  },
+  {
+   "b": 9,
+   "texto": "él empezó",
+   "hasta": 11
+  },
+  {
+   "b": 12,
+   "texto": "*mirada de moái*",
+   "tam": 96,
+   "resaltar": [
+    "moái*"
+   ],
+   "hasta": 13.5,
+   "y": 0.72
+  },
+  {
+   "b": 15,
+   "texto": "¡a tallar!",
+   "tam": 120,
+   "resaltar": [
+    "tallar!"
+   ],
+   "hasta": 17,
+   "y": 0.5
+  },
+  {
+   "b": 23,
+   "texto": "golpe a golpe",
+   "resaltar": [
+    "golpe"
+   ],
+   "hasta": 27
+  },
+  {
+   "b": 29,
+   "texto": "día tras día",
+   "resaltar": [
+    "día"
+   ],
+   "hasta": 33
+  },
+  {
+   "b": 33,
+   "texto": "quiso rendirse",
+   "resaltar": [
+    "rendirse"
+   ],
+   "hasta": 34.5
+  },
+  {
+   "b": 34.5,
+   "texto": "*mirada de moái*",
+   "tam": 96,
+   "resaltar": [
+    "moái*"
+   ],
+   "hasta": 36,
+   "y": 0.72
+  },
+  {
+   "b": 37,
+   "texto": "y siguió",
+   "tam": 110,
+   "resaltar": [
+    "siguió"
+   ],
+   "hasta": 39,
+   "y": 0.6
+  },
+  {
+   "b": 47,
+   "texto": "sin atajos",
+   "hasta": 51
+  },
+  {
+   "b": 51,
+   "texto": "sin excusas",
+   "resaltar": [
+    "excusas"
+   ],
+   "hasta": 55
+  },
+  {
+   "b": 55,
+   "texto": "¡LO HIZO!",
+   "tam": 130,
+   "resaltar": [
+    "hizo!"
+   ],
+   "hasta": 57.5,
+   "y": 0.42
+  },
+  {
+   "b": 57.5,
+   "texto": "no es talento",
+   "hasta": 59.5
+  },
+  {
+   "b": 59.5,
+   "texto": "es constancia",
+   "resaltar": [
+    "constancia"
+   ],
+   "hasta": 64,
+   "y": 0.62
+  },
+  {
+   "b": 64,
+   "texto": "sigue tallando",
+   "tam": 110,
+   "resaltar": [
+    "tallando"
+   ],
+   "y": 0.6
+  }
+ ]
+}

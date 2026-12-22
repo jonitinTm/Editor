@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""Reel motivador con humor: «el moái».
+
+Todos quieren su moái; nadie quiere tallarlo. Un palito empieza a tallar un bloque de piedra en una isla.
+Cada vez que se distrae o quiere rendirse, un moái viejo de la plataforma le echa «la mirada de moái»
+(zoom de golpe, cara impasible, giro de cabeza). En la caída de la canción: montaje de tallado al pulso,
+el bloque cambia de forma por etapas y pasan los días (día, atardecer, noche) con un contador. Al final
+su moái está hecho, él se planta al lado con cara de moái y los moáis viejos se giran a mirarle.
+
+Mismo formato adictivo que reel_escalada.py: planos al pulso, transiciones que rotan, latido, glitch,
+rótulos en la zona segura y solo la canción.
+
+Uso:
+  python3 reel_moai.py guion.json salida.mp4 [--rapido] [--fotos carpeta] [--desde s --hasta s]
+"""
+import argparse, json, math, os, random, subprocess, sys, time
+from collections import defaultdict
+import numpy as np
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from engine import Renderer, T, Rx, Ry, Rz, S
+from world import ENVS, merge, cube, PI
+import modelos as MO
+import modelos_ext as X
+from modelos import hierba, arbusto
+from props import poner_obj
+from render_short import Overlay
+from reel_ritmo import ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, burst, pose_mazo
+from reel_minero import caja, tag_img, con_alfa, aura, chispas_aura, nubes, gotas, onda, glitch, transicion, build_audio, volar
+from reel_escalada import pose_mirar_arriba, pose_sentado_borde, pose_victoria, telefono
+
+YO = ("EL TERCO", (80, 200, 255), (14, 84, 150))          # el escultor: relleno y contorno
+MO_TAG = ("EL MOÁI", (225, 215, 200), (70, 62, 54))
+ESC = 1.9                                                  # escala del moái que talla (≈3,8 m)
+SX, SZ = -1.55, 0.35                                       # posición del escultor junto al bloque
+AHU_Z = -9.0; AHU_Y = 0.7; VIEJOS = [(-5.25, "moai"), (-1.75, "moai_sombrero"), (1.75, "moai"), (5.25, "moai_sombrero")]
+ROCA = dict(pat="piedra", col2="#5a524a", pp=(0.3, 0, 0), spec=0.12)
+
+# ----------------------------------------------------------------- escenario fijo
+def build_fijo(R, rng):
+    out = defaultdict(list)
+    cube(R, out, T(0, -0.06, 6), (140, 0.12, 40), "#6f9a45", edge=0)                       # hierba de la isla
+    cube(R, out, T(0, -0.12, -16.5), (140, 0.12, 5), "#d8c79a", edge=0, spec=0.1)          # arena
+    cube(R, out, T(0, -0.35, -120), (600, 0.1, 200), "#2f7fbf", edge=0, spec=1.0, shin=120.0)   # mar
+    for k in range(6):                                                                      # colinas a los lados
+        x = rng.choice([-1, 1]) * rng.uniform(30, 60); z = rng.uniform(-30, 10); s_ = rng.uniform(10, 18)
+        mesh_k = ("monte", k % 3)
+        from estudio import mesh_inst
+        mesh_inst(R, out, mesh_k, lambda k=k: MO.montana(k % 3), T(x, -1, z) @ Ry(k) @ S(s_, s_ * 0.45, s_), "#5f8a45",
+                  (1, 1, 1), scl=(s_, s_ * 0.45, s_), spec=0.05)
+    # ahu: plataforma de piedra de los moáis viejos
+    caja(R, out, T(0, AHU_Y / 2, AHU_Z), (14.5, AHU_Y, 2.4), "#8a8076", **ROCA)
+    for i in range(12):
+        caja(R, out, T(-6.6 + i * 1.2, AHU_Y / 2, AHU_Z + 1.21), (1.16, AHU_Y - 0.04, 0.02), "#968c80", **ROCA)
+    # palmeras, hierba, arbustos y rocas
+    for k in range(14):
+        x = rng.choice([-1, 1]) * rng.uniform(8.5, 20); z = rng.uniform(-14, 10); s_ = rng.uniform(1.6, 2.4)
+        X.poner(R, out, "PalmTree_%d" % (1 + k % 4), T(x, 0, z) @ Ry(rng.uniform(0, 6)) @ S(s_, s_, s_), spec=0.05)
+    for k in range(110):
+        x = rng.uniform(-14, 14); z = rng.uniform(-8, 9)
+        if abs(x) < 2.2 and abs(z) < 1.6: continue
+        hierba(R, out, x, 0, z, rng.uniform(0.8, 1.5), seed=k)
+    for k in range(10):
+        arbusto(R, out, rng.choice([-1, 1]) * rng.uniform(3.5, 12), 0, rng.uniform(-7, 6), rng.uniform(0.8, 1.3), seed=k)
+    for k in range(10):
+        x = rng.choice([-1, 1]) * rng.uniform(3, 13); s_ = rng.uniform(0.5, 1.1)
+        MO.piedra(R, out, T(x, 0, rng.uniform(-7, 7)) @ Ry(rng.uniform(0, 6)) @ S(s_, s_, s_), seed=k, musgo=k % 2 == 0,
+                  tinte=(0.58, 0.54, 0.49))
+    # el taller: cubo, caja de herramientas
+    MO.prop(R, out, "wooden_bucket_01", T(-2.6, 0, 1.4) @ Ry(0.6) @ S(1.3, 1.3, 1.3))
+    MO.prop(R, out, "wooden_crate_01", T(2.2, 0, 1.2) @ Ry(-0.4) @ S(1.4, 1.4, 1.4))
+    return out
+
+# ----------------------------------------------------------------- poses propias
+def pose_moai(t):
+    """De pie, rígido, manos sobre la tripa: cara de moái."""
+    return dict(sh_l=0.35, sh_r=0.35, el_l=1.75, el_r=1.75, shz_l=-0.1, shz_r=-0.1, head_x=-0.05, lean=-0.02)
+
+def pose_suelo(t, brazos="rodillas"):
+    p = pose_sentado_borde(t, brazos)
+    p.update(bob=-0.47, hip_l=1.6, hip_r=1.5, knee_l=1.9, knee_r=1.8)
+    if brazos == "rodillas": p.update(head_x=0.75, sh_l=1.0, sh_r=1.0, el_l=0.9, el_r=0.9)
+    return p
+
+def env_mezcla(a, b, k):
+    out = {}
+    for key in a:
+        va, vb = a[key], b.get(key, a[key])
+        out[key] = tuple(lerp(x, y, k) for x, y in zip(va, vb)) if isinstance(va, tuple) else lerp(va, vb, k)
+    return out
+
+def contador(img, sc, dia):
+    tg = tag_img(f"DÍA {dia}", int(64 * sc), (255, 255, 255), (30, 26, 34), max(5, int(8 * sc)))
+    W = img.width; d = ImageDraw.Draw(img)
+    x0 = W - tg.width - int(46 * sc); y0 = int(img.height * 0.1)
+    d.rounded_rectangle([x0 - 22 * sc, y0 - 14 * sc, x0 + tg.width + 22 * sc, y0 + tg.height + 10 * sc], radius=int(18 * sc),
+                        fill=(225, 60, 60, 230), outline=(255, 255, 255, 255), width=max(2, int(4 * sc)))
+    img.alpha_composite(tg, (x0, y0))
+
+def vineta(img, k):
+    """Oscurece los bordes (mirada de moái)."""
+    if k <= 0: return img
+    W, H = img.size
+    yy, xx = np.mgrid[0:H, 0:W]
+    r = np.sqrt(((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2)
+    m = np.clip((r - 0.55) / 0.6, 0, 1) * k
+    arr = np.asarray(img.convert("RGB"), np.float32) * (1 - 0.85 * m[..., None])
+    return Image.fromarray(arr.astype(np.uint8)).convert("RGBA")
+
+# ----------------------------------------------------------------- principal
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("guion"); ap.add_argument("salida")
+    ap.add_argument("--rapido", action="store_true"); ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--fotos", default=None)
+    ap.add_argument("--desde", type=float, default=0.0); ap.add_argument("--hasta", type=float, default=None)
+    args = ap.parse_args()
+    g = json.load(open(args.guion, encoding="utf-8"))
+    P = float(g["periodo"]); B0 = float(g["primer_pulso"]); D = int(g["caida"])
+    beat = lambda b: B0 + b * P
+    total = float(g["duracion"]); fps = args.fps
+    W, H = (540, 960) if args.rapido else (1080, 1920)
+    sc = W / 1080
+    FOV = 40.0
+
+    # --- golpes (al pulso) y etapas del tallado
+    def golpes(b0, b1, cada):
+        out = []; b = b0
+        while b < b1 - 1e-6: out.append(beat(b)); b += cada
+        return out
+    HITS = golpes(9, 11, 1.0) + golpes(D, 33, 1.0) + golpes(37, 55, 0.5)
+    WL = {h: (0.42 if h < beat(D) else (0.36 if h < beat(37) else 0.22)) for h in HITS}
+    ETAPAS = [(0, 0), (19, 1), (25, 2), (31, 3), (45, 4), (55, 5)]          # (pulso, etapa)
+    def etapa(t):
+        bt = (t - B0) / P
+        return max(e for b, e in ETAPAS if bt >= b) if bt >= 0 else 0
+    T_ET = [beat(b) for b, e in ETAPAS[1:]]
+    t_movil = beat(11); t_mira1 = beat(12); t_levanta1 = beat(13.5)
+    t_cansa = beat(33); t_mira2 = beat(34.5); t_levanta2 = beat(36); t_escalera = beat(37); t_suelo = beat(47)
+    t_fin = beat(55); t_moai = beat(57.5); t_giran = beat(59.5)
+
+    def z_de(t):
+        return lerp(SZ, 1.25, ss(0, 0.3, t - t_fin)) if t >= t_fin else SZ
+
+    def estado(t):
+        """(x, y, yaw, pose, extra) del escultor."""
+        bt = (t - B0) / P
+        if bt < 9:
+            return SX - 0.35, 0.0, PI / 2 - 0.5, pose_mirar_arriba(t), None
+        if t_movil <= t < t_levanta1:
+            a = t - t_movil
+            return SX - 0.4, 0.0, lerp(PI / 2, 0.25, ss(0, 0.3, a)), pose_suelo(t, "movil"), "movil"
+        if t_levanta1 <= t < beat(D):
+            k = ss(0, 0.35, t - t_levanta1)
+            p = dict(pose_suelo(t), bob=lerp(-0.47, 0, k), hip_l=lerp(1.6, 0, k), hip_r=lerp(1.5, 0, k), knee_l=lerp(1.9, 0, k),
+                     knee_r=lerp(1.8, 0, k), head_x=lerp(0.6, -0.1, k), hold="martillo", sh_r=0.85, el_r=0.12)
+            return SX, 0.0, lerp(0.25, PI / 2, k), p, None
+        if t_cansa <= t < t_escalera:
+            if t < t_levanta2:
+                return SX - 0.3, 0.0, lerp(PI / 2, 0.4, ss(0, 0.3, t - t_cansa)), pose_suelo(t), "cansado"
+            k = ss(0, 0.4, t - t_levanta2)
+            p = dict(pose_suelo(t), bob=lerp(-0.47, 0, k), hip_l=lerp(1.6, 0, k), hip_r=lerp(1.5, 0, k), knee_l=lerp(1.9, 0, k),
+                     knee_r=lerp(1.8, 0, k), head_x=lerp(0.75, -0.2, k), hold="martillo", sh_r=lerp(1.0, 2.6, k), el_r=0.12)
+            return SX - 0.3 * (1 - k), 0.0, lerp(0.4, PI / 2, k), p, "fuerza" if k > 0.5 else None
+        if t >= t_fin:
+            a = t - t_fin
+            if t < t_moai:
+                return lerp(SX, -1.3, ss(0, 0.3, a)), 0.0, lerp(PI / 2, 0.15, ss(0, 0.3, a)), pose_victoria(a), "cima"
+            return -1.3, 0.0, 0.0, pose_moai(t), "moai"
+        y = 1.35 if t_escalera <= t < t_suelo else 0.0
+        x = SX + (0.12 if y > 0 else 0.0)
+        p = pose_mazo(t, HITS, WL)
+        return x, y, PI / 2, p, "talla"
+
+    def contacto(h):
+        x, y = estado(h + 0.01)[:2]
+        return np.array([x + 0.72, y + 1.05, SZ + 0.1])
+
+    # --- planos al pulso: (pulso, tipo, sujeto, giro)
+    SHOTS = [(0, "isla", None, 0), (3, "moais", None, 0), (5, "bloque", None, 0), (7, "cerca", None, -4),
+             (9, "bloque", None, 0), (10, "detalle", None, 0), (11, "cerca", None, 0), (12, "mirada", 1, 0),
+             (13.5, "cerca", None, 0), (15, "orbita", None, 0), (17, "detalle", None, 6), (18, "contra", None, 0),
+             (19, "orbita", None, 0), (21, "cerca", None, 6), (22, "detalle", None, 0), (23, "bloque", None, -5),
+             (25, "orbita", None, 0), (27, "contra", None, 0), (28, "detalle", None, -5), (29, "cerca", None, 0),
+             (31, "orbita", None, 0), (33, "cerca", None, 0), (34.5, "mirada", 2, 0), (36, "cerca", None, 0),
+             (37, "contra", None, 0), (39, "detalle", None, 6), (40, "orbita", None, 0), (41, "cerca", None, -6),
+             (42, "detalle", None, 0), (43, "bloque", None, 5), (45, "orbita", None, 0), (47, "contra", None, -5),
+             (48, "detalle", None, 0), (49, "cerca", None, 6), (50, "orbita", None, 0), (51, "detalle", None, -6),
+             (52, "contra", None, 0), (53, "cerca", None, 5), (54, "detalle", None, 0), (55, "revela", None, 0),
+             (57.5, "dos", None, 0), (59.5, "moais_giran", None, 0), (61.5, "final", None, 0)]
+    def plano(t):
+        bt = (t - B0) / P
+        i = max((k for k, s in enumerate(SHOTS) if s[0] <= bt), default=0)
+        b0 = SHOTS[i][0]; b1 = SHOTS[i + 1][0] if i + 1 < len(SHOTS) else (total - B0) / P + 0.01
+        return i, SHOTS[i], max(0.0, min(1.0, (bt - b0) / (b1 - b0))), beat(b0)
+
+    def ultimo_golpe(t):
+        return next((h for h in reversed(HITS) if h <= t), None)
+
+    def camara(t, kind, subj, u, idx):
+        side = 1 if idx % 2 else -1; ue = ss(0, 1, u)
+        x, y = estado(t)[:2]
+        if kind == "isla":
+            tgt = np.array([0.0, 2.6, AHU_Z]); return np.array([0.0, lerp(7.0, 4.6, ue), lerp(24.0, 15.0, ue)]), tgt, FOV
+        if kind == "moais":
+            tgt = np.array([0.0, 3.3, AHU_Z]); return np.array([lerp(-7.0, -3.5, ue), 0.9, AHU_Z + 7.5]), tgt, FOV + 6
+        if kind == "mirada":
+            mx = VIEJOS[1][0]; tgt = np.array([mx, AHU_Y + 1.33 * 2.3, AHU_Z + 0.5])
+            a = t - beat(12 if subj == 1 else 34.5)
+            d = lerp(9.0, 5.2, ss(0, 0.16, a)) - 0.4 * ue             # zoom de golpe hacia la cara
+            return tgt + np.array([1.5, 0.1, d]), tgt, FOV - 10
+        if kind == "bloque":
+            tgt = np.array([-0.6, 1.7, 0.2]); return tgt + np.array([lerp(-4.4, -3.8, ue), 0.7, lerp(5.6, 5.0, ue)]), tgt, FOV
+        if kind == "detalle":
+            h = ultimo_golpe(t) or HITS[0]; c = contacto(h)
+            return c + np.array([1.35 + side * 0.2, 0.4, lerp(2.9, 2.5, ue)]), c + np.array([0.3, -0.05, 0]), FOV
+        if kind == "cerca":
+            tgt = np.array([x, y + 1.0, SZ]); return tgt + np.array([-1.3 + side * 0.5, 0.35, lerp(4.4, 3.8, ue)]), tgt, FOV
+        if kind == "contra":
+            tgt = np.array([x + 0.5, y + 1.7, SZ]); eye = tgt + np.array([-1.6, -1.9 - (y > 0) * 0.8, lerp(4.0, 3.4, ue)])
+            eye[1] = max(eye[1], 0.3); return eye, tgt, FOV
+        if kind == "orbita":
+            ang = (-1.25 if idx % 2 else 0.35) + (0.7 if idx % 2 else -0.7) * ue
+            tgt = np.array([-0.3, 1.9, 0.0]); r = 7.0
+            return tgt + np.array([r * math.sin(ang), 0.9, r * math.cos(ang)]), tgt, FOV
+        if kind == "revela":
+            ang = lerp(-0.7, 0.15, ss(0, 1, u)); tgt = np.array([-0.2, 2.1, 0.0]); r = lerp(4.6, 6.2, ue)
+            return tgt + np.array([r * math.sin(ang), -1.3, r * math.cos(ang)]), tgt, FOV + 6
+        if kind == "dos":
+            tgt = np.array([-0.55, 1.95, 0.6]); return tgt + np.array([0.2, 0.25, lerp(7.6, 7.0, ue)]), tgt, FOV
+        if kind == "moais_giran":
+            tgt = np.array([-1.9, 2.6, AHU_Z]); return np.array([lerp(-3.3, -2.8, ue), 1.7, lerp(8.4, 7.8, ue)]), tgt, FOV + 6
+        k = ss(0, 0.85, u)               # final: se aleja y enseña su moái delante de los viejos
+        tgt = np.array([0.0, lerp(2.0, 2.6, k), lerp(0.0, -4.0, k)])
+        return np.array([0.0, lerp(2.4, 8.0, k), lerp(7.5, 25.0, k)]), tgt, FOV
+
+    # --- efectos ligados a golpes y momentos
+    rng = random.Random(5)
+    lascas = []
+    for j, h in enumerate(HITS):
+        c = contacto(h)
+        for i in range(3 if h >= beat(D) else 2):
+            lascas.append(dict(t=h, c=c + np.array([0.05, rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1)]),
+                               v=np.array([rng.uniform(-2.6, -0.6), rng.uniform(1.0, 3.2), rng.uniform(-0.4, 1.6)]),
+                               s=rng.uniform(0.04, 0.09), rot=(rng.uniform(-9, 9), rng.uniform(-9, 9)), seed=j * 3 + i,
+                               col="#9a9086", kw=ROCA))
+    fx2 = [dict(tipo="chispas", t0=h, c=contacto(h), n=10 if h >= beat(D) else 6, seed=k) for k, h in enumerate(HITS)]
+    for k, te in enumerate(T_ET):
+        fx2.append(dict(tipo="polvo", t0=te, c=np.array([0.0, 0.6, 0.6]), n=22, seed=50 + k, col="#d8cfc2", life=1.1, r=1.6))
+    fx2 += [dict(tipo="destellos", t0=t_fin + 0.1, c=np.array([0.0, 2.6, 0.9]), n=16, seed=90, life=2.2),
+            dict(tipo="chispas", t0=t_fin, c=np.array([-0.3, 2.4, 0.8]), n=40, seed=91)]
+
+    # --- render
+    R = Renderer(W, H, samples=4 if not args.rapido else 2, shadow_size=2048 if not args.rapido else 1024)
+    ov = Overlay(W, H)
+    fijo = build_fijo(R, random.Random(31))
+    E_TARDE = dict(ENVS["tarde"]); E_TARDE.update(fog=0.004, sun_dir=(0.7, 0.42, -0.58), sun_col=(1.15, 0.78, 0.52), fill=0.32)
+    E_DIA = dict(ENVS["dia"]); E_DIA.update(fog=0.003, sun_dir=(0.55, 0.75, 0.38), fill=0.2)
+    E_NOCHE = dict(ENVS["noche"]); E_NOCHE.update(fog=0.006, fill=0.3)
+    CLAVES = [(0, E_TARDE), (18.6, E_TARDE), (19, E_DIA), (24.6, E_DIA), (25, E_NOCHE), (36.6, E_NOCHE), (37, E_DIA),
+              (44.6, E_DIA), (45, E_TARDE)]
+    def env_de(bt):
+        for (b0, e0), (b1, e1) in zip(CLAVES, CLAVES[1:]):
+            if bt < b1: return env_mezcla(e0, e1, ss(b0, b1, bt)) if e0 is not e1 else e0
+        return CLAVES[-1][1]
+    tmp = os.path.join(os.path.dirname(os.path.abspath(args.salida)), ".tmp_moai"); os.makedirs(tmp, exist_ok=True)
+    wav = build_audio(g, [], [], 0, 0, total, tmp)
+    t_a = args.desde; t_b = args.hasta or total
+    nframes = int(round((t_b - t_a) * fps))
+    ff = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                           "-r", str(fps), "-i", "-", "-ss", f"{t_a:.3f}", "-i", wav, "-c:v", "libx264", "-preset", "medium",
+                           "-crf", "18" if not args.rapido else "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                           "-shortest", "-movflags", "+faststart", args.salida], stdin=subprocess.PIPE)
+    if args.fotos: os.makedirs(args.fotos, exist_ok=True)
+    FAROL = np.array([-2.5, 0.0, 0.9])
+
+    def aura_k(t):
+        bt = (t - B0) / P
+        pul = math.exp(-((bt % 1.0) * P) * 7) if D <= bt < 55 else 0.0
+        if t >= t_fin:
+            a = t - t_fin; return 1.0 + 1.4 * math.exp(-a * 1.5) + 0.15 * math.sin(a * 6)
+        if t_movil <= t < t_levanta1 or t_cansa <= t < t_levanta2: return 0.08
+        base = 0.25 + 0.35 * ss(D - 1, D, bt) + 0.45 * ss(37, 55, bt)
+        if t_levanta2 <= t < t_escalera: base = 0.9 * ss(0, 0.5, t - t_levanta2)
+        return base + 0.35 * pul
+
+    def yaw_viejo(i, t):
+        """Los moáis viejos: el del centro mira de reojo al que se distrae; al final todos se giran hacia él."""
+        y = 0.0
+        if i == 1:
+            for t0 in (t_mira1, t_mira2):                       # se gira despacio... y te mira
+                a = t - t0; y += 0.3 * ss(0.1, 0.45, a) * (1 - ss(1.4, 1.8, a))
+        if t >= t_giran:
+            mx = VIEJOS[i][0]; obj = math.atan2(-1.3 - mx, 1.25 - AHU_Z) * 2.5
+            y += obj * ss(0.1, 0.7, t - t_giran - i * 0.12)
+        return y
+
+    def vista(t, dyn, eye, tgt, fov, kind):
+        nonlocal E_TARDE
+        bt = (t - B0) / P
+        if D <= bt < 55:
+            fov *= 1 - (0.03 if bt < 47 else 0.05) * math.exp(-((bt % 1.0) * P) * 9)
+        for tm in [t_fin] + T_ET:
+            if 0 <= t - tm < 0.6: fov *= 1 - 0.1 * math.exp(-(t - tm) * 5)
+        h = ultimo_golpe(t)
+        if h is not None and t - h < 0.12 and kind in ("detalle", "cerca", "contra"):
+            eye = eye + np.array([math.sin(t * 90), math.sin(t * 70), 0]) * 0.035 * (1 - (t - h) / 0.12)
+        env = env_de(bt)
+        if kind == "mirada" and env.get("night"): env = env_mezcla(env, E_TARDE, 0.45); env["night"] = 0
+        img, vp = R.render(merge(fijo, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=np.array([tgt[0], 1.0, tgt[2]]),
+                           shadow_extent=14, ao=1.0)
+        img = ov.grade(img).convert("RGBA")
+        arr = None; foc = H / 2 / math.tan(math.radians(fov) / 2)
+        noche = env.get("night", 0)
+        if not noche:                                                  # sol sobre el mar
+            sol = np.array(env["sun_dir"]) * 90 + np.array([0, -10, 0])
+            q = _pr(vp, sol, W, H)
+            if q:
+                arr = np.asarray(img.convert("RGB"), np.float32)
+                kk = 0.45 + (1.0 * ss(0, 1.5, t - t_fin) if t >= t_fin else 0)
+                _add_glow(arr, q[0], q[1], 30 * foc / q[2], (255, 200, 120), kk)
+        else:                                                          # de noche, el farol
+            q = _pr(vp, FAROL + np.array([0, 0.45, 0]), W, H)
+            if q:
+                arr = np.asarray(img.convert("RGB"), np.float32)
+                _add_glow(arr, q[0], q[1], 2.4 * foc / q[2], (255, 190, 90), 0.85 + 0.1 * math.sin(t * 17))
+        if arr is not None: img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+        fx_2d(img, vp, fov, t, fx2, "detras")
+        x, y, yaw, pose, ex = estado(t)
+        J, hold = stick_points(T(x, y, z_de(t)) @ Ry(yaw), pose)
+        capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        draw_stick2d(capa, vp, eye, fov, J, hold, color=YO[1], ink=YO[2])
+        k = aura_k(t)
+        col_a = YO[1] if t < t_fin else tuple(int(lerp(c1, c2, ss(0, 1, t - t_fin))) for c1, c2 in zip(YO[1], (255, 214, 70)))
+        aura(img, capa, col_a, k, t, sc)
+        chispas_aura(img, vp, x, y, col_a, k, t, 7)
+        if ex == "talla" and bt >= 47:                                  # fantasmas de velocidad en el sprint final
+            for kk, al in ((2, 0.22), (1, 0.38)):
+                x2, y2, yw2, p2, _ = estado(t - kk * 0.04)
+                J2, h2 = stick_points(T(x2, y2, z_de(t)) @ Ry(yw2), p2)
+                g_ = Image.new("RGBA", img.size, (0, 0, 0, 0))
+                draw_stick2d(g_, vp, eye, fov, J2, h2, color=YO[1], ink=YO[1])
+                img.alpha_composite(con_alfa(g_, al))
+        img.alpha_composite(capa)
+        if ex == "movil": telefono(img, vp, J, t)
+        if ex == "cansado": gotas(img, vp, J["cabeza"], t, t_cansa, t_levanta2, 11)
+        if bt >= 47 and ex == "talla": gotas(img, vp, J["cabeza"], t, beat(47), t_fin, 12)
+        # polvo y estallido en cada golpe
+        lista = [(hh, contacto(hh), 3 if hh >= beat(D) else 2, 0.4, int(hh * 100)) for hh in HITS if 0 <= t - hh < 0.5]
+        nubes(img, vp, lista, t, col=(236, 230, 220), ink=(140, 130, 120))
+        for hh in HITS:
+            if 0 <= t - hh < 0.15 and hh >= beat(D):
+                q = _pr(vp, contacto(hh), W, H)
+                if q: burst(img, q[:2], t - hh, sc * (0.55 if bt < 47 else 0.8) * 8 / max(2.0, q[2]), seed=int(hh * 100))
+        fx_2d(img, vp, fov, t, fx2, "delante")
+        for te in T_ET:                                                 # cambio de etapa: onda
+            if 0 <= t - te < 0.5:
+                q = _pr(vp, (0.0, 1.9, 0.6), W, H)
+                if q: onda(img, q[:2], t - te, sc); onda(img, q[:2], t - te - 0.1, sc * 0.7)
+        if t >= t_fin and t - t_fin < 0.2:
+            q = _pr(vp, (0.0, 2.4, 0.6), W, H)
+            if q: burst(img, q[:2], t - t_fin, sc * 2.6, seed=4)
+        return img
+
+    t0w = time.time()
+    for fi in range(nframes):
+        t = t_a + fi / fps
+        bt = (t - B0) / P
+        dyn = defaultdict(list)
+        et = etapa(t)
+        poner_obj(R, dyn, f"moai_t{et}", T(0, 0, 0) @ S(ESC, ESC, ESC))
+        for j in range(et * 7):                                         # lascas acumuladas al pie del bloque
+            rr = random.Random(j); a_ = rr.uniform(0, 2 * PI); d_ = rr.uniform(1.0, 1.9); s_ = rr.uniform(0.12, 0.3)
+            MO.piedra(R, dyn, T(d_ * math.cos(a_), 0, d_ * math.sin(a_) * 0.8) @ Ry(a_) @ S(s_, s_ * 0.6, s_), seed=j,
+                      tinte=(0.6, 0.56, 0.5))
+        for i, (mx, nm) in enumerate(VIEJOS):
+            poner_obj(R, dyn, nm, T(mx, AHU_Y, AHU_Z) @ Ry(yaw_viejo(i, t)) @ S(2.3, 2.3, 2.3))
+        if t_escalera - P <= t < t_suelo + P:
+            poner_obj(R, dyn, "escalera_mano", T(-1.32, 0, SZ) @ Rz(-0.28) @ S(1.0, 1.0, 1.0))
+        if beat(24.5) <= t < beat(37.5):
+            MO.prop(R, dyn, "wooden_lantern_01", T(*FAROL) @ S(1.4, 1.4, 1.4))
+        for p in lascas:
+            if 0 <= t - p["t"] < 1.2: volar(R, dyn, p, t, 0.03)
+        idx, shot, u, tcut = plano(t)
+        kind, subj, roll = shot[1], shot[2], shot[3]
+        eye, tgt, fov = camara(t, kind, subj, u, idx)
+        img = vista(t, dyn, eye, tgt, fov, kind)
+        if roll:
+            ang = roll * (1 - 0.3 * u); z = 1 + abs(math.sin(math.radians(ang))) * 1.15
+            big = img.resize((int(W * z), int(H * z)), Image.BICUBIC).rotate(ang, Image.BICUBIC)
+            img = big.crop(((big.width - W) // 2, (big.height - H) // 2, (big.width - W) // 2 + W, (big.height - H) // 2 + H))
+        if kind == "mirada":                                            # la mirada de moái
+            a = t - tcut
+            img = vineta(img, min(1.0, a * 5))
+            if a < 0.12: img.alpha_composite(Image.new("RGBA", img.size, (0, 0, 0, int(180 * (1 - a / 0.12)))))
+            tg = tag_img(MO_TAG[0], int(58 * sc), MO_TAG[1], MO_TAG[2], max(4, int(7 * sc)))
+            img.alpha_composite(con_alfa(tg, min(1.0, a * 6)), (int(48 * sc), int(H * 0.1)))
+        elif kind in ("cerca", "contra", "bloque") and bt < 55:
+            tg = tag_img(YO[0], int(58 * sc), YO[1], YO[2], max(4, int(7 * sc)))
+            img.alpha_composite(con_alfa(tg, min(1.0, (t - tcut) * 6)), (int(48 * sc), int(H * 0.1)))
+        if D <= bt < 57.5 and kind != "mirada":
+            dia = 365 if bt >= 55 else int(1 + 364 * ((bt - D) / 40) ** 1.7)
+            contador(img, sc, dia)
+        # momentos top
+        for tm, dur, fl in [(beat(D), 0.5, 110)] + [(te, 0.4, 90) for te in T_ET[:-1]] + [(beat(47), 0.45, 0), (t_fin, 0.7, 0)]:
+            a_ = t - tm
+            if 0 <= a_ < dur:
+                ov.speed_lines(img, fi, a_)
+                if fl and a_ < 0.2: img.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, int(fl * (1 - a_ / 0.2)))))
+        if 0 <= t - t_fin < 0.3:
+            img.alpha_composite(Image.new("RGBA", img.size, (255, 240, 200, int(210 * (1 - (t - t_fin) / 0.3)))))
+        # transiciones en cada corte
+        a_ = t - tcut
+        tipos = ("whip", "zoom", "glitch", "flash")
+        nxt = SHOTS[idx + 1][0] if idx + 1 < len(SHOTS) else None
+        if nxt is not None and tipos[(idx + 1) % 4] == "whip" and -0.1 < t - beat(nxt) < 0:
+            img = ov.whip(img, (1 + (t - beat(nxt)) / 0.1) ** 2, -1)
+        if idx > 0 and a_ < 0.16 and kind != "mirada":
+            img = transicion(img, tipos[idx % 4], a_, ov)
+        if D <= bt < 55 and (bt % 4.0) * P < 0.07:
+            img = glitch(img, 0.5, int(bt))
+        # frases al pulso
+        fr = g.get("frases", [])
+        for i, ph in enumerate(fr):
+            t0 = beat(ph["b"]); t1 = beat(ph["hasta"]) if "hasta" in ph else (beat(fr[i + 1]["b"]) if i + 1 < len(fr) else total)
+            if not (t0 <= t < t1): continue
+            age = t - t0
+            im = _text_img(ph["texto"].split(), int(ph.get("tam", 88) * sc), max(6, int(11 * sc)),
+                           set(w.lower() for w in ph.get("resaltar", [])))
+            if im.width > W * 0.92: im = im.resize((int(W * 0.92), int(im.height * W * 0.92 / im.width)), Image.BICUBIC)
+            k = (1 + 0.22 * math.exp(-age * 16) * math.cos(age * 24)) if age < 0.4 else 1.0
+            k *= min(1.0, 0.7 + age * 6)
+            im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.BICUBIC)
+            img.alpha_composite(con_alfa(im, min(1.0, age * 12) * min(1.0, (t1 - t) / 0.08)),
+                                (int((W - im.width) / 2), int(H * ph.get("y", 0.7) - im.height / 2)))
+        img = ov.grain(img, fi, 0.02)
+        frame = img.convert("RGB")
+        ff.stdin.write(frame.tobytes())
+        if args.fotos and fi % int(fps * 0.5) == 0:
+            frame.resize((W // 2, H // 2)).save(os.path.join(args.fotos, f"f_{t:05.2f}.jpg"), quality=80)
+        if fi % (fps * 2) == 0:
+            print(f"  {t:5.1f}s / {t_b:.1f}s  ({time.time() - t0w:.0f}s)", flush=True)
+    ff.stdin.close(); ff.wait()
+    print(f"✔ Listo: {args.salida}  ({time.time() - t0w:.0f}s)")
+
+if __name__ == "__main__":
+    main()

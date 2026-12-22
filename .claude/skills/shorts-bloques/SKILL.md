@@ -230,6 +230,19 @@ tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe a
 - Zona segura: rótulos al 10 % de alto, frases al 70 % (nada en el 20 % de abajo ni pegado a la derecha).
 - Sin efectos de sonido por defecto: la gracia es la canción (`"efectos_sonido": true` para activarlos).
 
+### Reel con humor y objeto protagonista: «el moái» (`scripts/reel_moai.py`)
+
+```
+python3 scripts/reel_moai.py ejemplos/reel_moai.json salida.mp4 [--rapido] [--fotos carpeta] [--desde s --hasta s]
+```
+- Un palito talla su propio moái en una isla; cuando se distrae o quiere rendirse, un moái viejo le echa
+  «la mirada de moái» (zoom de golpe, viñeta, giro lento de la cabeza hacia cámara). Es el recurso cómico.
+- El bloque cambia de forma por etapas al pulso (`moai_t0`…`moai_t5` en `esculturas.py`, mezcla SDF bloque→moái),
+  con lascas que vuelan en cada golpe y que se acumulan al pie, polvo, chispas y onda en cada cambio de etapa.
+- Pasan los días: la luz cambia (atardecer, día, noche con farol) y un contador «DÍA N» llega a 365 en la revelación.
+- Final: revelación con destello, él se planta al lado con pose de moái y los moáis viejos giran la cabeza hacia él.
+- Patrón reutilizable para otros objetos: «algo/alguien que juzga en silencio» + progreso visible por etapas.
+
 ### Modelos 3D (`scripts/modelos.py` y `scripts/modelos_ext.py`)
 
 - **Quaternius «Ultimate Nature Pack» (CC0)**, incluido en `modelos/quaternius/` (OBJ + MTL, colores planos low-poly):
@@ -314,6 +327,7 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
   `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
   `reel_palitos.json` (el mismo reel con palitos 2D)
+- `scripts/reel_moai.py` — reel del moái (tallado por etapas, mirada de moái, días)
 - `scripts/reel_escalada.py` — reel de cinco escaladores (varios personajes, mosaico, altímetro)
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
 - `scripts/modelos.py`, `scripts/modelos_ext.py` — modelos 3D (procedurales, Quaternius y Poly Haven)
