@@ -79,9 +79,16 @@ def build_fijo(R, rng):
         hierba(R, out, x, 0.1, rng.uniform(-1.4, 0.6), rng.uniform(0.8, 1.2), seed=k)
     for x in (-7.6, 8.2):
         arbusto(R, out, x, 0.1, -0.6, 1.1, seed=int(x))
+    # objetos escaneados (Poly Haven, CC0): caja, cubo, farol y pico apoyados en la boca de la mina
+    MO.prop(R, out, "wooden_crate_01", T(-6.6, 0.1, -0.9) @ Ry(0.4) @ S(1.3, 1.3, 1.3))
+    MO.prop(R, out, "wooden_bucket_01", T(7.0, 0.1, -0.2) @ Ry(1.0) @ S(1.2, 1.2, 1.2))
+    MO.prop(R, out, "wooden_lantern_01", T(-5.4, 0.1, 0.2) @ S(1.2, 1.2, 1.2))
+    MO.prop(R, out, "picke_dirty_01", T(4.7, 0.1, -0.9) @ Ry(0.3) @ Rx(-0.25) @ S(1.2, 1.2, 1.2))
+    MO.tocon(R, out, T(-8.4, 0.1, -1.6) @ S(0.7, 0.7, 0.7))
+    MO.piedra(R, out, T(8.6, 0.1, -1.2) @ S(1.1, 1.1, 1.1), seed=2, musgo=True)
     # carretilla y cubos
     mesh_inst(R, out, "carretilla", MO.carretilla, T(5.9, 0.1, -0.7) @ Ry(0.3), "#7a5634", (0.6, 0.4, 0.4), spec=0.2)
-    for x in (-6.0, 6.9):
+    for x in ():
         mesh_inst(R, out, ("cubo",), lambda: mesh_lathe([(0.14, 0), (0.2, 0.36), (0.18, 0.36), (0.12, 0.02), (0.0, 0.02)], seg=16),
                   T(x, 0.1, -0.3), "#8a8f99", (0.2, 0.2, 0.2), spec=0.6)
     # raíces, rocas, huesos y gemas sueltas en la tierra (asoman por la cara del corte)

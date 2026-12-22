@@ -61,6 +61,12 @@ def build_fijo(R, rng):
         (pino if k % 3 else arbol)(R, out, x, 0, z, s_, seed=k)
     for k in range(70):                     # hierba al pie de la pared
         hierba(R, out, rng.uniform(-10, 10), 0, rng.uniform(0.3, 4.5), rng.uniform(0.8, 1.4), seed=k)
+    for k in range(9):                      # rocas, troncos y tocones al pie de la pared
+        x = rng.choice([-1, 1]) * rng.uniform(4.5, 10); s_ = rng.uniform(0.5, 1.0)
+        MO.piedra(R, out, T(x, 0, rng.uniform(0.4, 2.0)) @ Ry(rng.uniform(0, 6)) @ S(s_, s_, s_), seed=k, musgo=k % 2 == 0,
+                  tinte=(0.58, 0.53, 0.47))
+    MO.tronco_caido(R, out, T(-6.2, 0, 2.6) @ Ry(1.2) @ S(0.8, 0.8, 0.8))
+    MO.tocon(R, out, T(7.4, 0, 2.2) @ Ry(0.5) @ S(0.8, 0.8, 0.8))
     for k in range(8):
         arbusto(R, out, rng.choice([-1, 1]) * rng.uniform(4, 10), 0, rng.uniform(0.5, 3), rng.uniform(0.8, 1.3), seed=k)
     # la pared: malla de roca con relieve, estratos y grietas (+ fondo para que no se vea a través)
@@ -69,8 +75,10 @@ def build_fijo(R, rng):
               pat="piedra", col2="#4e463f", pp=(0.32, 0, 0), spec=0.12)
     for k in range(30):                     # bloques sueltos que sobresalen
         x = rng.uniform(-9.5, 9.5); y = rng.uniform(0.3, TOP - 0.5); s_ = rng.uniform(0.6, 1.3)
-        roca(R, out, T(x, y, -0.2) @ Ry(rng.uniform(0, 6)) @ Rz(rng.uniform(0, 6)), s_,
-             rng.choice(["#857a6e", "#6f665e", "#9a8e80"]), seed=k, **ROCA)
+        if not MO.piedra(R, out, T(x, y - 0.3 * s_, -0.3) @ Ry(rng.uniform(0, 6)) @ S(s_, s_, s_), seed=k, musgo=k % 3 == 0,
+                         tinte=rng.choice([(0.56, 0.5, 0.44), (0.47, 0.42, 0.37), (0.62, 0.56, 0.49)])):
+            roca(R, out, T(x, y, -0.2) @ Ry(rng.uniform(0, 6)) @ Rz(rng.uniform(0, 6)), s_,
+                 rng.choice(["#857a6e", "#6f665e", "#9a8e80"]), seed=k, **ROCA)
     for k in range(26):                     # matojos y hierba en la pared
         x = rng.uniform(-9.5, 9.5); y = rng.uniform(1, TOP - 1)
         (hierba if k % 2 else arbusto)(R, out, x, y, 0.1, rng.uniform(0.6, 1.0), seed=k)

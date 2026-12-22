@@ -275,22 +275,57 @@ def pico_cabeza():
     return _grid_surface(rings, closed_top=True, flat=True)
 
 # ------------------------------------------------------------ colocar en escena
+import modelos_ext as _X
+
+def _q(R, out, nombre, M, **kw):
+    try:
+        _X.poner(R, out, nombre, M, **kw); return True
+    except Exception as e:      # sin el pack: vuelve a los modelos procedurales
+        if not getattr(_q, "aviso", False): print("modelos externos no disponibles:", e); _q.aviso = True
+        return False
+
 def pino(R, out, x, y, z, s, seed=0, col="#2e5e34"):
+    """Pino low-poly (Quaternius, CC0); s=1 ~ 3 m de alto."""
+    if _q(R, out, "PineTree_%d" % (1 + seed % 5), T(x, y, z) @ Ry(seed * 1.3) @ S(s * 1.1, s * 1.1, s * 1.1), spec=0.05): return
     mesh_inst(R, out, ("pino", seed % 3), lambda: malla_pino(seed % 3), T(x, y, z) @ Ry(seed) @ S(s, s, s), col, (1.2, 2.5, 1.2),
               scl=(s,) * 3, spec=0.05)
-    mesh_inst(R, out, "tronco_pino", tronco_pino, T(x, y, z) @ S(s, s, s), "#5a3b24", (0.2, 2, 0.2), scl=(s,) * 3)
+    mesh_inst(R, out, "tronco_pino", MO_tronco(), T(x, y, z) @ S(s, s, s), "#5a3b24", (0.2, 2, 0.2), scl=(s,) * 3)
+
+def MO_tronco():
+    return tronco_pino
 
 def arbol(R, out, x, y, z, s, seed=0):
+    nm = ("CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "BirchTree_1", "BirchTree_2")[seed % 6]
+    if _q(R, out, nm, T(x, y, z) @ Ry(seed * 1.7) @ S(s * 1.2, s * 1.2, s * 1.2), spec=0.05): return
     mesh_inst(R, out, ("copa", seed % 3), lambda: copa_arbol(seed % 3), T(x, y + 2.0 * s, z) @ Ry(seed) @ S(s, s, s),
               ("#4a8a3a", "#5c9a3e", "#3f7a34")[seed % 3], (1, 1, 1), scl=(s,) * 3, spec=0.05)
     mesh_inst(R, out, ("tronco", seed % 3), lambda: tronco_arbol(seed % 3), T(x, y, z) @ Ry(seed) @ S(s, s, s), "#6b4a2c",
               (0.3, 1, 0.3), scl=(s,) * 3)
 
 def hierba(R, out, x, y, z, s=1.0, seed=0):
+    nm = ("Grass", "Grass_2", "Grass_Short", "Grass", "Flowers", "Grass_Short")[seed % 6]
+    if _q(R, out, nm, T(x, y, z) @ Ry(seed * 1.7) @ S(s * 0.7, s * 0.6, s * 0.7), spec=0.05): return
     mesh_inst(R, out, ("hierba", seed % 4), lambda: mata_hierba(seed % 4), T(x, y, z) @ Ry(seed * 1.7) @ S(s, s, s),
               ("#6fa84a", "#7cb552", "#5f9a40")[seed % 3], (0.2, 0.2, 0.2), scl=(s,) * 3, spec=0.05)
 
 def arbusto(R, out, x, y, z, s=1.0, seed=0):
+    nm = ("Bush_1", "Bush_2", "BushBerries_1", "Plant_1", "Bush_2", "BushBerries_2")[seed % 6]
+    if _q(R, out, nm, T(x, y, z) @ Ry(seed * 1.3) @ S(s * 0.5, s * 0.5, s * 0.5), spec=0.05): return
     mesh_inst(R, out, ("arbusto", seed % 3), lambda: malla_arbusto(seed % 3), T(x, y, z) @ Ry(seed) @ S(s, s, s),
               ("#4f8a3a", "#5d9844", "#467d33")[seed % 3], (0.5, 0.5, 0.5), scl=(s,) * 3, spec=0.05)
 
+def piedra(R, out, M, seed=0, musgo=False, tinte=None):
+    """Roca low-poly (Quaternius); M incluye posición/escala (1 ~ 0.7 m). tinte: color de la piedra (el musgo se queda)."""
+    nm = ("Rock_Moss_%d" % (1 + seed % 4)) if musgo else ("Rock_%d" % (1 + seed % 7))
+    return _q(R, out, nm, M, spec=0.1, tinte=tinte)
+
+def tronco_caido(R, out, M, musgo=True):
+    return _q(R, out, "WoodLog_Moss" if musgo else "WoodLog", M, spec=0.05)
+
+def tocon(R, out, M, musgo=True):
+    return _q(R, out, "TreeStump_Moss" if musgo else "TreeStump", M, spec=0.05)
+
+def prop(R, out, nombre, M, **kw):
+    """Objetos escaneados de Poly Haven (CC0): picke_dirty_01, wooden_lantern_01, wooden_bucket_01,
+    wooden_crate_01, barrel_03, wooden_ladder, rock_07... Se descargan la primera vez."""
+    return _q(R, out, nombre, M, **kw)

@@ -284,7 +284,7 @@ void main(){
     if (hash(floor(q * 40.0)) > 0.975) base *= 0.7;
   }
   float tl = f_misc.x;
-  if (tl >= 0.0 && ln.z > 0.3) {
+  if (tl >= 0.0 && (ln.z > 0.3 || f_misc.w < -0.5)) {   // texemis < 0: textura por UV del modelo en todas las caras
     vec4 t = texture(u_tex, vec3(v_uv.x, 1.0 - v_uv.y, tl));
     base = mix(base, t.rgb, t.a);
     if (f_misc.w > 0.5) emis = max(emis, t.a * f_misc.w);

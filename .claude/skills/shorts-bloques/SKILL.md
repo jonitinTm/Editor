@@ -230,6 +230,20 @@ tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe a
 - Zona segura: rótulos al 10 % de alto, frases al 70 % (nada en el 20 % de abajo ni pegado a la derecha).
 - Sin efectos de sonido por defecto: la gracia es la canción (`"efectos_sonido": true` para activarlos).
 
+### Modelos 3D (`scripts/modelos.py` y `scripts/modelos_ext.py`)
+
+- **Quaternius «Ultimate Nature Pack» (CC0)**, incluido en `modelos/quaternius/` (OBJ + MTL, colores planos low-poly):
+  pinos, árboles, abedules, arbustos, hierba, flores, rocas (con y sin musgo), tocones y troncos.
+  Helpers: `pino`, `arbol`, `arbusto`, `hierba`, `piedra(..., tinte=)`, `tocon`, `tronco_caido`.
+  `tinte` recolorea solo las partes grises (la roca) y deja el musgo.
+- **Poly Haven (CC0)**, escaneos con textura real: `prop(R, out, "wooden_lantern_01", M)`. Se descargan la primera
+  vez a `~/.cache/shorts-bloques/polyhaven` (necesita `api.polyhaven.com` y `dl.polyhaven.org` en la red).
+  Útiles: `picke_dirty_01`, `wooden_lantern_01`, `wooden_bucket_01`, `wooden_crate_01`, `barrel_03`, `wooden_ladder`,
+  `rock_07`, `tree_stump_01`, `fern_02`. Lista completa: `https://api.polyhaven.com/assets?t=models`.
+- Procedurales (sin dependencias): `acantilado` (pared con relieve), `montana`+`nieve`, `nube`, `mastil`+`banderin`,
+  `farol`, `carretilla`, `roca_cincelada`. Si faltan los modelos externos, los helpers vuelven a estos.
+- Requiere `pip install trimesh scipy`. Evita modelos de estilo cúbico/vóxel.
+
 ### Reel con varios personajes: «la escalada» (`scripts/reel_escalada.py`)
 Cinco palitos de colores escalan una pared de montaña al pulso. Cada uno abandona por un motivo que se ve
 (el distraído con el móvil, el miedoso que mira abajo y baja, el que se compara y se sienta, el impaciente que se
@@ -278,5 +292,7 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   `reel_palitos.json` (el mismo reel con palitos 2D)
 - `scripts/reel_escalada.py` — reel de cinco escaladores (varios personajes, mosaico, altímetro)
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
+- `scripts/modelos.py`, `scripts/modelos_ext.py` — modelos 3D (procedurales, Quaternius y Poly Haven)
+- `modelos/quaternius/` — pack de naturaleza CC0 de Quaternius
 - `scripts/estudio.py` — estudio de escultor: mallas procedurales (bustos, rocas, torneados) y escenario
 - `fuentes/` — Lilita One y Poppins Bold (licencia OFL; Poppins viene de la skill stick-figure)
