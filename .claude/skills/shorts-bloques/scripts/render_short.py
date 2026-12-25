@@ -790,6 +790,8 @@ def main():
                 if dv[i_] > 1e-6 and eye[i_] > hi: k_ = min(k_, (hi - tgt[i_]) / dv[i_])
                 if dv[i_] < -1e-6 and eye[i_] < lo: k_ = min(k_, (lo - tgt[i_]) / dv[i_])
             eye = tgt + dv * max(0.15, k_)
+        if "cam_ymax" in info and eye[1] > info["cam_ymax"]:          # interiores: la cámara no atraviesa el techo
+            eye = eye.copy(); eye[1] = info["cam_ymax"]
         if weather is not None:
             weather.build(R, dyn, t, eye)
             env.update(sky_top=(0.42, 0.47, 0.55), sky_hor=(0.66, 0.69, 0.74), cloud=(0.7, 0.72, 0.76),

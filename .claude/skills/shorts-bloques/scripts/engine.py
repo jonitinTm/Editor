@@ -633,7 +633,7 @@ class Renderer:
             sc3 = np.linalg.norm(arr[:, 0:3], axis=1)  # escala extra en la matriz
             rad = np.linalg.norm(arr[:, 30:33], axis=1) * np.maximum(sc3 / np.maximum(arr[:, 33], 1e-6), 1.0) * 1.3 + 0.1
             vis = np.all(ctr @ planes[:, :3].T + planes[:, 3] > -rad[:, None], axis=1)
-            dsh = np.linalg.norm((ctr - c)[:, [0, 2]], axis=1) - rad < e * 1.45
+            dsh = (np.linalg.norm((ctr - c)[:, [0, 2]], axis=1) - rad < e * 1.45) & (arr[:, 39] < 0.5)
             if vis.any():
                 a = np.ascontiguousarray(arr[vis].astype("f4")); bufs.append((key, ctx.buffer(a.tobytes()), len(a)))
             if dsh.any():
@@ -732,7 +732,7 @@ class Renderer:
         return self._zbuf
 
 def inst(M, col, col2=None, pat="none", pp=(0, 0, 0), tex=-1, emis=0.0, edge=0.0, texemis=0.0,
-         half=(0.5, 0.5, 0.5), scl=(1, 1, 1), spec=0.25, shin=40.0, rim=1.0):
+         half=(0.5, 0.5, 0.5), scl=(1, 1, 1), spec=0.25, shin=40.0, rim=1.0, sombra=True):
     col = hexcol(col); col2 = hexcol(col2) if col2 is not None else tuple(v * 0.7 for v in col)
     pid = PATTERNS[pat] if isinstance(pat, str) else pat
     row = np.empty(INST_FLOATS, "f4")
@@ -741,5 +741,5 @@ def inst(M, col, col2=None, pat="none", pp=(0, 0, 0), tex=-1, emis=0.0, edge=0.0
     row[22:26] = (pid, *pp)
     row[26:30] = (tex, emis, edge, texemis)
     row[30:33] = half; row[33:36] = scl
-    row[36:40] = (spec, shin, rim, 0)
+    row[36:40] = (spec, shin, rim, 0.0 if sombra else 1.0)        # sombra=False: no proyecta sombra (techos)
     return row

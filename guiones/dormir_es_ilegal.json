@@ -78,16 +78,7 @@
      "cara": "cansado"
     }
    },
-   "props": [
-    {
-     "tipo": "cama",
-     "pos": [
-      -2.2,
-      -2.6
-     ],
-     "mira": 0
-    }
-   ],
+   "props": [],
    "lineas": [
     {
      "texto": "En mi ciudad, **dormir** es ilegal.",
@@ -144,8 +135,8 @@
       "leo": {
        "accion": "caminar",
        "a": [
-        -2.2,
-        -0.75
+        -3.5,
+        -1.5
        ],
        "despues": "quieto",
        "mira": 0

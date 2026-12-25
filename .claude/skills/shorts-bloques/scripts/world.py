@@ -66,8 +66,9 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
     def eye_default(cx, lid=0.0, look=(0, 0)):
         if closed:
             d.arc([cx - 46, ey - 20, cx + 46, ey + 40], 200, 340, fill=K, width=lw); return
-        _ell(d, cx + look[0], ey + look[1], 34, 58, fill=K)
-        _ell(d, cx + 12 + look[0], ey - 24 + look[1], 11, 14, fill=W_)
+        _ell(d, cx + look[0], ey + look[1], 36, 60, fill=K)
+        _ell(d, cx + 12 + look[0], ey - 24 + look[1], 13, 16, fill=W_)
+        _ell(d, cx - 12 + look[0], ey + 22 + look[1], 6, 7, fill=(255, 255, 255, 200))
         if lid > 0:   # párpado (ojos entrecerrados)
             d.rectangle([cx - 60, ey - 80, cx + 60, ey - 58 + 116 * lid], fill=(0, 0, 0, 0))
             d.line([cx - 48, ey - 58 + 116 * lid, cx + 48, ey - 58 + 116 * lid], fill=K, width=lw)
@@ -160,6 +161,9 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
     if expr == "amor":
         for cx in (L - 40, Rr + 40):
             _ell(d, cx, ey + 120, 60, 30, fill=(255, 120, 140, 120))
+    elif expr not in ("muerto", "poder", "dorado", "malvado", "mareado"):   # mejillas
+        for cx in (L - 45, Rr + 45):
+            _ell(d, cx, ey + 135, 52, 26, fill=(255, 130, 120, 60))
 
     # ---- boca
     my = 690
@@ -280,10 +284,9 @@ def shirt_img(style, col, col2, skin):
     elif style == "sudadera":
         d.polygon([(330, 0), (694, 0), (512, 230)], fill=dark)
         d.polygon([(380, 0), (644, 0), (512, 160)], fill=sk + (255,))
-        d.line([(470, 200), (455, 470)], fill=(245, 245, 245, 255), width=16)
-        d.line([(554, 200), (569, 470)], fill=(245, 245, 245, 255), width=16)
-        d.rounded_rectangle([250, 640, 774, 960], 40, fill=tuple(int(v * 0.9) for v in c) + (255,), outline=dark, width=12)
-        d.line([(512, 640), (512, 960)], fill=dark, width=6)
+        # cordones y bolsillo canguro son 3D (Character.build); aquí solo costuras suaves
+        for y in (330, 520):
+            d.line([(150, y + 300), (874, y + 300)], fill=tuple(int(v * 0.93) for v in c) + (255,), width=4)
     elif style == "camisa":
         d.polygon([(420, 0), (604, 0), (512, 170)], fill=sk + (255,))
         d.polygon([(330, 0), (480, 0), (512, 170), (400, 210)], fill=tuple(min(255, int(v * 1.1)) for v in c) + (255,), outline=dark)
@@ -359,6 +362,29 @@ def sign_img(text, w, h, bg="#f4f4f0", fg="#151515", border="#1a1a1a", font=None
 FONT_MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
 if not os.path.exists(FONT_MONO):
     FONT_MONO = FONT_SIGN
+
+def poster_img(kind, w=600, h=820):
+    """Pósters originales dibujados por código para habitaciones: planeta, montaña, cohete."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 255)); d = ImageDraw.Draw(im)
+    if kind == "planeta":
+        for y in range(h):
+            k = y / h; d.line([(0, y), (w, y)], fill=(int(20 + 40 * k), int(16 + 20 * k), int(60 + 70 * k)))
+        rr = random.Random(3)
+        for _ in range(90): x, y = rr.uniform(0, w), rr.uniform(0, h); d.point((x, y), fill=(255, 255, 255))
+        d.ellipse([w * 0.18, h * 0.22, w * 0.82, h * 0.69], fill=(240, 140, 70))
+        d.ellipse([w * 0.3, h * 0.3, w * 0.62, h * 0.5], fill=(255, 175, 100))
+        d.arc([w * 0.02, h * 0.38, w * 0.98, h * 0.55], 160, 380, fill=(255, 225, 160), width=14)
+        d.polygon([(w * 0.7, h * 0.86), (w * 0.76, h * 0.72), (w * 0.82, h * 0.86)], fill=(235, 235, 240))
+        d.rectangle([w * 0.735, h * 0.86, w * 0.785, h * 0.92], fill=(255, 140, 40))
+    elif kind == "montana":
+        for y in range(h):
+            k = y / h; d.line([(0, y), (w, y)], fill=(int(255 - 60 * k), int(150 + 40 * k), int(120 + 90 * k)))
+        d.ellipse([w * 0.55, h * 0.18, w * 0.8, h * 0.36], fill=(255, 236, 170))
+        d.polygon([(0, h), (w * 0.35, h * 0.45), (w * 0.7, h), ], fill=(70, 60, 110))
+        d.polygon([(w * 0.3, h), (w * 0.68, h * 0.52), (w, h * 0.85), (w, h)], fill=(50, 45, 90))
+        d.polygon([(w * 0.35, h * 0.45), (w * 0.29, h * 0.55), (w * 0.41, h * 0.55)], fill=(245, 245, 250))
+    d.rectangle([0, 0, w - 1, h - 1], outline=(250, 250, 250, 255), width=18)
+    return im
 
 def screen_img(text, bg="#11151c", fg="#3dff7a"):
     """Pantalla de ordenador tipo terminal (texto tal cual, alineado a la izquierda). '\\n' separa líneas."""
@@ -446,6 +472,14 @@ class Character:
             knee = hip @ T(0, -0.46, 0) @ Rx(P("knee_" + side, 0.0))
             rbox(R, out, knee @ T(0, -0.2, 0), (self.LEG_W * 0.97, 0.42, self.LEG_D * 0.97), 0.07, pants, **fab)
             rbox(R, out, knee @ T(0, -0.37, 0.05), (self.LEG_W * 1.02, 0.12, self.LEG_D * 1.2), 0.05, shoes, spec=0.3)
+            rbox(R, out, knee @ T(0, -0.375, self.LEG_D * 0.5 + 0.06), (self.LEG_W * 0.98, 0.1, 0.14), 0.04,
+                 "#f4f4f2" if shoes not in ("#f2f2f2", "#ffffff", "#f4f4f2") else "#d8d8d8", spec=0.3)   # puntera
+            rbox(R, out, knee @ T(sx * self.LEG_W * 0.5, -0.36, 0.0), (0.012, 0.05, self.LEG_D * 0.7), 0.004,
+                 s.get("color_raya", "#d33b3b"), spec=0.3)                                     # raya lateral
+            rbox(R, out, knee @ T(0, -0.29, 0), (self.LEG_W * 1.0, 0.06, self.LEG_D * 1.0), 0.025,
+                 tuple(min(1.0, v * 1.22 + 0.04) for v in hexcol(pants)), **fab)              # dobladillo vuelto
+            rbox(R, out, hip @ T(sx * self.LEG_W * 0.5, -0.23, 0), (0.006, 0.46, 0.02), 0.002,
+                 tuple(v * 0.75 for v in hexcol(pants)))                                       # costura lateral
             rbox(R, out, knee @ T(0, -0.445, 0.055), (self.LEG_W * 1.06, 0.04, self.LEG_D * 1.24), 0.015,
                  "#f2f0ea" if shoes not in ("#f2f2f2", "#ffffff") else "#3a3a3a", spec=0.2)   # suela
             rbox(R, out, knee @ T(0, -0.33, self.LEG_D * 0.62 + 0.05), (self.LEG_W * 0.7, 0.025, 0.02), 0.008,
@@ -454,7 +488,19 @@ class Character:
         tor = base @ T(0, self.HIP_Y, 0) @ Ry(P("twist", 0.0)) @ Rx(P("lean", 0.0)) @ Rz(P("sway", 0.0))
         tl = self.shirt_layer(R)
         rbox(R, out, tor @ T(0, self.TORSO[1] / 2, 0), self.TORSO, (0.1, 0.08, 0.1), shirt, tex=tl, **fab)
-        if s["camisa"] not in ("vestido",):   # cinturón con hebilla
+        if s["camisa"] == "sudadera":         # sudadera: bajo elástico, bolsillo canguro y capucha alrededor del cuello
+            dk = tuple(v * 0.82 for v in hexcol(shirt))
+            rbox(R, out, tor @ T(0, 0.05, 0), (self.TORSO[0] + 0.03, 0.11, self.TORSO[2] + 0.03), 0.04, dk, **fab)
+            rbox(R, out, tor @ T(0, 0.27, self.TORSO[2] / 2 + 0.012), (0.56, 0.24, 0.03), 0.02,
+                 tuple(v * 0.94 for v in hexcol(shirt)), **fab)
+            rbox(R, out, tor @ T(0, 0.27, self.TORSO[2] / 2 + 0.028), (0.5, 0.012, 0.004), 0.0, dk)
+            for sx in (1, -1):
+                rbox(R, out, tor @ T(sx * 0.27, 0.86, -0.02) @ Rz(sx * 0.25), (0.14, 0.2, 0.42), 0.06, shirt, **fab)
+                cord = tor @ T(sx * 0.09, self.TORSO[1] - 0.2, self.TORSO[2] / 2 + 0.03) @ Rz(sx * 0.06)
+                rbox(R, out, cord, (0.022, 0.3, 0.022), 0.01, "#ededed", spec=0.2)
+                rbox(R, out, cord @ T(0, -0.17, 0), (0.03, 0.05, 0.03), 0.01, "#9a9a9a", spec=0.8)
+            rbox(R, out, tor @ T(0, 0.92, -0.16), (0.56, 0.16, 0.2), 0.07, shirt, **fab)
+        elif s["camisa"] not in ("vestido",):   # cinturón con hebilla
             rbox(R, out, tor @ T(0, 0.04, 0), (self.TORSO[0] + 0.02, 0.09, self.TORSO[2] + 0.02), 0.03,
                  s.get("cinturon", "#3a2a20"), spec=0.4)
             rbox(R, out, tor @ T(0, 0.04, self.TORSO[2] / 2 + 0.012), (0.14, 0.08, 0.02), 0.01, "#d9b44a",
@@ -1114,8 +1160,16 @@ def build_set(R, name, night=False, opts=None):
             cube(R, out, M @ T(0, 4.0, 6.1), (bw, 0.35, 0.35), "#e8e2d6")
             # escaparate
             rbox(R, out, M @ T(-bw * 0.18, 1.8, 6.05), (bw * 0.45, 2.4, 0.12), 0.02, "#2b2f36")
-            rbox(R, out, M @ T(-bw * 0.18, 1.8, 6.1), (bw * 0.42, 2.2, 0.06), 0.0, "#86aecb", spec=1.0, shin=90,
-                 emis=0.5 if night else 0.0)
+            rbox(R, out, M @ T(-bw * 0.18, 1.8, 6.1), (bw * 0.42, 2.2, 0.06), 0.0, "#ffd590" if night else "#86aecb",
+                 spec=1.0, shin=90, emis=0.75 if night else 0.0)
+            for yy in (1.2, 2.0):                                         # baldas del escaparate
+                rbox(R, out, M @ T(-bw * 0.18, yy, 6.15), (bw * 0.38, 0.05, 0.04), 0.0, "#6b4a2f")
+                for k in range(4):
+                    rbox(R, out, M @ T(-bw * 0.18 - bw * 0.15 + k * bw * 0.1, yy + 0.16, 6.16), (0.22, 0.28, 0.04), 0.02,
+                         rng.choice(["#c0392b", "#2980b9", "#27ae60", "#f39c12", "#ecf0f1"]))
+            for sx in (-1, 1):                                            # macetas junto a la puerta
+                cyl(R, out, M @ T(bw * 0.25 + sx * 0.85, 0.42, 6.5), 0.22, 0.17, 0.5, "#c9773a", seg=12)
+                rbox(R, out, M @ T(bw * 0.25 + sx * 0.85, 0.9, 6.5), (0.5, 0.55, 0.5), 0.22, "#3f8a35", col2="#62a845", pat="follaje")
             door(R, out, M @ T(bw * 0.25, 0.16, 6.06), rng.choice(["#2f4f7f", "#6b3a22", "#2b2b2b"]))
             sign(R, out, M @ T(0, 3.35, 6.25), shops[i % len(shops)], min(bw * 0.7, 6.0), 0.9,
                  bg=rng.choice(["#1f4e8c", "#a8322d", "#22663f", "#f1c232", "#2b2b2b"]), fg="#ffffff", posts=False,
@@ -1132,11 +1186,26 @@ def build_set(R, name, night=False, opts=None):
             x += bw + 0.2; i += 1
         for xx in range(-48, 49, 12):
             lamp(R, out, xx, 1.6, night)
+            if night:                                                     # charco de luz bajo la farola
+                for rr_, ee_ in ((2.6, 0.06), (1.9, 0.1), (1.2, 0.14)):    # tres anillos: degradado suave
+                    cyl(R, out, T(xx, 0.162 + rr_ * 0.001, 0.4), rr_, rr_, 0.004, "#b9ad95", seg=32, emis=ee_, sombra=False)
+            if xx < 48:                                                   # guirnalda entre farolas
+                for k in range(1, 24):
+                    u = k / 24; yy = 4.6 - 0.9 * math.sin(PI * u)
+                    cyl(R, out, T(xx + 12 * u, yy, 1.6), 0.06, 0.06, 0.1, ["#ffd36b", "#ff8f6b", "#fff0c0"][k % 3], seg=8,
+                        emis=0.95 if night else 0.2, sombra=False)
+            bench(R, out, T(xx - 3.5, 0.16, -2.4))
+            rbox(R, out, T(xx + 2.8, 0.6, -2.6), (0.55, 0.9, 0.55), 0.08, "#2f5f3f", spec=0.4)      # papelera
+            rbox(R, out, T(xx + 2.8, 1.08, -2.6), (0.6, 0.06, 0.6), 0.03, "#25302a")
             tree(R, out, xx + 6, 1.2, 0.75, rng=rng)
             rbox(R, out, T(xx + 6, 0.25, 1.2), (1.2, 0.5, 1.2), 0.05, "#9a948a")
         for xx in (-22, -9, 15, 27):
             car(R, out, T(xx, 0, 3.1) @ Ry(PI / 2), rng.choice(["#d23c3c", "#2f6fd6", "#f2c230", "#3a3a3a", "#ececec"]), night=night)
         rbox(R, out, T(-3.5, 0.45, 1.6), (0.36, 0.7, 0.36), 0.12, "#d02f2f", spec=0.6)  # hidrante
+        cyl(R, out, T(5.2, 1.4, -2.3), 0.45, 0.45, 2.5, "#2b3a4a", seg=20)              # columna de carteles
+        lay = R.layer(("poster", "montana"), lambda: poster_img("montana"))
+        rbox(R, out, T(5.2, 1.5, -1.84), (0.6, 0.82, 0.02), 0.0, "#ffffff", tex=lay)
+        cyl(R, out, T(5.2, 2.75, -2.3), 0.52, 0.4, 0.2, "#1f2a36", seg=20)
         info["shadow_extent"] = 20; info["cam_bounds"] = (-300, 300, -2.9, 10.6)
     elif name == "parque":
         cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#4f8f3c", col2="#73b04f", pat="cesped", edge=0)
@@ -1256,6 +1325,13 @@ def build_set(R, name, night=False, opts=None):
             cube(R, out, M, (L, 0.24, 0.06), "#f7f7f7")
         cube(R, out, T(-W_ / 2 + 0.17, 0.12, 0), (0.06, 0.24, D_ * 2), "#f7f7f7")
         cube(R, out, T(W_ / 2 - 0.17, 0.12, 0), (0.06, 0.24, D_ * 2), "#f7f7f7")
+        # techo (no proyecta sombra, para que entre la luz) con moldura
+        techo = {"habitacion": "#f3efe6", "oficina": "#f2f3f5"}.get(name, "#f4f1ea")
+        cube(R, out, T(0, H_ + 0.1, 0), (W_ + 0.4, 0.2, D_ * 2 + 1.2), techo, edge=0, sombra=False,
+             emis=0.22 if night else 0.42)                               # el techo recibe la luz rebotada
+        cube(R, out, T(0, H_ - 0.06, -D_ / 2 + 0.2), (W_, 0.12, 0.1), "#fbfbf8", sombra=False)
+        for sx in (-1, 1): cube(R, out, T(sx * (W_ / 2 - 0.2), H_ - 0.06, 0), (0.1, 0.12, D_ * 2), "#fbfbf8", sombra=False)
+        info["cam_ymax"] = H_ - 0.35
         # ventanas en la pared trasera
         for x in (-4.5, 4.5) if name != "tienda" else ():
             window(R, out, T(x, 2.3, -D_ / 2 + 0.16), 2.2, 1.8)
@@ -1306,6 +1382,63 @@ def build_set(R, name, night=False, opts=None):
             rbox(R, out, T(5.6, 0.75, -3.0), (0.8, 1.5, 2.2), 0.03, "#d9c6a5", pat="madera", pp=(0.3, 0, 0))
             rbox(R, out, T(5.0, 0.75, -3.0), (0.4, 0.06, 0.4), 0.02, "#333333")
             door(R, out, T(W_ / 2 - 0.16, 0, 1.5) @ Ry(-PI / 2), "#f0f0f0")
+            # zócalo alto de madera pintada (pared en dos tonos)
+            zc_ = "#8fb0cf"
+            cube(R, out, T(0, 0.6, -D_ / 2 + 0.17), (W_ - 0.3, 1.2, 0.04), zc_, edge=0)
+            cube(R, out, T(0, 1.22, -D_ / 2 + 0.19), (W_ - 0.3, 0.06, 0.06), "#f7f7f7")
+            for sx in (-1, 1):
+                cube(R, out, T(sx * (W_ / 2 - 0.17), 0.6, 0), (0.04, 1.2, D_ * 2), zc_, edge=0)
+                cube(R, out, T(sx * (W_ / 2 - 0.19), 1.22, 0), (0.06, 0.06, D_ * 2), "#f7f7f7")
+            # cortinas en las ventanas
+            for x in (-4.5, 4.5):
+                cyl(R, out, T(x, 3.4, -D_ / 2 + 0.32) @ Rz(PI / 2), 0.03, 0.03, 3.2, "#5a4632", seg=8)
+                for sx in (-1, 1):
+                    rbox(R, out, T(x + sx * 1.35, 2.15, -D_ / 2 + 0.32), (0.5, 2.5, 0.12), 0.05, "#e9c46a", pat="tela")
+            # pósters originales
+            for x, kind in ((-1.2, "planeta"), (0.9, "montana")):
+                lay = R.layer(("poster", kind), lambda kind=kind: poster_img(kind))
+                rbox(R, out, T(x, 2.45, -D_ / 2 + 0.17), (1.1, 1.5, 0.03), 0.005, "#ffffff", tex=lay, spec=0.15)
+            # escritorio con ordenador, flexo y silla
+            Md = T(2.6, 0, -4.75)
+            rbox(R, out, Md @ T(0, 0.78, 0), (2.2, 0.07, 0.9), 0.02, "#f2efe8", spec=0.3)
+            for sx in (-1, 1): rbox(R, out, Md @ T(sx * 1.0, 0.39, 0), (0.08, 0.78, 0.8), 0.02, "#d8d2c4")
+            rbox(R, out, Md @ T(-0.1, 1.25, -0.2), (1.0, 0.6, 0.05), 0.02, "#15171c", spec=0.8)
+            rbox(R, out, Md @ T(-0.1, 1.25, -0.17), (0.94, 0.54, 0.01), 0.0, "#2a6fd6" if not night else "#3d86ff",
+                 emis=0.85 if night else 0.5)
+            rbox(R, out, Md @ T(-0.1, 0.9, -0.2), (0.08, 0.22, 0.06), 0.02, "#15171c")
+            rbox(R, out, Md @ T(-0.1, 0.83, 0.15), (0.7, 0.03, 0.22), 0.01, "#2b2f36")
+            rbox(R, out, Md @ T(0.55, 0.83, 0.15), (0.12, 0.03, 0.18), 0.03, "#2b2f36")
+            cyl(R, out, Md @ T(0.85, 0.82, -0.2), 0.1, 0.1, 0.03, "#333333", seg=12)
+            rbox(R, out, Md @ T(0.85, 1.08, -0.2) @ Rz(0.3), (0.04, 0.5, 0.04), 0.015, "#333333")
+            cyl(R, out, Md @ T(0.75, 1.32, -0.1) @ Rx(0.6), 0.12, 0.05, 0.16, "#f2c230", seg=12, emis=0.6 if night else 0.0)
+            Mc = Md @ T(-0.1, 0, 0.95) @ Ry(0.25)
+            rbox(R, out, Mc @ T(0, 0.48, 0), (0.6, 0.1, 0.6), 0.05, "#d94040", pat="tela")
+            rbox(R, out, Mc @ T(0, 0.95, 0.28), (0.6, 0.85, 0.1), 0.06, "#d94040", pat="tela")
+            cyl(R, out, Mc @ T(0, 0.24, 0), 0.04, 0.04, 0.44, "#9aa3ad", seg=8)
+            for k in range(5):
+                a_ = k * 2 * PI / 5; rbox(R, out, Mc @ T(math.sin(a_) * 0.28, 0.04, math.cos(a_) * 0.28) @ Ry(a_), (0.06, 0.05, 0.3), 0.02, "#2b2f36")
+            # estante con libros sobre el escritorio
+            rbox(R, out, T(2.6, 2.25, -D_ / 2 + 0.3), (2.0, 0.06, 0.32), 0.01, "#8a6040", pat="madera", pp=(0.2, 0, 0))
+            for k in range(11):
+                c = rng.choice(["#c0392b", "#2980b9", "#27ae60", "#f39c12", "#8e44ad", "#ecf0f1", "#16a085"])
+                hh = rng.uniform(0.28, 0.4)
+                rbox(R, out, T(1.75 + k * 0.13, 2.28 + hh / 2, -D_ / 2 + 0.3), (0.1, hh, 0.26), 0.01, c)
+            # reloj de pared y planta
+            cyl(R, out, T(-2.9, 3.25, -D_ / 2 + 0.18) @ Rx(PI / 2), 0.32, 0.32, 0.05, "#fafafa", seg=28)
+            cyl(R, out, T(-2.9, 3.25, -D_ / 2 + 0.2) @ Rx(PI / 2), 0.34, 0.34, 0.03, "#2b2b2b", seg=28)
+            rbox(R, out, T(-2.9, 3.33, -D_ / 2 + 0.23), (0.03, 0.18, 0.01), 0.0, "#2b2b2b")
+            rbox(R, out, T(-2.84, 3.25, -D_ / 2 + 0.23) @ Rz(-1.2), (0.025, 0.14, 0.01), 0.0, "#2b2b2b")
+            cyl(R, out, T(6.1, 0.3, -4.9), 0.3, 0.22, 0.6, "#e8e2d6", seg=14)
+            rbox(R, out, T(6.1, 1.05, -4.9), (0.8, 0.9, 0.8), 0.32, "#3f8a35", col2="#62a845", pat="follaje")
+            # guirnalda de luces a lo largo de la pared del fondo
+            for k in range(26):
+                x_ = -6.4 + k * 0.5; y_ = 3.85 - 0.18 * math.sin(PI * ((k % 9) / 8.0))
+                cyl(R, out, T(x_, y_, -D_ / 2 + 0.28), 0.045, 0.045, 0.08,
+                    ["#ffd36b", "#ff7b7b", "#7bd3ff", "#9bff8a"][k % 4], seg=8, emis=0.95 if night else 0.3, sombra=False)
+            # lámpara de techo y ropa por el suelo
+            cyl(R, out, T(0, H_ - 0.12, -0.5), 0.45, 0.45, 0.1, "#fff3d6", seg=24, emis=0.9 if night else 0.4, sombra=False)
+            for (x_, z_, c_, a_) in ((1.6, 0.9, "#e74c3c", 0.4), (-0.6, 2.2, "#34495e", -0.7), (3.4, 1.6, "#f1c40f", 1.1)):
+                rbox(R, out, T(x_, 0.03, z_) @ Ry(a_), (0.7, 0.05, 0.5), 0.03, c_, pat="tela")
         elif name == "oficina":
             # ventanal con ciudad de fondo
             cube(R, out, T(0, 2.3, -D_ / 2 + 0.17), (W_ - 1.0, 2.8, 0.04), "#8fb8d8", col2="#d9e8f3", pat="ventanas",
@@ -1381,6 +1514,29 @@ def build_set(R, name, night=False, opts=None):
             rbox(R, out, M @ T(0, 0.55, 0), (3.0, 1.1, 0.9), 0.04, "#7a5233", pat="madera", pp=(0.2, 0, 0))
             rbox(R, out, M @ T(0.8, 1.3, 0), (0.6, 0.4, 0.5), 0.04, "#333333", spec=0.6)
             rbox(R, out, M @ T(0.8, 1.48, 0.18) @ Rx(-0.4), (0.5, 0.25, 0.02), 0.0, "#5cff8f", emis=0.7)
+            # paneles de luz en el techo
+            for x_ in (-4.0, 0.0, 4.0):
+                for z_ in (-3.0, 1.0, 5.0):
+                    rbox(R, out, T(x_, H_ - 0.03, z_), (1.6, 0.05, 0.7), 0.01, "#fbfdff", emis=0.95, sombra=False)
+            # friso de madera en las paredes laterales
+            for sx in (-1, 1):
+                cube(R, out, T(sx * (W_ / 2 - 0.17), 0.55, 0), (0.04, 1.1, D_ * 2), "#8a5a33", pat="madera", pp=(0.3, 0, 0), edge=0)
+                cube(R, out, T(sx * (W_ / 2 - 0.19), 1.12, 0), (0.07, 0.05, D_ * 2), "#6b4426")
+            # alfombra roja, banderas, cuadros y librería
+            rbox(R, out, T(0, 0.02, -0.6), (3.6, 0.03, 4.6), 0.02, "#9e2b2b", col2="#c9a646", pat="siding", pp=(0.0, 0, 0))
+            for x_, c_ in ((-2.4, "#c0392b"), (2.4, "#2a5bd7")):
+                cyl(R, out, T(x_, 1.2, -4.9), 0.03, 0.03, 2.4, "#d9b44a", seg=8, spec=1.0)
+                rbox(R, out, T(x_ + 0.4, 2.0, -4.9) @ Rz(-0.05), (0.75, 0.55, 0.02), 0.01, c_, pat="tela")
+                cyl(R, out, T(x_, 2.45, -4.9), 0.06, 0.06, 0.06, "#d9b44a", seg=8, spec=1.0)
+            for x_, c_ in ((-6.75, "#86b6e0"), (6.75, "#e0b486")):
+                rbox(R, out, T(x_, 2.6, -2.2) @ Ry(PI / 2), (1.2, 0.9, 0.06), 0.01, "#c9a646", spec=0.8)
+                rbox(R, out, T(x_ - 0.04 * (1 if x_ > 0 else -1), 2.6, -2.2) @ Ry(PI / 2), (1.0, 0.7, 0.02), 0.0, c_)
+            Mb = T(-6.5, 0, 1.6) @ Ry(PI / 2)
+            rbox(R, out, Mb @ T(0, 1.2, 0), (2.4, 2.4, 0.5), 0.03, "#6b4426", pat="madera", pp=(0.2, 0, 0))
+            for row in range(3):
+                for k in range(9):
+                    c = rng.choice(["#7a1f1f", "#1f3b7a", "#2f5f2f", "#7a5a1f", "#3a3a3a", "#e8e0d0"])
+                    rbox(R, out, Mb @ T(-1.0 + k * 0.24, 0.5 + row * 0.75, 0.1), (0.18, rng.uniform(0.42, 0.56), 0.36), 0.02, c)
     else:
         raise ValueError(f"Escenario desconocido: {name}")
     return out, info
