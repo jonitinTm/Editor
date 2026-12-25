@@ -256,6 +256,12 @@ El usuario quiere personajes **limpios, sin bultos** y animación **fluida, real
   golpe), aplastamiento y rebote del cuerpo en cada impacto, arcos amplios, suspiros profundos, lanzamientos con el
   cuerpo entero y celebraciones con salto (agacharse → saltar → aterrizar aplastándose). Exagerado pero con lógica.
   Nada aparece de la nada: si alguien coge un objeto, el objeto estaba antes en la escena.
+- Objetos que se mueven con el personaje (neumático, caja…): una sola función da a la vez la matriz del objeto y los
+  puntos de agarre, así las manos nunca se despegan. Si algo vuelca, gira sobre la arista que toca el suelo
+  (dos pivotes) para no atravesar el suelo. El cuerpo sigue a las manos (se mete debajo, da pasos), no al revés.
+- Reels de ejemplo: «La forja» (`reel_forja.py` + `anim_forja.py`) y «El neumático» (`reel_neumatico.py` +
+  `anim_neumatico.py`: voltear un neumático gigante, caminar entre volteos, intento fallido, sentarse con el móvil,
+  levantarse y celebrar). Cámara que sigue al personaje interpolando su avance (`cx(t)`).
 - Ejemplo completo: `scripts/anim_forja.py` (herrero que golpea al pulso; pensador que escribe, arruga, lanza,
   se levanta apoyándose en la mesa y coge el martillo). Revisa poses en tiras de fotogramas antes de renderizar.
 
