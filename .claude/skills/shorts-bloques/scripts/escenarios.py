@@ -311,3 +311,153 @@ def espada_colgada(R, out, k):
     s_ = 1.15                                     # colgada por la guarda, empuñadura arriba
     X.poner(R, out, "antique_estoc", T(x, REPISA[1] - 0.05, -2.3 + 0.2) @ Rz(math.pi) @ Ry(math.pi / 2 + 0.25) @ S(s_, s_, s_)
             @ T(-c[0], -lo[1] - 0.25 * (hi[1] - lo[1]), -c[2]))
+
+
+# ======================================================================= nave industrial nocturna
+def lampara_colgante(R, esc, x, z, y_techo=6.4, y_lamp=4.2, col=(1.0, 0.78, 0.48), k=3.2):
+    """Lámpara industrial colgando del techo: cono de luz cálida hasta el suelo (haz) y luz puntual."""
+    out = esc.fijo
+    try:
+        d = ph(R, out, "hanging_industrial_lamp", x, y_lamp, z, 0, 1.0)
+        top = y_lamp + d[1]
+    except Exception as e:
+        print("atrezo lámpara", e); top = y_lamp
+    caja(R, out, (x, (top + y_techo) / 2, z), (0.02, max(0.01, y_techo - top), 0.02), ({"edge": 0, "spec": 0.3}, (0.05, 0.05, 0.05)))
+    key = R.mesh(("disco",), lambda: mesh_cyl(0.17, 0.17, 0.01, 32))
+    out[key].append(inst(T(x, y_lamp + 0.02, z), (1.0, 0.92, 0.75), emis=1.0, half=np.array([0.17, 0.005, 0.17])))
+    esc.llamas.append((np.array([x, y_lamp - 0.15, z]), col, k, 9.0))
+    esc.haces.append(((x, y_lamp, z), (x, 0.0, z), 0.18, 1.5, tuple(int(c * 255) for c in col), 26))
+
+def nave_noche(R, seed=9, ancho=16.0):
+    """Nave industrial de noche vista de lado: hormigón, ladrillo, ventanales con luz de luna azul, lámparas colgantes
+    que dibujan conos de luz, tuberías, estanterías metálicas, neumáticos, bidones y cajas. Zonas de luz en x = -4, 0, 4."""
+    esc = Escenario(); out = esc.fijo; rng = random.Random(seed)
+    esc.cielo = cielo_sintetico("noche_nave", arriba=(0.08, 0.11, 0.2), horizonte=(0.07, 0.09, 0.15),
+                                abajo=(0.05, 0.05, 0.055), sol_dir=(0.35, 0.6, 0.72), sol=(1.6, 2.1, 3.4))
+    R.set_hdri(esc.cielo); esc.exposicion = 1.5
+    ZW = -2.6
+    suelo(R, out, "hangar_concrete_floor", centro=(0, 0, 0), tam=(ancho * 2, 10), rep=3.0, tinte=(0.78, 0.77, 0.78), n=8)
+    ladrillo = mat(R, "factory_brick", 1.6, (0.55, 0.5, 0.48))
+    hormigon = mat(R, "concrete_wall_008", 2.5, (0.5, 0.52, 0.55))
+    caja(R, out, (0, 4.0, ZW - 0.2), (ancho * 2, 8.0, 0.4), ladrillo)
+    caja(R, out, (0, 0.6, ZW + 0.03), (ancho * 2, 1.2, 0.12), hormigon)              # zócalo de hormigón
+    acero = ({"spec": 0.5, "shin": 50.0, "edge": 0}, (0.13, 0.14, 0.16))
+    # ventanales altos con montantes de acero y luz de luna
+    for wx in (-8.0, -4.0, 0.0, 4.0, 8.0):
+        ww, wh, wy = 2.4, 2.3, 4.95
+        caja(R, out, (wx, wy, ZW + 0.01), (ww, wh, 0.05), ({"emis": 0.6, "edge": 0}, (0.12, 0.19, 0.38)))
+        for dx in np.linspace(-ww / 2, ww / 2, 5): caja(R, out, (wx + dx, wy, ZW + 0.06), (0.06, wh + 0.06, 0.08), acero)
+        for dy in np.linspace(-wh / 2, wh / 2, 5): caja(R, out, (wx, wy + dy, ZW + 0.06), (ww + 0.06, 0.06, 0.08), acero)
+        esc.haces.append(((wx, wy, ZW + 0.1), (wx + 1.3, 0.0, 0.8), 0.9, 1.4, (140, 170, 255), 16))
+    # pilares y vigas de acero
+    for x in (-6.0, -2.0, 2.0, 6.0):
+        caja(R, out, (x, 3.5, ZW + 0.3), (0.32, 7.0, 0.32), acero)
+    caja(R, out, (0, 6.5, -1.2), (ancho * 2, 0.35, 0.25), acero)
+    caja(R, out, (0, 6.9, -1.2), (ancho * 2, 0.08, 2.8), acero)
+    # tuberías a lo largo de la pared
+    for y, r, c in ((3.1, 0.09, (0.25, 0.27, 0.3)), (3.35, 0.06, (0.45, 0.18, 0.12))):
+        key = R.mesh(("tubo", r), lambda r=r: mesh_cyl(r, r, 1.0, 16))
+        out[key].append(inst(T(0, y, ZW + 0.25) @ Rz(math.pi / 2) @ S(1, ancho * 2, 1), c, spec=0.5, shin=40.0,
+                             half=np.array([r, ancho, r])))
+    # lámparas colgantes (zonas de luz)
+    for x in (-4.0, 0.0, 4.0):
+        lampara_colgante(R, esc, x + 0.0, 0.2, y_lamp=3.75, k=15.0)
+    # atrezo apoyado contra la pared
+    def P_(aid, x, z, yaw=0.0, s=1.0, y=0.0):
+        try: ph(R, out, aid, x, y, z, yaw, s)
+        except Exception as e: print("atrezo", aid, e)
+    P_("worn_metal_rack", -6.6, ZW + 0.45, 0, 1.1); P_("worn_metal_rack", -5.6, ZW + 0.45, 0, 1.1)
+    P_("plastic_crate_01", -6.6, ZW + 0.45, 0.1, 1.0, y=1.07); P_("metal_jerrycan", -5.5, ZW + 0.45, 0.2, 1.0, y=0.02)
+    P_("metal_tool_chest", -2.3, ZW + 0.4, 0, 1.0); P_("propane_tank", -1.6, ZW + 0.35, 0, 1.0)
+    for i in range(4): P_("old_tyre", 1.7 + (i % 2) * 0.05, -1.9, math.pi / 2, 1.1, y=i * 0.17)
+    P_("old_tyre", 2.5, -1.7, 0.3, 1.1)
+    P_("old_military_crate", 5.8, -1.7, 0.1, 0.9); P_("old_military_crate", 5.8, -1.75, -0.05, 0.85, y=0.27)
+    P_("power_box_01", 2.6, ZW + 0.25, 0, 1.0, y=1.4)
+    P_("industrial_storage_cart", 6.9, -1.4, -0.4, 0.9)
+    for k in range(18):                                                  # cascotes y basura por el suelo
+        x = rng.uniform(-7.5, 7.5); z = rng.uniform(-2.2, -0.9)
+        P_(("rock_07", "stone_01")[k % 2], x, z, rng.uniform(0, 6.28), rng.uniform(0.8, 1.6))
+    esc.polvo = (-7.0, 7.0, 0.3, 5.5, -0.5)
+    return esc
+
+
+# ======================================================================= habitación de estudio nocturna
+def _ciudad_img(seed=4, n=512):
+    """Vista nocturna de ciudad para el cristal de una ventana: cielo degradado, edificios y ventanas encendidas."""
+    rng = random.Random(seed)
+    img = Image.new("RGB", (n, n)); d = ImageDraw.Draw(img)
+    for y in range(n):
+        k = y / n
+        d.line([(0, y), (n, y)], fill=(int(18 + 30 * k), int(24 + 34 * k), int(60 + 40 * k)))
+    for i in range(60):
+        x, y = rng.uniform(0, n), rng.uniform(0, n * 0.4); d.point((x, y), fill=(220, 225, 255))
+    d.ellipse([n * 0.68, n * 0.1, n * 0.8, n * 0.22], fill=(235, 235, 220))
+    for capa, (h0, h1, osc) in enumerate(((0.35, 0.6, 26), (0.5, 0.8, 14))):
+        x = -10
+        while x < n:
+            w = rng.uniform(40, 95); top = n * (1 - rng.uniform(h0, h1)) * (1 if capa else 0.85)
+            col = (osc, osc + 2, osc + 10)
+            d.rectangle([x, top, x + w, n], fill=col)
+            for wy in np.arange(top + 8, n, 14):
+                for wx in np.arange(x + 6, x + w - 6, 11):
+                    if rng.random() < (0.28 if capa else 0.18):
+                        c = rng.choice([(255, 214, 140), (255, 236, 190), (180, 210, 255)])
+                        d.rectangle([wx, wy, wx + 5, wy + 7], fill=c if capa else tuple(v // 2 for v in c))
+            x += w + rng.uniform(-6, 4)
+    return img
+
+def estudio_noche(R, seed=12):
+    """Habitación de estudio de noche, vista lateral. Zona A (x≈-2,3): escritorio con flexo, libros, silla.
+    Zona B (x≈2,4): sillón, planta, estantería (para el que se distrae con el móvil). Ventana con ciudad en el centro."""
+    esc = Escenario(); out = esc.fijo; rng = random.Random(seed)
+    esc.cielo = cielo_sintetico("noche_estudio", arriba=(0.07, 0.09, 0.17), horizonte=(0.06, 0.08, 0.13),
+                                abajo=(0.05, 0.045, 0.045), sol_dir=(-0.2, 0.55, 0.8), sol=(0.9, 1.15, 1.9))
+    R.set_hdri(esc.cielo); esc.exposicion = 1.55
+    ZW = -2.2
+    suelo(R, out, "old_wood_floor", centro=(0, 0, 0), tam=(24, 8), rep=2.2, tinte=(0.7, 0.6, 0.52), n=8)
+    pared = mat(R, "painted_plaster_wall", 2.5, (0.5, 0.56, 0.68))
+    caja(R, out, (0, 3.2, ZW - 0.2), (24, 6.4, 0.4), pared)
+    madera = mat(R, "dark_wood", 0.6, (0.5, 0.36, 0.26))
+    caja(R, out, (0, 0.07, ZW + 0.02), (24, 0.14, 0.05), madera)                      # rodapié
+    # ventana con ciudad
+    wx, wy, ww, wh = 0.0, 2.6, 1.8, 1.9
+    ciu = R.layer(("ciudad", seed), lambda: _ciudad_img(seed))
+    caja(R, out, (wx, wy, ZW + 0.005), (ww, wh, 0.02), (dict(tex=ciu, texemis=-1.0, emis=0.95, edge=0), (1.0, 1.0, 1.0)))
+    blanco = ({"edge": 0, "spec": 0.2}, (0.75, 0.74, 0.72))
+    for dx in (-ww / 2, 0, ww / 2): caja(R, out, (wx + dx, wy, ZW + 0.06), (0.07, wh + 0.07, 0.09), blanco)
+    for dy in (-wh / 2, wh / 2): caja(R, out, (wx, wy + dy, ZW + 0.06), (ww + 0.07, 0.07, 0.09), blanco)
+    caja(R, out, (wx, wy - wh / 2 - 0.05, ZW + 0.15), (ww + 0.3, 0.05, 0.28), blanco)    # alféizar
+    esc.haces.append(((wx, wy, ZW + 0.1), (wx + 0.8, 0.0, 0.9), 0.75, 1.1, (150, 175, 255), 14))
+    def P_(aid, x, z, yaw=0.0, s=1.0, y=0.0):
+        try: return ph(R, out, aid, x, y, z, yaw, s)
+        except Exception as e: print("atrezo", aid, e)
+    # zona A: escritorio
+    P_("SchoolDesk_01", -2.1, -1.55, 0, 1.25)
+    P_("painted_wooden_chair_01", -2.85, -1.2, math.pi / 2, 1.0)
+    P_("desk_lamp_arm_01", -1.75, -1.75, -0.6, 1.0, y=1.1 * 0.0 + 0.78 * 1.25 * 0.0 + 1.1)
+    esc.llamas.append((np.array([-1.85, 1.72, -1.45]), (1.0, 0.8, 0.55), 5.0, 5.5))
+    P_("book_encyclopedia_set_01", -2.4, -1.85, 0, 0.9, y=1.1)
+    P_("alarm_clock_01", -1.65, -1.45, -0.3, 1.0, y=1.1)
+    for k in range(3): caja(R, out, (-2.2 + k * 0.12, 1.105 + k * 0.03, -1.4), (0.3, 0.025, 0.22),
+                            ({"edge": 0}, ((0.85, 0.82, 0.74), (0.6, 0.2, 0.15), (0.2, 0.3, 0.55))[k]))
+    P_("wooden_bookshelf_worn", -4.3, ZW + 0.35, 0, 1.0)
+    cols = [(0.55, 0.15, 0.12), (0.15, 0.25, 0.45), (0.2, 0.38, 0.25), (0.7, 0.6, 0.4), (0.35, 0.2, 0.35), (0.8, 0.78, 0.7)]
+    for yb in (0.42, 0.82, 1.22, 1.62):                                 # libros en las baldas
+        x = -4.9
+        while x < -3.75:
+            w = rng.uniform(0.03, 0.06); h = rng.uniform(0.22, 0.31)
+            if rng.random() < 0.12: x += 0.08; continue
+            caja(R, out, (x + w / 2, yb + h / 2, ZW + 0.37), (w, h, rng.uniform(0.18, 0.24)), ({"edge": 0, "spec": 0.15}, rng.choice(cols)))
+            x += w + 0.004
+    # zona B: sillón, planta, armario
+    P_("modern_arm_chair_01", 2.4, -1.0, -math.pi / 2 + 0.25, 1.0)
+    P_("potted_plant_01", 3.6, ZW + 0.5, 0, 1.0)
+    P_("painted_wooden_cabinet", 1.2, ZW + 0.35, 0, 0.9)
+    P_("vintage_oil_lamp", 1.0, ZW + 0.35, 0, 0.6, y=1.06)
+    esc.llamas.append((np.array([1.0, 1.4, ZW + 0.45]), (1.0, 0.6, 0.3), 1.6, 4.0))
+    # cuadros en la pared y lámpara de techo apagada
+    for (x, y, w, h, c) in ((-3.3, 3.0, 0.7, 0.9, (0.55, 0.35, 0.25)), (2.6, 2.9, 1.0, 0.7, (0.25, 0.35, 0.45))):
+        caja(R, out, (x, y, ZW + 0.03), (w, h, 0.04), madera)
+        caja(R, out, (x, y, ZW + 0.055), (w - 0.1, h - 0.1, 0.02), ({"edge": 0, "spec": 0.3}, c))
+    esc.polvo = (-3.0, 3.0, 0.4, 3.8, -0.5)
+    return esc
