@@ -252,6 +252,9 @@ El usuario quiere personajes **limpios, sin bultos** y animación **fluida, real
   sitios reales (sobre la barra del yunque, el papel, el borde de la mesa), rodillas y codos hacia su lado natural
   (`codo_r/l` = dirección del codo).
 - Cada acción tiene anticipación, arco, aceleración y rebote; entre acciones, fundidos (`mezclar`, `ventana`, `kf`).
+- **Movimientos SIEMPRE exagerados** (lo pide el usuario): anticipación grande (se arquea hacia atrás antes del
+  golpe), aplastamiento y rebote del cuerpo en cada impacto, arcos amplios, suspiros profundos, lanzamientos con el
+  cuerpo entero y celebraciones con salto (agacharse → saltar → aterrizar aplastándose). Exagerado pero con lógica.
   Nada aparece de la nada: si alguien coge un objeto, el objeto estaba antes en la escena.
 - Ejemplo completo: `scripts/anim_forja.py` (herrero que golpea al pulso; pensador que escribe, arruga, lanza,
   se levanta apoyándose en la mesa y coge el martillo). Revisa poses en tiras de fotogramas antes de renderizar.
