@@ -364,6 +364,7 @@ void main(){
     vec3 vd = normalize(v_w - u_cam); vd.y = max(vd.y, 0.02) * 0.4; vd = normalize(vd);
     vec3 air = textureLod(u_env, eq_uv(vd), 6.0).rgb;
     float fg = 1.0 - exp(-max(d - 4.0, 0.0) * u_fogd);
+    fg *= 1.0 - 0.8 * smoothstep(0.9, 1.0, emis);   // fondos emisivos (ciudad, cielos pintados): casi sin niebla
     col = mix(col, air, clamp(fg, 0.0, 1.0));
     o = vec4(pow(aces(col * u_exp), vec3(1.0 / 2.2)), 1.0);
     return;

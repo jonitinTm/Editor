@@ -14,7 +14,7 @@ import math, random
 from collections import defaultdict
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from engine import T, Ry, Rz, Rx, S, inst, mesh_cyl
+from engine import T, Ry, Rz, Rx, S, inst, mesh_cyl, mesh_rbox
 from world import cube
 from terreno import suelo, textura
 from cielo import cielo_sintetico
@@ -78,7 +78,7 @@ class Escenario:
         for i, (p, col, k, r) in enumerate(self.llamas):               # halo de cada llama
             q = pr(p)
             if not q: continue
-            fl = 1.0 + 0.12 * math.sin(t * 13 + i * 2.1)
+            fl = (1.0 + 0.12 * math.sin(t * 13 + i * 2.1)) * min(1.0, 0.35 + k / 4)
             for rr, al in ((0.9, 30), (0.45, 60), (0.16, 150)):
                 R_ = rr * fl * foc / q[2]
                 g.ellipse([q[0] - R_, q[1] - R_, q[0] + R_, q[1] + R_], fill=tuple(int(min(255, c * 255)) for c in col) + (al,))
@@ -461,3 +461,95 @@ def estudio_noche(R, seed=12):
         caja(R, out, (x, y, ZW + 0.055), (w - 0.1, h - 0.1, 0.02), ({"edge": 0, "spec": 0.3}, c))
     esc.polvo = (-3.0, 3.0, 0.4, 3.8, -0.5)
     return esc
+
+
+# ======================================================================= azotea nocturna sobre la ciudad
+def _skyline_img(seed=8, w=1024, h=512):
+    """Fondo de ciudad de noche (cielo, estrellas, luna, dos capas de edificios con ventanas y balizas rojas)."""
+    rng = random.Random(seed)
+    img = Image.new("RGB", (w, h)); d = ImageDraw.Draw(img)
+    for y in range(h):
+        k = y / h
+        d.line([(0, y), (w, y)], fill=(int(12 + 110 * k ** 2.2), int(16 + 62 * k ** 2.2), int(40 + 70 * k ** 1.6)))
+    for i in range(160):
+        x, y = rng.uniform(0, w), rng.uniform(0, h * 0.3); b = rng.randint(120, 255); d.point((x, y), fill=(b, b, min(255, b + 20)))
+    d.ellipse([w * 0.62, h * 0.07, w * 0.65, h * 0.13], fill=(240, 238, 225))
+    for capa, (h0, h1, osc, p) in enumerate(((0.55, 0.78, 14, 0.1), (0.42, 0.64, 5, 0.22))):
+        x = -5
+        while x < w:
+            bw = rng.uniform(18, 60) if capa == 0 else rng.uniform(30, 80); top = h * (1 - rng.uniform(h0, h1))
+            d.rectangle([x, top, x + bw, h], fill=(osc, osc + 3, osc + 12))
+            if rng.random() < 0.25: d.rectangle([x + bw / 2 - 1, top - 18, x + bw / 2 + 1, top], fill=(osc, osc, osc + 8)); \
+                d.ellipse([x + bw / 2 - 2, top - 21, x + bw / 2 + 2, top - 17], fill=(255, 60, 50))
+            for wy in np.arange(top + 5, h, 7 if capa == 0 else 9):
+                for wx in np.arange(x + 3, x + bw - 3, 6 if capa == 0 else 8):
+                    if rng.random() < p:
+                        c = rng.choice([(255, 210, 130), (255, 235, 190), (170, 200, 255)])
+                        d.rectangle([wx, wy, wx + (2 if capa == 0 else 3), wy + (3 if capa == 0 else 4)],
+                                    fill=tuple(int(v * (0.55 if capa == 0 else 1.0)) for v in c))
+            x += bw + rng.uniform(0, 6)
+    return img.filter(ImageFilter.GaussianBlur(0.8))
+
+def azotea_noche(R, seed=21):
+    """Azotea de noche con la ciudad detrás, vista lateral: suelo de hormigón, murete, barandilla, depósito de agua,
+    aparatos de aire acondicionado, guirnalda de bombillas y un foco. Zonas de luz en x = -3 y x = 3."""
+    esc = Escenario(); out = esc.fijo; rng = random.Random(seed)
+    esc.cielo = cielo_sintetico("noche_azotea", arriba=(0.08, 0.1, 0.2), horizonte=(0.12, 0.12, 0.2),
+                                abajo=(0.05, 0.05, 0.06), sol_dir=(0.3, 0.6, 0.74), sol=(1.5, 1.9, 3.1))
+    R.set_hdri(esc.cielo); esc.exposicion = 1.5
+    sky = R.layer(("skyline", seed), lambda: _skyline_img(seed))
+    caja(R, out, (0, 3.5, -45), (90, 45, 0.1), (dict(tex=sky, texemis=-1.0, emis=1.0, edge=0), (1.0, 1.0, 1.0)))
+    suelo(R, out, "rough_concrete", centro=(0, 0, 0), tam=(30, 10), rep=2.5, tinte=(0.62, 0.62, 0.65), n=8)
+    horm = mat(R, "concrete_wall_008", 2.0, (0.5, 0.5, 0.53))
+    ZP = -2.6
+    caja(R, out, (0, 0.5, ZP), (30, 1.0, 0.3), horm)                                   # murete
+    caja(R, out, (0, 1.02, ZP), (30, 0.06, 0.38), horm)
+    acero = ({"spec": 0.5, "shin": 50.0, "edge": 0}, (0.2, 0.21, 0.23))
+    for x in np.arange(-14, 14.1, 1.2): caja(R, out, (x, 1.45, ZP), (0.04, 0.8, 0.04), acero)
+    caja(R, out, (0, 1.85, ZP), (30, 0.05, 0.05), acero)
+    # depósito de agua sobre patas (izquierda)
+    tanque = mat(R, "rusty_metal_02", 1.2, (0.42, 0.4, 0.38), spec=0.25, shin=30)
+    for dx in (-0.6, 0.6):
+        for dz in (-0.5, 0.5): caja(R, out, (-6.2 + dx, 1.0, -4.3 + dz), (0.1, 2.0, 0.1), acero)
+    cilindro(R, out, (-6.2, 2.0, -4.3), 1.0, 2.0, tanque)
+    key = R.mesh(("cono_tanque",), lambda: mesh_cyl(1.05, 0.05, 0.6, 28))
+    kw, tin = tanque
+    out[key].append(inst(T(-6.2, 4.3, -4.3), tin, half=np.array([1.05, 0.3, 1.05]), **kw))
+    # aparatos de aire acondicionado
+    blanco = mat(R, "metal_plate", 0.8, (0.62, 0.63, 0.62), spec=0.3, shin=35)
+    for (x, z) in ((5.2, -1.9), (6.4, -1.9)):
+        caja(R, out, (x, 0.45, z), (0.95, 0.9, 0.7), blanco)
+        key = R.mesh(("disco",), lambda: mesh_cyl(0.17, 0.17, 0.01, 32))
+        out[key].append(inst(T(x, 0.47, z + 0.36) @ Rx(math.pi / 2) @ S(2.0, 1, 2.0), (0.08, 0.08, 0.09),
+                             half=np.array([0.34, 0.005, 0.34])))
+    # antena y chimenea de ventilación
+    caja(R, out, (-1.4, 0.5, -3.6), (0.5, 1.0, 0.5), horm)
+    caja(R, out, (8.0, 2.5, -3.4), (0.06, 5.0, 0.06), acero)
+    for y in (3.6, 4.2, 4.7): caja(R, out, (8.0, y, -3.4), (0.9 - (y - 3.6) * 0.4, 0.04, 0.04), acero)
+    esc.llamas.append((np.array([8.0, 5.05, -3.4]), (1.0, 0.15, 0.1), 0.6, 2.0))
+    # guirnalda de bombillas entre dos postes
+    for x in (-4.5, 4.0): caja(R, out, (x, 1.5, -2.2), (0.08, 3.0, 0.08), ({"edge": 0}, (0.25, 0.2, 0.16)))
+    key = R.mesh(("bombilla",), lambda: mesh_rbox(1, 1, 1, 0.5, k=3))
+    nb = 14
+    for i in range(nb + 1):
+        u = i / nb; x = lerp_(-4.5, 4.0, u); y = 2.95 - 0.55 * math.sin(u * math.pi)
+        if 0 < i < nb:
+            out[key].append(inst(T(x, y - 0.08, -2.2) @ S(0.075, 0.1, 0.075), (1.0, 0.85, 0.55), emis=1.0, half=np.array([0.04, 0.05, 0.04])))
+            if i % 3 == 1: esc.llamas.append((np.array([x, y - 0.1, -2.1]), (1.0, 0.78, 0.45), 1.3, 4.0))
+        if i < nb:
+            u2 = (i + 1) / nb; x2 = lerp_(-4.5, 4.0, u2); y2 = 2.95 - 0.55 * math.sin(u2 * math.pi)
+            L = math.hypot(x2 - x, y2 - y); ang = math.atan2(y2 - y, x2 - x)
+            caja(R, out, ((x + x2) / 2, (y + y2) / 2, -2.2), (L, 0.012, 0.012), ({"edge": 0}, (0.05, 0.05, 0.05)))
+    # foco de obra a la derecha
+    try:
+        ph(R, out, "portable_searchlight", 3.3, 0, -1.4, -0.6, 1.0)
+        esc.llamas.append((np.array([3.3, 0.9, -1.1]), (0.9, 0.95, 1.0), 4.0, 6.0))
+    except Exception as e: print("atrezo foco", e)
+    for k in range(10):
+        x = rng.uniform(-8, 8); z = rng.uniform(-2.3, -1.0)
+        try: ph(R, out, ("rock_07", "stone_01")[k % 2], x, 0, z, rng.uniform(0, 6.28), rng.uniform(0.6, 1.2))
+        except Exception: break
+    esc.polvo = (-6.0, 6.0, 0.3, 4.0, -0.5)
+    return esc
+
+def lerp_(a, b, k): return a + (b - a) * k
