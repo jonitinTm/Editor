@@ -251,9 +251,16 @@ espadas; al final el que esperaba se levanta y su rótulo cambia a «HOY EMPIEZO
 - `escenarios.Escenario`: `fijo` (mallas), `llamas` (luces que parpadean), `fuegos` (llamas 2D animadas), `haces`
   (rayos de luz), `polvo`; `esc.env(t)` da el entorno con las luces y `esc.post(img, vp, t, fov)` añade halos, rayos,
   llamas, motas, bloom y viñeta.
-- Escenarios listos: `taller_noche(R)` (taller de escultor) y `forja_noche(R)` (dos zonas: A en x≈-3,2 con ventana,
-  mesa y vela; B en x≈3,2 con hogar, yunque, cubo y repisa). Extras dinámicos: `luna(R, dyn, esc, u)`,
-  `espada_colgada(R, dyn, k)`.
+- Escenarios listos (todos de noche, vista lateral, cámara mirando a -z con el palito en z≈0):
+  | función | qué es | zonas útiles (x) |
+  |---|---|---|
+  | `taller_noche(R)` | taller de escultor: piedra, columnas, ventana con luna, estanterías con jarrones, antorchas | 0 |
+  | `forja_noche(R)` | herrería: A ventana + mesa con vela; B hogar con fuego, yunque, repisa de espadas | A −3,2 · B 3,2 |
+  | `nave_noche(R)` | nave industrial: ladrillo, ventanales de acero, lámparas colgantes con cono de luz, neumáticos, estanterías | −4 · 0 · 4 |
+  | `estudio_noche(R)` | habitación: escritorio con flexo y libros (A), sillón y planta (B), ventana con ciudad | A −2,3 · B 2,4 |
+  | `azotea_noche(R)` | azotea con la ciudad detrás: murete, barandilla, guirnalda de bombillas, foco, depósito de agua | −3 · 3 |
+  Cámara de referencia: `eye=(x, 2.0–2.3, 7–8.2)`, `tgt=(x, 1.8–2.25, 0)`, `fov=40`. Extras dinámicos de la forja:
+  `luna(R, dyn, esc, u)`, `espada_colgada(R, dyn, k)`. Pruébalos con un fotograma suelto antes de animar.
 - Materiales: `mat(R, textura_polyhaven, metros_por_tesela, tinte)` (triplanar); evita texturas muy oscuras
   (`stone_block_wall` se ve negra). `ph(R, out, id, x, y, z, yaw, escala)` coloca un modelo de Poly Haven apoyado.
 - Pantalla partida: renderiza con `fov` doble (tan) y recorta la franja central de cada vista.
