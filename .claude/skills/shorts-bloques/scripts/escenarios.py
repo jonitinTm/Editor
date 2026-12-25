@@ -251,7 +251,7 @@ def forja_noche(R, seed=5):
     madera = mat(R, "dark_wood", 0.6, (0.42, 0.32, 0.25))
     caja(R, out, (0, 6.35, -1.2), (30, 0.4, 0.45), madera)
     # ---- zona A: ventana con luna (la luna es dinámica), mesa, plano, vela, estanterías
-    wx, wy, ww, wh = XA + 0.25, 4.2, 1.4, 1.9
+    wx, wy, ww, wh = XA + 0.25, 3.6, 1.4, 1.8
     esc.ventana = (wx, wy, ww, wh, ZW)
     caja(R, out, (wx, wy, ZW + 0.01), (ww, wh, 0.05), ({"emis": 0.7, "edge": 0}, (0.16, 0.24, 0.48)))
     for dx in (-ww / 2, 0, ww / 2): caja(R, out, (wx + dx, wy, ZW + 0.07), (0.08, wh + 0.1, 0.1), madera)
