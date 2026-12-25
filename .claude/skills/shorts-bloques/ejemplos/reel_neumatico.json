@@ -1,0 +1,103 @@
+{
+ "musica": "/root/.claude/uploads/53decc49-8293-5010-8e04-13e0bb8533ff/b6312bdd-YTSave.to_YouTube_Media_xqe0-uYHqnM_X-COOL-Instrumental-Ultra-Slowed_008_256k.m4a",
+ "musica_desde": 0.0,
+ "volumen_musica": 0.95,
+ "fundido": 1.8,
+ "periodo": 0.53281,
+ "primer_pulso": 0.512,
+ "caida": 15,
+ "duracion": 36.5,
+ "titulo": "El neumático",
+ "frases": [
+  {
+   "b": 1,
+   "texto": "dos atletas",
+   "hasta": 4.5
+  },
+  {
+   "b": 5,
+   "texto": "el mismo reto",
+   "hasta": 9,
+   "resaltar": [
+    "reto"
+   ]
+  },
+  {
+   "b": 9.5,
+   "texto": "uno lo mira",
+   "hasta": 12
+  },
+  {
+   "b": 12,
+   "texto": "el otro lo levanta",
+   "hasta": 15,
+   "resaltar": [
+    "levanta"
+   ]
+  },
+  {
+   "b": 16,
+   "texto": "día tras día",
+   "hasta": 20
+  },
+  {
+   "b": 27,
+   "texto": "probar una vez",
+   "hasta": 30.5
+  },
+  {
+   "b": 30.5,
+   "texto": "no basta",
+   "hasta": 33,
+   "resaltar": [
+    "basta"
+   ]
+  },
+  {
+   "b": 35,
+   "texto": "sin excusas",
+   "hasta": 38,
+   "resaltar": [
+    "excusas"
+   ]
+  },
+  {
+   "b": 47,
+   "texto": "mientras uno descansa",
+   "hasta": 51
+  },
+  {
+   "b": 51,
+   "texto": "el otro avanza",
+   "hasta": 55,
+   "resaltar": [
+    "avanza"
+   ]
+  },
+  {
+   "b": 56,
+   "texto": "vuelta a vuelta",
+   "hasta": 59,
+   "resaltar": [
+    "vuelta"
+   ],
+   "tam": 100,
+   "y": 0.8
+  },
+  {
+   "b": 61,
+   "texto": "nunca es tarde",
+   "hasta": 65.5,
+   "y": 0.8
+  },
+  {
+   "b": 66,
+   "texto": "empieza hoy",
+   "resaltar": [
+    "hoy"
+   ],
+   "tam": 104,
+   "y": 0.8
+  }
+ ]
+}

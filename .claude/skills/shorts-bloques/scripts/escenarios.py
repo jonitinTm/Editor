@@ -328,7 +328,7 @@ def lampara_colgante(R, esc, x, z, y_techo=6.4, y_lamp=4.2, col=(1.0, 0.78, 0.48
     esc.llamas.append((np.array([x, y_lamp - 0.15, z]), col, k, 9.0))
     esc.haces.append(((x, y_lamp, z), (x, 0.0, z), 0.18, 1.5, tuple(int(c * 255) for c in col), 26))
 
-def nave_noche(R, seed=9, ancho=16.0):
+def nave_noche(R, seed=9, ancho=16.0, lamparas=(-4.0, 0.0, 4.0)):
     """Nave industrial de noche vista de lado: hormigón, ladrillo, ventanales con luz de luna azul, lámparas colgantes
     que dibujan conos de luz, tuberías, estanterías metálicas, neumáticos, bidones y cajas. Zonas de luz en x = -4, 0, 4."""
     esc = Escenario(); out = esc.fijo; rng = random.Random(seed)
@@ -343,14 +343,14 @@ def nave_noche(R, seed=9, ancho=16.0):
     caja(R, out, (0, 0.6, ZW + 0.03), (ancho * 2, 1.2, 0.12), hormigon)              # zócalo de hormigón
     acero = ({"spec": 0.5, "shin": 50.0, "edge": 0}, (0.13, 0.14, 0.16))
     # ventanales altos con montantes de acero y luz de luna
-    for wx in (-8.0, -4.0, 0.0, 4.0, 8.0):
+    for wx in np.arange(-ancho + 4, ancho - 3.9, 4.0):
         ww, wh, wy = 2.4, 2.3, 4.95
         caja(R, out, (wx, wy, ZW + 0.01), (ww, wh, 0.05), ({"emis": 0.6, "edge": 0}, (0.12, 0.19, 0.38)))
         for dx in np.linspace(-ww / 2, ww / 2, 5): caja(R, out, (wx + dx, wy, ZW + 0.06), (0.06, wh + 0.06, 0.08), acero)
         for dy in np.linspace(-wh / 2, wh / 2, 5): caja(R, out, (wx, wy + dy, ZW + 0.06), (ww + 0.06, 0.06, 0.08), acero)
         esc.haces.append(((wx, wy, ZW + 0.1), (wx + 1.3, 0.0, 0.8), 0.9, 1.4, (140, 170, 255), 16))
     # pilares y vigas de acero
-    for x in (-6.0, -2.0, 2.0, 6.0):
+    for x in np.arange(-ancho + 2, ancho - 1.9, 4.0):
         caja(R, out, (x, 3.5, ZW + 0.3), (0.32, 7.0, 0.32), acero)
     caja(R, out, (0, 6.5, -1.2), (ancho * 2, 0.35, 0.25), acero)
     caja(R, out, (0, 6.9, -1.2), (ancho * 2, 0.08, 2.8), acero)
@@ -360,7 +360,7 @@ def nave_noche(R, seed=9, ancho=16.0):
         out[key].append(inst(T(0, y, ZW + 0.25) @ Rz(math.pi / 2) @ S(1, ancho * 2, 1), c, spec=0.5, shin=40.0,
                              half=np.array([r, ancho, r])))
     # lámparas colgantes (zonas de luz)
-    for x in (-4.0, 0.0, 4.0):
+    for x in lamparas:
         lampara_colgante(R, esc, x + 0.0, 0.2, y_lamp=3.75, k=15.0)
     # atrezo apoyado contra la pared
     def P_(aid, x, z, yaw=0.0, s=1.0, y=0.0):
