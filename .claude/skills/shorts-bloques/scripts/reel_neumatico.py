@@ -49,14 +49,14 @@ def main():
     total = float(g["duracion"]); fps = args.fps
     W, H = (540, 960) if args.rapido else (1080, 1920)
     sc = W / 1080
-    SPRINT, FIN, VIAJE, ALERTA, CAMBIO = 47, 55, 57, 58, 66
+    SPRINT, FIN, VIAJE, ALERTA, CAMBIO = 47, 55, 57, 60, 66
 
     # ---------------------------------------------------------------- línea de tiempo
     LB = [6, 15, 21, 27, 33, 39, 44, 49, 55]                          # aterrizajes (pulsos)
     V = []
     for i, b in enumerate(LB):
         iv = (b - (LB[i - 1] if i else 0)) * P
-        V.append((beat(b), 2.2 if i == 0 else min(2.2, 0.68 * iv)))
+        V.append((beat(b), 1.7 if i == 0 else min(1.6, 0.5 * iv)))              # volteos rápidos
     LAND = [l for l, _ in V]
     t_fin = beat(FIN)
     at = Atleta(X0, ZC, V, t_fin)
@@ -77,9 +77,9 @@ def main():
     # ---------------------------------------------------------------- planos
     SHOTS = [(0, "split", "ambos"), (D, "full", "anchoB"), (D + 3, "full", "contra"), (D + 6, "full", "cerca"),
              (D + 7, "full", "anchoA"), (D + 9, "full", "anchoB"), (D + 10.5, "full", "intento"), (D + 18, "full", "anchoB"),
-             (D + 21, "full", "contra"), (D + 24, "full", "cerca"), (D + 25.5, "full", "anchoA"), (D + 28, "full", "anchoB"),
+             (D + 21, "full", "tres4"), (D + 24, "full", "cerca"), (D + 25.5, "full", "anchoA"), (D + 28, "full", "anchoB"),
              (SPRINT, "split", "ambos"), (SPRINT + 2.5, "full", "contra"), (SPRINT + 3.5, "split", "ambos"),
-             (SPRINT + 6, "full", "cerca"), (FIN, "full", "victoria"), (VIAJE, "full", "viaje")]
+             (SPRINT + 6, "full", "tres4"), (FIN, "full", "victoria"), (VIAJE, "full", "viaje")]
     def plano(t):
         bt = (t - B0) / P
         idx = max(i for i, s in enumerate(SHOTS) if bt >= s[0]) if bt >= 0 else 0
@@ -90,8 +90,9 @@ def main():
     def camara(t, tipo, u):
         dr = 0.25 * (u - 0.5); x = cx(t)
         if tipo == "anchoB": return np.array([x + dr, 2.0, 7.2]), np.array([x + dr, 1.45, 0.0]), FOV
-        if tipo == "contra": return np.array([x + 1.9, 0.32, 3.7]), np.array([x + 0.2 + dr * 0.5, 1.0, -0.2]), 46.0
-        if tipo == "cerca": return np.array([x + 0.4 + dr * 0.5, 1.15, 4.3]), np.array([x + 0.4, 0.95, 0.0]), FOV
+        if tipo == "contra": return np.array([x + 2.6, 0.32, 3.2]), np.array([x + 0.2 + dr * 0.5, 1.0, -0.2]), 46.0
+        if tipo == "cerca": return np.array([x + 2.4 + dr, 1.25, 3.4]), np.array([x + 0.3, 0.9, 0.0]), FOV       # 3/4 de frente
+        if tipo == "tres4": return np.array([x - 1.8 + dr, 1.6, 4.2]), np.array([x + 0.4, 0.95, 0.0]), FOV      # 3/4 desde atrás
         if tipo == "anchoA": return np.array([XA + 0.5 + dr, 1.55, 5.4]), np.array([XA + 0.5 + dr, 1.0, 0.0]), FOV
         if tipo == "intento": return np.array([XA + 0.6 + dr * 0.6, 1.7, 6.4]), np.array([XA + 0.6, 1.05, 0.0]), FOV
         if tipo == "victoria":
@@ -99,12 +100,13 @@ def main():
             return np.array([XF + 0.4, 1.7 + 0.2 * ss(0, 3, a), z]), np.array([XF + 0.4, 1.5, 0.0]), FOV
         if tipo == "viaje":
             a = t - beat(VIAJE); k = ss(0.0, 1.8, a); x = lerp(XF + 0.4, XA + 0.35, k)
-            x = lerp(x, XA - 0.5, ss(beat(ALERTA) + 1.4, beat(CAMBIO) - 0.4, t))     # sigue su volteo
+            x = lerp(x, XA - 0.5, ss(beat(ALERTA) + 0.8, beat(CAMBIO) - 0.4, t))     # sigue su volteo
             z = 6.6
-            if t > beat(CAMBIO) - 0.5:                                  # se abre para ver los dos neumáticos
-                k2 = ss(0, 1.3, t - beat(CAMBIO) + 0.5)
-                x = lerp(x, (XF + XA) / 2, k2); z = lerp(z, 10.0, k2)
-            return np.array([x, 1.8, z]), np.array([x, 1.35, 0.0]), FOV
+            y = 1.8
+            if t > beat(CAMBIO) - 0.3:                                  # se abre para ver a los dos juntos
+                k2 = ss(0, 0.8, t - beat(CAMBIO) + 0.3)
+                x = lerp(x, (XF + XA) / 2 - 0.35, k2); z = lerp(z, 13.0, k2); y = lerp(y, 2.3, k2)
+            return np.array([x, y, z]), np.array([x, 1.25, 0.0]), FOV
         raise ValueError(tipo)
 
     # ---------------------------------------------------------------- efectos

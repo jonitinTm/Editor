@@ -16,11 +16,15 @@ HN = 0.082 * ESC_N                # media altura (tumbado)
 def ang_volteo(u):
     """Ángulo del neumático (rad) según la fase u del volteo (1 = aterriza)."""
     if u < 0.32: return 0.0
-    if u < 0.70: return math.radians(75) * suave((u - 0.32) / 0.38)
-    if u < 0.84: return math.radians(75 + 35 * suave((u - 0.70) / 0.14))
+    if u < 0.70: return math.radians(75) * explosivo((u - 0.32) / 0.38)
+    if u < 0.84: return math.radians(75 + 35 * explosivo((u - 0.70) / 0.14))
     if u < 1.0: return math.radians(110 + 70 * ((u - 0.84) / 0.16) ** 2)
     a = u - 1.0
     return math.pi - math.radians(7) * math.exp(-a * 8) * abs(math.sin(a * 22))
+
+def explosivo(k):
+    """Arranque rápido y llegada suave (fuerza explosiva)."""
+    k = min(1.0, max(0.0, k)); return 1 - (1 - k) ** 2.6
 
 PASO = 2 * RN + 2 * HN          # lo que avanza el neumático en cada volteo
 
@@ -84,7 +88,7 @@ def pose_volteo(u, xc, zc, s=1.0, temblor=0.0, t=0.0, th_fn=ang_volteo):
     elif u < 0.70:
         k = (u - 0.32) / 0.38
         dist = lerp(0.5, 0.4, k)
-        px = gx - s * dist; py = lerp(0.47, 0.84, suave(k)); lean = lerp(1.02, 0.35, suave(k))
+        px = gx - s * dist; py = lerp(0.47, 0.84, explosivo(k)); lean = lerp(1.02, 0.35, explosivo(k))
     elif u < 0.84:
         k = suave((u - 0.70) / 0.14)
         px = lerp(borde(xc, zc, s, math.radians(75), "r")[0] - s * 0.4, xf, k)
@@ -165,7 +169,7 @@ class Atleta:
                     return pose_de_pie(t, xb, zc, 1.0, fl1, fr1, "palmadas"), self.xc(0), 0.0
                 Lp, Fp = self.V[k - 1]
                 fl0, fr0 = pies_final(self.xc(k - 1), 1.0, zc); xf = x_final(self.xc(k - 1), 1.0)
-                W = (L - F) - Lp; dur = min(W, 0.8)
+                W = (L - F) - Lp; dur = min(W, 0.5)
                 th = ang_volteo(1 + (t - Lp) / Fp)
                 if t - Lp < dur:
                     P = caminar((t - Lp) / dur, xf, xb, zc, 1.0, fl0[0], fr0[0], fl1[0], fr1[0], t)
@@ -252,7 +256,7 @@ class Excusas:
         return P
 
     def _intento(self, t):
-        r = t - self.ti
+        r = (t - self.ti) / 0.72                                          # todo más rápido
         xb, flb, frb = self._frente(t)
         if r < 0.55: return self._levantarse(r, t), 0.0
         if r < 1.75:                                                      # se agacha, tira con todo... y casi nada
@@ -286,7 +290,7 @@ class Excusas:
         return P, 0.0
 
     def _final(self, t):
-        r = t - self.ta
+        r = (t - self.ta) / 0.6                                           # reacción rápida
         if r < 1.0:                                                       # levanta la vista de golpe y guarda el móvil
             P = self._sentado(t)
             P["head"] = float(kf(r, [(0, 0.55), (0.12, -0.35), (1.0, -0.2)])); P["lean"] = float(kf(r, [(0, 0.42), (0.15, -0.1), (1.0, 0.15)]))
@@ -299,7 +303,7 @@ class Excusas:
             return P, 0.0, False
         r2 = r - 1.0
         if r2 < 0.55: return self._levantarse(r2, t), 0.0, False
-        t0 = self.ta + 1.55; F = self.L - t0
+        t0 = self.ta + 1.55 * 0.6; F = self.L - t0
         u = (t - t0) / F
         def th_fn(q):                                                     # esfuerzo enorme: sube a trompicones
             if q < 0.32: return 0.0
@@ -335,7 +339,7 @@ class Excusas:
         if t >= self.ta:
             P, th, volteando = self._final(t)
             return P, th
-        if self.ti <= t < self.ti + 3.2:
+        if self.ti <= t < self.ti + 3.2 * 0.72:
             return self._intento(t)
         return self._sentado(t, self._risa(t)), 0.0
 

@@ -252,6 +252,12 @@ El usuario quiere personajes **limpios, sin bultos** y animación **fluida, real
   sitios reales (sobre la barra del yunque, el papel, el borde de la mesa), rodillas y codos hacia su lado natural
   (`codo_r/l` = dirección del codo).
 - Cada acción tiene anticipación, arco, aceleración y rebote; entre acciones, fundidos (`mezclar`, `ventana`, `kf`).
+- **Perspectiva real** (`dibujar`): cada hueso es una cápsula cónica con el grosor de su profundidad (escorzo),
+  muslo/brazo más gruesos que pierna/antebrazo, cabeza según su distancia, lado lejano más oscuro, brillo de
+  volumen arriba a la izquierda y capas ordenadas por profundidad. Úsalo con planos en 3/4 (de frente y desde atrás),
+  no solo de perfil, para que se note el volumen.
+- **Movimientos RÁPIDOS y explosivos** (lo pide el usuario): arranque rápido y llegada suave (`explosivo`), acciones
+  cortas (volteo ≈1,1–1,6 s, pasos de 0,5 s, reacciones de 0,6 s), sin tiempos muertos.
 - **Movimientos SIEMPRE exagerados** (lo pide el usuario): anticipación grande (se arquea hacia atrás antes del
   golpe), aplastamiento y rebote del cuerpo en cada impacto, arcos amplios, suspiros profundos, lanzamientos con el
   cuerpo entero y celebraciones con salto (agacharse → saltar → aterrizar aplastándose). Exagerado pero con lógica.
