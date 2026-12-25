@@ -85,151 +85,154 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
         _ell(d, cx - s * 0.5, cy - s * 0.35, s * 0.55, s * 0.5, fill=col)
         _ell(d, cx + s * 0.5, cy - s * 0.35, s * 0.55, s * 0.5, fill=col)
 
-    # ---- ojos y cejas
-    L, Rr = ex - sep, ex + sep
-    if expr in ("risa", "celebrar"):
-        for cx in (L, Rr):
-            d.line([cx - 50, ey + 20, cx, ey - 30, cx + 50, ey + 20], fill=K, width=lw + 4, joint="curve")
-    elif expr in ("llorar", "dormido"):
-        for cx in (L, Rr):
-            d.arc([cx - 50, ey - 40, cx + 50, ey + 30], 20, 160, fill=K, width=lw)
-        if expr == "llorar":
+    if expr in CARAS_NUEVAS:
+        _cara_nueva(d, expr, talk, closed, L=ex - sep, Rr=ex + sep, ex=ex, ey=ey, lw=lw)
+    else:
+        # ---- ojos y cejas
+        L, Rr = ex - sep, ex + sep
+        if expr in ("risa", "celebrar"):
             for cx in (L, Rr):
-                d.rounded_rectangle([cx - 22, ey + 10, cx + 22, ey + 300], 20, fill=(90, 170, 255, 230))
-    elif expr == "muerto":
-        for cx in (L, Rr):
-            d.line([cx - 45, ey - 45, cx + 45, ey + 45], fill=K, width=lw + 4)
-            d.line([cx - 45, ey + 45, cx + 45, ey - 45], fill=K, width=lw + 4)
-    elif expr == "amor":
-        for cx in (L, Rr):
-            heart(cx, ey + 5, 62, (235, 40, 70, 255))
-    elif big_eyes:
-        eye_big(L); eye_big(Rr)
-        if expr == "miedo":
-            d.line([L - 70, ey - 125, L + 40, ey - 150], fill=K, width=lw)
-            d.line([Rr + 70, ey - 125, Rr - 40, ey - 150], fill=K, width=lw)
-    elif expr in ("sospecha", "presumido"):
-        eye_default(L, 0.45); eye_default(Rr, 0.45)
-    elif expr == "malvado":
-        for cx, sg in ((L, 1), (Rr, -1)):
-            if closed:
-                d.line([cx - 45, ey + 10, cx + 45, ey + 10], fill=K, width=lw); continue
-            d.polygon([(cx - 60, ey - 30 + sg * 0 - (25 if sg < 0 else 0)), (cx + 60, ey - 30 - (25 if sg > 0 else 0)),
-                       (cx + 45, ey + 35), (cx - 45, ey + 35)], fill=W_, outline=K, width=lw)
-            _ell(d, cx + sg * 8, ey + 8, 20, 22, fill=(170, 40, 255, 255))
-        d.line([L - 75, ey - 120, L + 55, ey - 55], fill=K, width=lw + 10)
-        d.line([Rr + 75, ey - 120, Rr - 55, ey - 55], fill=K, width=lw + 10)
-    elif expr in ("poder", "dorado"):
-        gc = (140, 230, 255, 160) if expr == "poder" else (255, 200, 40, 190)
-        gi = (235, 252, 255, 255) if expr == "poder" else (255, 248, 200, 255)
-        for cx in (L, Rr):
-            _ell(d, cx, ey, 62, 70, fill=gc)
-            _ell(d, cx, ey, 44, 54, fill=gi)
-        d.line([L - 70, ey - 110, L + 55, ey - 78], fill=K, width=lw + 8)
-        d.line([Rr + 70, ey - 110, Rr - 55, ey - 78], fill=K, width=lw + 8)
-    elif expr == "pensativo":
-        eye_default(L, look=(18, -22)); eye_default(Rr, look=(18, -22))
-    elif expr in ("de_lado", "incomodo"):
-        eye_default(L, 0.2 if expr == "de_lado" else 0.0, look=(-30, 10)); eye_default(Rr, 0.2 if expr == "de_lado" else 0.0, look=(-30, 10))
-    elif expr == "mareado":
-        for cx in (L, Rr):
-            d.line([cx - 45, ey - 45, cx + 45, ey + 45], fill=K, width=lw + 6)
-            d.line([cx - 45, ey + 45, cx + 45, ey - 45], fill=K, width=lw + 6)
-    elif expr == "mueca":
-        for cx, sg in ((L, 1), (Rr, -1)):
-            d.line([cx - sg * 50, ey - 40, cx + sg * 40, ey, cx - sg * 50, ey + 40], fill=K, width=lw + 6, joint="curve")
-    else:
-        eye_default(L); eye_default(Rr)
-    if expr in ("enojado",):
-        d.line([L - 60, ey - 120, L + 50, ey - 75], fill=K, width=lw + 8)
-        d.line([Rr + 60, ey - 120, Rr - 50, ey - 75], fill=K, width=lw + 8)
-    if expr == "de_lado":
-        d.line([L - 55, ey - 105, L + 45, ey - 110], fill=K, width=lw)
-        d.line([Rr + 55, ey - 140, Rr - 45, ey - 125], fill=K, width=lw)
-    if expr == "mueca":
-        d.line([L - 60, ey - 105, L + 50, ey - 80], fill=K, width=lw + 6)
-        d.line([Rr + 60, ey - 105, Rr - 50, ey - 80], fill=K, width=lw + 6)
-    if expr in ("triste", "nervioso", "incomodo"):
-        d.line([L - 55, ey - 85, L + 45, ey - 115], fill=K, width=lw)
-        d.line([Rr + 55, ey - 85, Rr - 45, ey - 115], fill=K, width=lw)
-    if expr == "sospecha":
-        d.line([L - 55, ey - 100, L + 50, ey - 95], fill=K, width=lw)
-        d.line([Rr + 55, ey - 120, Rr - 50, ey - 95], fill=K, width=lw)
-    if expr == "nervioso":
-        d.polygon([(Rr + 150, ey - 150), (Rr + 120, ey - 60), (Rr + 180, ey - 60)], fill=(110, 190, 255, 255))
-        _ell(d, Rr + 150, ey - 60, 30, 30, fill=(110, 190, 255, 255))
-    if expr == "amor":
-        for cx in (L - 40, Rr + 40):
-            _ell(d, cx, ey + 120, 60, 30, fill=(255, 120, 140, 120))
-    elif expr not in ("muerto", "poder", "dorado", "malvado", "mareado"):   # mejillas
-        for cx in (L - 45, Rr + 45):
-            _ell(d, cx, ey + 135, 52, 26, fill=(255, 130, 120, 60))
-
-    # ---- boca
-    my = 690
-    def open_mouth(w=120, h=110, y=my):
-        d.chord([ex - w, y - h, ex + w, y + h], 0, 180, fill=RED, outline=K, width=lw)
-        d.chord([ex - w * 0.55, y + h * 0.25, ex + w * 0.55, y + h * 0.95], 180, 360, fill=TONG)
-        d.chord([ex - w, y - h, ex + w, y + h], 0, 180, outline=K, width=lw)
-        d.line([ex - w, y, ex + w, y], fill=K, width=lw)
-    if expr == "malvado":
-        w_, h_ = 150, 90 if talk else 70
-        d.chord([ex - w_, my - h_ - 20, ex + w_, my + h_], 0, 180, fill=W_, outline=K, width=lw)
-        d.line([ex - w_ + 10, my - 10, ex + w_ - 10, my - 10], fill=K, width=lw)
-        for x in range(-100, 101, 50):
-            d.line([ex + x, my - 10, ex + x * 0.8, my + h_ - 10], fill=K, width=8)
-    elif expr in ("poder", "dorado"):
-        if talk: open_mouth(100, 80)
-        else: d.line([ex - 80, my, ex + 80, my - 6], fill=K, width=lw + 4)
-    elif expr in ("shock", "miedo", "asustado"):
-        h = 120 if talk else 100
-        _ell(d, ex, my + 20, 78, h, fill=RED, outline=K, width=lw)
-        _ell(d, ex, my + 20 + h * 0.55, 45, h * 0.3, fill=TONG)
-        _ell(d, ex, my + 20, 78, h, outline=K, width=lw)
-    elif expr in ("risa", "celebrar"):
-        open_mouth(150, 150 if talk else 130, my - 40)
-    elif expr == "mareado":
-        pts = [(ex - 110 + i * 27.5, my + (12 if i % 2 else -12)) for i in range(9)]
-        d.line(pts, fill=K, width=lw, joint="curve")
-        d.chord([ex + 10, my - 10, ex + 90, my + 110], 0, 180, fill=TONG, outline=K, width=lw - 4)
-    elif expr in ("incomodo", "mueca"):
-        w_, h_ = (130, 48 if talk else 36) if expr == "incomodo" else (115, 44)
-        y_ = my + (10 if expr == "incomodo" else 0)
-        d.rounded_rectangle([ex - w_, y_ - h_, ex + w_, y_ + h_], 26, fill=W_, outline=K, width=lw)
-        d.line([ex - w_ + 14, y_, ex + w_ - 14, y_], fill=K, width=8)
-        for x in range(-w_ + 45, w_ - 30, 45):
-            d.line([ex + x, y_ - h_ + 8, ex + x, y_ + h_ - 8], fill=K, width=7)
-    elif talk:
-        if expr in ("triste", "llorar", "enojado"):
-            w, h = 95, 70
-            d.chord([ex - w, my - h + 30, ex + w, my + h + 30], 180, 360, fill=RED, outline=K, width=lw)
-            d.line([ex - w, my + 30, ex + w, my + 30], fill=K, width=lw)
-            if expr == "enojado":
-                d.rectangle([ex - w + 20, my - 15, ex + w - 20, my + 10], fill=W_)
+                d.line([cx - 50, ey + 20, cx, ey - 30, cx + 50, ey + 20], fill=K, width=lw + 4, joint="curve")
+        elif expr in ("llorar", "dormido"):
+            for cx in (L, Rr):
+                d.arc([cx - 50, ey - 40, cx + 50, ey + 30], 20, 160, fill=K, width=lw)
+            if expr == "llorar":
+                for cx in (L, Rr):
+                    d.rounded_rectangle([cx - 22, ey + 10, cx + 22, ey + 300], 20, fill=(90, 170, 255, 230))
+        elif expr == "muerto":
+            for cx in (L, Rr):
+                d.line([cx - 45, ey - 45, cx + 45, ey + 45], fill=K, width=lw + 4)
+                d.line([cx - 45, ey + 45, cx + 45, ey - 45], fill=K, width=lw + 4)
+        elif expr == "amor":
+            for cx in (L, Rr):
+                heart(cx, ey + 5, 62, (235, 40, 70, 255))
+        elif big_eyes:
+            eye_big(L); eye_big(Rr)
+            if expr == "miedo":
+                d.line([L - 70, ey - 125, L + 40, ey - 150], fill=K, width=lw)
+                d.line([Rr + 70, ey - 125, Rr - 40, ey - 150], fill=K, width=lw)
+        elif expr in ("sospecha", "presumido"):
+            eye_default(L, 0.45); eye_default(Rr, 0.45)
+        elif expr == "malvado":
+            for cx, sg in ((L, 1), (Rr, -1)):
+                if closed:
+                    d.line([cx - 45, ey + 10, cx + 45, ey + 10], fill=K, width=lw); continue
+                d.polygon([(cx - 60, ey - 30 + sg * 0 - (25 if sg < 0 else 0)), (cx + 60, ey - 30 - (25 if sg > 0 else 0)),
+                           (cx + 45, ey + 35), (cx - 45, ey + 35)], fill=W_, outline=K, width=lw)
+                _ell(d, cx + sg * 8, ey + 8, 20, 22, fill=(170, 40, 255, 255))
+            d.line([L - 75, ey - 120, L + 55, ey - 55], fill=K, width=lw + 10)
+            d.line([Rr + 75, ey - 120, Rr - 55, ey - 55], fill=K, width=lw + 10)
+        elif expr in ("poder", "dorado"):
+            gc = (140, 230, 255, 160) if expr == "poder" else (255, 200, 40, 190)
+            gi = (235, 252, 255, 255) if expr == "poder" else (255, 248, 200, 255)
+            for cx in (L, Rr):
+                _ell(d, cx, ey, 62, 70, fill=gc)
+                _ell(d, cx, ey, 44, 54, fill=gi)
+            d.line([L - 70, ey - 110, L + 55, ey - 78], fill=K, width=lw + 8)
+            d.line([Rr + 70, ey - 110, Rr - 55, ey - 78], fill=K, width=lw + 8)
+        elif expr == "pensativo":
+            eye_default(L, look=(18, -22)); eye_default(Rr, look=(18, -22))
+        elif expr in ("de_lado", "incomodo"):
+            eye_default(L, 0.2 if expr == "de_lado" else 0.0, look=(-30, 10)); eye_default(Rr, 0.2 if expr == "de_lado" else 0.0, look=(-30, 10))
+        elif expr == "mareado":
+            for cx in (L, Rr):
+                d.line([cx - 45, ey - 45, cx + 45, ey + 45], fill=K, width=lw + 6)
+                d.line([cx - 45, ey + 45, cx + 45, ey - 45], fill=K, width=lw + 6)
+        elif expr == "mueca":
+            for cx, sg in ((L, 1), (Rr, -1)):
+                d.line([cx - sg * 50, ey - 40, cx + sg * 40, ey, cx - sg * 50, ey + 40], fill=K, width=lw + 6, joint="curve")
         else:
-            open_mouth(125, 118) if talk == 2 else open_mouth(105, 85)
-    else:
-        if expr in ("feliz", "amor"):
-            d.arc([ex - 140, my - 170, ex + 140, my + 60], 25, 155, fill=K, width=lw + 4)
-        elif expr in ("triste", "llorar"):
-            d.arc([ex - 110, my - 10, ex + 110, my + 120], 205, 335, fill=K, width=lw + 2)
-        elif expr == "enojado":
-            d.rounded_rectangle([ex - 100, my - 30, ex + 100, my + 30], 12, fill=W_, outline=K, width=lw)
-            for x in (-50, 0, 50):
-                d.line([ex + x, my - 30, ex + x, my + 30], fill=K, width=8)
-        elif expr in ("sospecha", "pensativo"):
-            d.line([ex - 50, my + 10, ex + 70, my - 5], fill=K, width=lw + 2)
-        elif expr == "presumido":
-            d.arc([ex - 30, my - 120, ex + 160, my + 30], 30, 120, fill=K, width=lw + 4)
-        elif expr in ("nervioso", "muerto"):
-            pts = [(ex - 100 + i * 25, my + (14 if i % 2 else -14)) for i in range(9)]
+            eye_default(L); eye_default(Rr)
+        if expr in ("enojado",):
+            d.line([L - 60, ey - 120, L + 50, ey - 75], fill=K, width=lw + 8)
+            d.line([Rr + 60, ey - 120, Rr - 50, ey - 75], fill=K, width=lw + 8)
+        if expr == "de_lado":
+            d.line([L - 55, ey - 105, L + 45, ey - 110], fill=K, width=lw)
+            d.line([Rr + 55, ey - 140, Rr - 45, ey - 125], fill=K, width=lw)
+        if expr == "mueca":
+            d.line([L - 60, ey - 105, L + 50, ey - 80], fill=K, width=lw + 6)
+            d.line([Rr + 60, ey - 105, Rr - 50, ey - 80], fill=K, width=lw + 6)
+        if expr in ("triste", "nervioso", "incomodo"):
+            d.line([L - 55, ey - 85, L + 45, ey - 115], fill=K, width=lw)
+            d.line([Rr + 55, ey - 85, Rr - 45, ey - 115], fill=K, width=lw)
+        if expr == "sospecha":
+            d.line([L - 55, ey - 100, L + 50, ey - 95], fill=K, width=lw)
+            d.line([Rr + 55, ey - 120, Rr - 50, ey - 95], fill=K, width=lw)
+        if expr == "nervioso":
+            d.polygon([(Rr + 150, ey - 150), (Rr + 120, ey - 60), (Rr + 180, ey - 60)], fill=(110, 190, 255, 255))
+            _ell(d, Rr + 150, ey - 60, 30, 30, fill=(110, 190, 255, 255))
+        if expr == "amor":
+            for cx in (L - 40, Rr + 40):
+                _ell(d, cx, ey + 120, 60, 30, fill=(255, 120, 140, 120))
+        elif expr not in ("muerto", "poder", "dorado", "malvado", "mareado"):   # mejillas
+            for cx in (L - 45, Rr + 45):
+                _ell(d, cx, ey + 135, 52, 26, fill=(255, 130, 120, 60))
+
+        # ---- boca
+        my = 690
+        def open_mouth(w=120, h=110, y=my):
+            d.chord([ex - w, y - h, ex + w, y + h], 0, 180, fill=RED, outline=K, width=lw)
+            d.chord([ex - w * 0.55, y + h * 0.25, ex + w * 0.55, y + h * 0.95], 180, 360, fill=TONG)
+            d.chord([ex - w, y - h, ex + w, y + h], 0, 180, outline=K, width=lw)
+            d.line([ex - w, y, ex + w, y], fill=K, width=lw)
+        if expr == "malvado":
+            w_, h_ = 150, 90 if talk else 70
+            d.chord([ex - w_, my - h_ - 20, ex + w_, my + h_], 0, 180, fill=W_, outline=K, width=lw)
+            d.line([ex - w_ + 10, my - 10, ex + w_ - 10, my - 10], fill=K, width=lw)
+            for x in range(-100, 101, 50):
+                d.line([ex + x, my - 10, ex + x * 0.8, my + h_ - 10], fill=K, width=8)
+        elif expr in ("poder", "dorado"):
+            if talk: open_mouth(100, 80)
+            else: d.line([ex - 80, my, ex + 80, my - 6], fill=K, width=lw + 4)
+        elif expr in ("shock", "miedo", "asustado"):
+            h = 120 if talk else 100
+            _ell(d, ex, my + 20, 78, h, fill=RED, outline=K, width=lw)
+            _ell(d, ex, my + 20 + h * 0.55, 45, h * 0.3, fill=TONG)
+            _ell(d, ex, my + 20, 78, h, outline=K, width=lw)
+        elif expr in ("risa", "celebrar"):
+            open_mouth(150, 150 if talk else 130, my - 40)
+        elif expr == "mareado":
+            pts = [(ex - 110 + i * 27.5, my + (12 if i % 2 else -12)) for i in range(9)]
             d.line(pts, fill=K, width=lw, joint="curve")
-        elif expr == "dormido":
-            _ell(d, ex, my, 26, 30, outline=K, width=lw)
-        elif expr == "de_lado":
-            d.line([ex - 90, my + 5, ex + 10, my + 15], fill=K, width=lw + 2)
-        else:  # normal
-            d.arc([ex - 110, my - 120, ex + 110, my + 40], 30, 150, fill=K, width=lw + 2)
+            d.chord([ex + 10, my - 10, ex + 90, my + 110], 0, 180, fill=TONG, outline=K, width=lw - 4)
+        elif expr in ("incomodo", "mueca"):
+            w_, h_ = (130, 48 if talk else 36) if expr == "incomodo" else (115, 44)
+            y_ = my + (10 if expr == "incomodo" else 0)
+            d.rounded_rectangle([ex - w_, y_ - h_, ex + w_, y_ + h_], 26, fill=W_, outline=K, width=lw)
+            d.line([ex - w_ + 14, y_, ex + w_ - 14, y_], fill=K, width=8)
+            for x in range(-w_ + 45, w_ - 30, 45):
+                d.line([ex + x, y_ - h_ + 8, ex + x, y_ + h_ - 8], fill=K, width=7)
+        elif talk:
+            if expr in ("triste", "llorar", "enojado"):
+                w, h = 95, 70
+                d.chord([ex - w, my - h + 30, ex + w, my + h + 30], 180, 360, fill=RED, outline=K, width=lw)
+                d.line([ex - w, my + 30, ex + w, my + 30], fill=K, width=lw)
+                if expr == "enojado":
+                    d.rectangle([ex - w + 20, my - 15, ex + w - 20, my + 10], fill=W_)
+            else:
+                open_mouth(125, 118) if talk == 2 else open_mouth(105, 85)
+        else:
+            if expr in ("feliz", "amor"):
+                d.arc([ex - 140, my - 170, ex + 140, my + 60], 25, 155, fill=K, width=lw + 4)
+            elif expr in ("triste", "llorar"):
+                d.arc([ex - 110, my - 10, ex + 110, my + 120], 205, 335, fill=K, width=lw + 2)
+            elif expr == "enojado":
+                d.rounded_rectangle([ex - 100, my - 30, ex + 100, my + 30], 12, fill=W_, outline=K, width=lw)
+                for x in (-50, 0, 50):
+                    d.line([ex + x, my - 30, ex + x, my + 30], fill=K, width=8)
+            elif expr in ("sospecha", "pensativo"):
+                d.line([ex - 50, my + 10, ex + 70, my - 5], fill=K, width=lw + 2)
+            elif expr == "presumido":
+                d.arc([ex - 30, my - 120, ex + 160, my + 30], 30, 120, fill=K, width=lw + 4)
+            elif expr in ("nervioso", "muerto"):
+                pts = [(ex - 100 + i * 25, my + (14 if i % 2 else -14)) for i in range(9)]
+                d.line(pts, fill=K, width=lw, joint="curve")
+            elif expr == "dormido":
+                _ell(d, ex, my, 26, 30, outline=K, width=lw)
+            elif expr == "de_lado":
+                d.line([ex - 90, my + 5, ex + 10, my + 15], fill=K, width=lw + 2)
+            else:  # normal
+                d.arc([ex - 110, my - 120, ex + 110, my + 40], 30, 150, fill=K, width=lw + 2)
 
     # ---- extras
     if "lentes" in extras:
@@ -260,6 +263,147 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
             for i in range(4):
                 _ell(d, cx + (i - 1.5) * 28, ey + 120 + (i % 2) * 14, 8, 8, fill=(170, 100, 60, 200))
     return im
+
+# ---------------------------------------------------------------- caras nuevas (más expresivas)
+CARAS_NUEVAS = ("emocionado", "carcajada", "guiño", "furia", "asco", "hambre", "aburrido", "confundido", "terror",
+                "beso", "dinero", "llanto", "travieso", "orgulloso", "verguenza", "decidido")
+
+def _cara_nueva(d, expr, talk, closed, L, Rr, ex, ey, lw):
+    K = (18, 18, 18, 255); W_ = (255, 255, 255, 255); RED = (225, 45, 40, 255); TONG = (255, 120, 120, 255)
+    my = 690
+    def estrella(cx, cy, r, col):
+        pts = []
+        for i in range(10):
+            a = -math.pi / 2 + i * math.pi / 5; rr = r if i % 2 == 0 else r * 0.45
+            pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr))
+        d.polygon(pts, fill=col, outline=K, width=10)
+    def ojo(cx, rx=36, ry=60, look=(0, 0), brillo=True):
+        if closed: d.arc([cx - 46, ey - 20, cx + 46, ey + 40], 200, 340, fill=K, width=lw); return
+        _ell(d, cx + look[0], ey + look[1], rx, ry, fill=K)
+        if brillo:
+            _ell(d, cx + 12 + look[0], ey - 24 + look[1], 13, 16, fill=W_)
+            _ell(d, cx - 12 + look[0], ey + 22 + look[1], 6, 7, fill=(255, 255, 255, 200))
+    def ojo_blanco(cx, rx=80, ry=90, pupila=14, look=(0, 0)):
+        if closed: d.line([cx - 55, ey, cx + 55, ey], fill=K, width=lw); return
+        _ell(d, cx, ey - 5, rx, ry, fill=W_, outline=K, width=lw)
+        _ell(d, cx + look[0], ey - 5 + look[1], pupila, pupila, fill=K)
+    def ceja(cx, a, b, grosor=0):          # a, b: alturas relativas de los extremos interior/exterior
+        sg = 1 if cx > ex else -1
+        d.line([cx - sg * 45, ey - 110 + a, cx + sg * 55, ey - 110 + b], fill=K, width=lw + grosor)
+    def boca_abierta(w=120, h=110, y=my):
+        d.chord([ex - w, y - h, ex + w, y + h], 0, 180, fill=RED, outline=K, width=lw)
+        d.chord([ex - w * 0.55, y + h * 0.25, ex + w * 0.55, y + h * 0.95], 180, 360, fill=TONG)
+        d.chord([ex - w, y - h, ex + w, y + h], 0, 180, outline=K, width=lw)
+        d.line([ex - w, y, ex + w, y], fill=K, width=lw)
+    def dientes_apretados(w=120, h=40, y=my):
+        d.rounded_rectangle([ex - w, y - h, ex + w, y + h], 22, fill=W_, outline=K, width=lw)
+        d.line([ex - w + 12, y, ex + w - 12, y], fill=K, width=8)
+        for x in range(-w + 40, w - 20, 40): d.line([ex + x, y - h + 6, ex + x, y + h - 6], fill=K, width=7)
+    def rubor(alfa=110, rayas=False):
+        for cx in (L - 45, Rr + 45):
+            _ell(d, cx, ey + 135, 62, 30, fill=(255, 110, 110, alfa))
+            if rayas:
+                for k in (-25, 0, 25): d.line([cx + k - 10, ey + 120, cx + k + 10, ey + 150], fill=(200, 60, 60, 255), width=8)
+    if expr == "emocionado":
+        estrella(L, ey, 78, (255, 210, 40, 255)); estrella(Rr, ey, 78, (255, 210, 40, 255))
+        ceja(L, -20, -30); ceja(Rr, -20, -30)
+        boca_abierta(150, 140 if talk else 125, my - 30); rubor(80)
+    elif expr == "carcajada":
+        for cx in (L, Rr):
+            d.line([cx - 55, ey + 15, cx, ey - 35, cx + 55, ey + 15], fill=K, width=lw + 6, joint="curve")
+            d.polygon([(cx + 60, ey + 10), (cx + 85, ey + 75), (cx + 40, ey + 75)], fill=(110, 190, 255, 255))
+            _ell(d, cx + 62, ey + 85, 24, 22, fill=(110, 190, 255, 255))
+        boca_abierta(160, 155, my - 40)
+    elif expr == "guiño":
+        ojo(Rr); d.line([L - 55, ey + 5, L + 50, ey - 5], fill=K, width=lw + 6)
+        ceja(Rr, -10, -25); ceja(L, 10, 15)
+        d.arc([ex - 40, my - 130, ex + 150, my + 30], 25, 125, fill=K, width=lw + 4)
+        if talk: boca_abierta(95, 70)
+        else: d.chord([ex + 40, my - 10, ex + 110, my + 70], 0, 180, fill=TONG, outline=K, width=lw - 4)
+    elif expr == "furia":
+        for cx in (L, Rr): ojo_blanco(cx, 62, 50, 13)
+        ceja(L, 40, -20, 14); ceja(Rr, 40, -20, 14)
+        dientes_apretados(140, 55 if talk else 45)
+        for k, (x, y) in enumerate(((760, 210), (790, 240))):       # vena
+            d.arc([x - 40, y - 40, x + 40, y + 40], 200 + k * 90, 320 + k * 90, fill=(170, 20, 20, 255), width=16)
+    elif expr == "asco":
+        for cx in (L, Rr):
+            d.line([cx - 50, ey - 5, cx + 50, ey + 5], fill=K, width=lw + 6)
+        ceja(L, 25, -10, 6); ceja(Rr, 25, -10, 6)
+        pts = [(ex - 110 + i * 27.5, my + (16 if i % 2 else -16)) for i in range(9)]
+        d.line(pts, fill=K, width=lw, joint="curve")
+        d.chord([ex - 30, my, ex + 60, my + 120], 0, 180, fill=(150, 210, 110, 255), outline=K, width=lw - 4)
+    elif expr == "hambre":
+        for cx in (L, Rr):
+            if closed: d.line([cx - 50, ey, cx + 50, ey], fill=K, width=lw); continue
+            _ell(d, cx, ey, 60, 72, fill=K)
+            _ell(d, cx + 18, ey - 26, 22, 26, fill=W_); _ell(d, cx - 18, ey + 24, 12, 12, fill=W_)
+        ceja(L, -15, -25); ceja(Rr, -15, -25)
+        boca_abierta(120, 95)
+        d.rounded_rectangle([ex + 80, my + 20, ex + 115, my + 190], 16, fill=(150, 205, 255, 230))
+        _ell(d, ex + 97, my + 195, 26, 26, fill=(150, 205, 255, 230))
+    elif expr == "aburrido":
+        for cx in (L, Rr):
+            if closed: d.line([cx - 50, ey, cx + 50, ey], fill=K, width=lw); continue
+            _ell(d, cx, ey + 12, 36, 42, fill=K)
+            d.rectangle([cx - 60, ey - 60, cx + 60, ey + 8], fill=(0, 0, 0, 0))
+            d.line([cx - 52, ey + 8, cx + 52, ey + 8], fill=K, width=lw)
+        if talk: boca_abierta(70, 45)
+        else: d.line([ex - 70, my + 10, ex + 60, my + 18], fill=K, width=lw + 2)
+    elif expr == "confundido":
+        ojo(L, 30, 46); ojo(Rr, 40, 66)
+        ceja(L, 15, 25); d.arc([Rr - 60, ey - 190, Rr + 60, ey - 90], 200, 340, fill=K, width=lw)
+        pts = [(ex - 90 + i * 30, my + 10 + (12 if i % 2 else -12)) for i in range(7)]
+        if talk: boca_abierta(70, 55)
+        else: d.line(pts, fill=K, width=lw, joint="curve")
+    elif expr == "terror":
+        for cx in (L, Rr): ojo_blanco(cx, 86, 100, 10)
+        for x in range(260, 780, 70): d.line([x, 120, x, 280], fill=(90, 110, 220, 150), width=12)
+        h = 130 if talk else 115
+        pts = [(ex - 90 + i * 22.5, my - 20 + (10 if i % 2 else -10)) for i in range(9)]
+        _ell(d, ex, my + 30, 80, h, fill=(60, 10, 20, 255), outline=K, width=lw)
+        d.line(pts, fill=W_, width=10)
+    elif expr == "beso":
+        for cx in (L, Rr): d.arc([cx - 50, ey - 20, cx + 50, ey + 50], 200, 340, fill=K, width=lw + 2)
+        _ell(d, ex + 20, my, 48, 40, fill=(230, 60, 90, 255), outline=K, width=lw)
+        d.line([ex - 5, my, ex + 45, my], fill=K, width=8)
+        rubor(150)
+    elif expr == "dinero":
+        f = _font(200)
+        for cx in (L, Rr): d.text((cx, ey), "$", font=f, fill=(40, 170, 70, 255), anchor="mm", stroke_width=10, stroke_fill=K)
+        boca_abierta(150, 120, my - 20) if talk else d.arc([ex - 150, my - 190, ex + 150, my + 70], 25, 155, fill=K, width=lw + 6)
+    elif expr == "llanto":
+        for cx in (L, Rr):
+            d.line([cx - 50, ey - 10, cx + 50, ey + 10], fill=K, width=lw + 4)
+            d.polygon([(cx - 30, ey + 10), (cx + 30, ey + 10), (cx + 55, 1024), (cx - 55, 1024)], fill=(90, 170, 255, 220))
+        ceja(L, -35, 15); ceja(Rr, -35, 15)
+        d.polygon([(ex - 120, my + 90), (ex - 80, my - 40), (ex + 80, my - 40), (ex + 120, my + 90)], fill=RED, outline=K, width=lw)
+        d.chord([ex - 60, my + 30, ex + 60, my + 110], 180, 360, fill=TONG)
+    elif expr == "travieso":
+        ojo(L, look=(-16, 6)); ojo(Rr, look=(-16, 6))
+        ceja(L, 15, 10); d.line([Rr - 45, ey - 150, Rr + 60, ey - 120], fill=K, width=lw + 4)
+        d.chord([ex - 110, my - 60, ex + 140, my + 60], 0, 180, fill=W_, outline=K, width=lw)
+        d.line([ex - 105, my, ex + 135, my - 4], fill=K, width=8)
+    elif expr == "orgulloso":
+        for cx in (L, Rr): d.arc([cx - 50, ey - 30, cx + 50, ey + 40], 200, 340, fill=K, width=lw + 4)
+        ceja(L, -10, -30); ceja(Rr, -10, -30)
+        d.arc([ex - 150, my - 190, ex + 150, my + 60], 25, 155, fill=K, width=lw + 6)
+        for (x, y, r) in ((800, 260, 40), (860, 340, 24)): estrella(x, y, r, (255, 230, 120, 255))
+    elif expr == "verguenza":
+        ojo(L, 30, 46, look=(0, 22)); ojo(Rr, 30, 46, look=(0, 22))
+        ceja(L, -25, 10); ceja(Rr, -25, 10)
+        rubor(170, rayas=True)
+        pts = [(ex - 60 + i * 20, my + 20 + (8 if i % 2 else -8)) for i in range(7)]
+        d.line(pts, fill=K, width=lw - 2, joint="curve")
+    elif expr == "decidido":
+        for cx in (L, Rr):
+            if closed: d.line([cx - 50, ey, cx + 50, ey], fill=K, width=lw); continue
+            _ell(d, cx, ey + 6, 40, 52, fill=K); d.rectangle([cx - 60, ey - 70, cx + 60, ey - 22], fill=(0, 0, 0, 0))
+            d.line([cx - 52, ey - 22, cx + 52, ey - 22], fill=K, width=lw)
+            _ell(d, cx + 12, ey + 4, 11, 13, fill=W_)
+        ceja(L, 30, -5, 10); ceja(Rr, 30, -5, 10)
+        if talk: boca_abierta(100, 70)
+        else: d.line([ex - 80, my + 10, ex + 80, my], fill=K, width=lw + 6)
 
 def shirt_img(style, col, col2, skin):
     """Textura frontal del torso (1024x1024). Base del torso = color de camisa."""
@@ -386,6 +530,19 @@ def poster_img(kind, w=600, h=820):
     d.rectangle([0, 0, w - 1, h - 1], outline=(250, 250, 250, 255), width=18)
     return im
 
+def _latido_img(w=512, h=360):
+    im = Image.new("RGBA", (w, h), (8, 20, 16, 255)); d = ImageDraw.Draw(im)
+    for x in range(0, w, 32): d.line([(x, 0), (x, h)], fill=(20, 50, 40, 255), width=2)
+    for y in range(0, h, 32): d.line([(0, y), (w, y)], fill=(20, 50, 40, 255), width=2)
+    pts = []
+    for x in range(0, w, 4):
+        u = (x % 170) / 170
+        y = h * 0.55 - (120 if 0.42 < u < 0.46 else -50 if 0.46 <= u < 0.5 else 18 if 0.2 < u < 0.28 else 0)
+        pts.append((x, y))
+    d.line(pts, fill=(60, 255, 140, 255), width=8)
+    d.text((w - 150, 20), "72", font=_font(80), fill=(60, 255, 140, 255))
+    return im
+
 def screen_img(text, bg="#11151c", fg="#3dff7a"):
     """Pantalla de ordenador tipo terminal (texto tal cual, alineado a la izquierda). '\\n' separa líneas."""
     Wp, Hp = 1024, 640
@@ -413,10 +570,14 @@ def hexcol_255(c):
 # ============================================================ personaje
 EXPR_ALIAS = {"cansado": "triste", "sorprendido": "shock", "sorpresa": "shock", "contento": "feliz", "alegre": "feliz",
               "asustado": "miedo", "furioso": "enojado", "enfadado": "enojado", "llorando": "llorar", "riendo": "risa",
-              "enamorado": "amor", "confundido": "pensativo", "pensando": "pensativo", "malvado": "presumido",
+              "enamorado": "amor", "pensando": "pensativo", "malvado": "presumido",
               "serio": "sospecha", "dormida": "dormido", "muerta": "muerto", "malo": "malvado", "villano": "malvado",
               "brillo": "poder", "poderoso": "poder",
-              "sideeye": "de_lado", "incómodo": "incomodo", "awkward": "incomodo", "dizzy": "mareado", "wince": "mueca"}
+              "sideeye": "de_lado", "estrellas": "emocionado", "wow": "emocionado", "risa_llorar": "carcajada",
+              "guino": "guiño", "rabia": "furia", "ira": "furia", "asqueado": "asco", "hambriento": "hambre",
+              "aburrida": "aburrido", "panico_total": "terror", "aterrado": "terror", "besito": "beso", "rico": "dinero",
+              "llorar_fuerte": "llanto", "pillo": "travieso", "orgullosa": "orgulloso", "vergüenza": "verguenza",
+              "avergonzado": "verguenza", "determinado": "decidido", "incómodo": "incomodo", "awkward": "incomodo", "dizzy": "mareado", "wince": "mueca"}
 
 SKINS = {"clara": "#f3d2b3", "media": "#d9a37a", "morena": "#8d5a3b", "oscura": "#5b3a29", "amarilla": "#f5cd30"}
 
@@ -679,6 +840,30 @@ class Character:
         if item == "celular":
             rbox(R, out, M @ Rx(-0.4), (0.14, 0.26, 0.03), 0.015, "#151515", spec=0.8)
             rbox(R, out, M @ Rx(-0.4) @ T(0, 0, 0.017), (0.12, 0.22, 0.003), 0.0, "#4fa3ff", emis=0.8)
+        elif item == "pesa":
+            Mp = M @ T(0, -0.04, 0.02) @ Rz(PI / 2)
+            cyl(R, out, Mp, 0.025, 0.025, 0.34, "#b8bec6", seg=8, spec=1.0)
+            for sy in (-1, 1): cyl(R, out, Mp @ T(0, sy * 0.15, 0), 0.1, 0.1, 0.08, "#1f2226", seg=6)
+        elif item == "sarten":
+            cyl(R, out, M @ T(0, -0.05, 0.3) , 0.22, 0.2, 0.06, "#2b2b2b", seg=20, spec=0.8)
+            rbox(R, out, M @ T(0, -0.05, 0.06), (0.05, 0.04, 0.3), 0.02, "#7a4f2c")
+        elif item == "microfono":
+            cyl(R, out, M @ T(0, 0.05, 0.03), 0.03, 0.04, 0.25, "#1f2226", seg=10, spec=0.8)
+            rbox(R, out, M @ T(0, 0.22, 0.03), (0.12, 0.12, 0.12), 0.06, "#9aa3ad", spec=1.0)
+        elif item == "trofeo":
+            cyl(R, out, M @ T(0, -0.02, 0.04), 0.07, 0.09, 0.08, "#6b4a2f", seg=12)
+            cyl(R, out, M @ T(0, 0.1, 0.04), 0.03, 0.03, 0.12, "#e6b422", seg=8, spec=1.0)
+            cyl(R, out, M @ T(0, 0.26, 0.04), 0.14, 0.06, 0.22, "#e6b422", seg=16, spec=1.0, shin=90)
+        elif item == "mando":
+            rbox(R, out, M @ T(0, 0, 0.06) @ Rx(-0.5), (0.3, 0.06, 0.16), 0.04, "#2b2f36", spec=0.6)
+            for k, c in enumerate(("#e74c3c", "#3498db", "#2ecc71")):
+                rbox(R, out, M @ T(0.07 + k * 0.03, 0.03, 0.06) @ Rx(-0.5), (0.025, 0.02, 0.025), 0.01, c)
+        elif item == "hamburguesa":
+            for k, (c, h_) in enumerate((("#d9953f", 0.05), ("#6b3a1f", 0.05), ("#f1c40f", 0.02), ("#4caf50", 0.02), ("#e8a94f", 0.07))):
+                cyl(R, out, M @ T(0, -0.04 + k * 0.045, 0.1), 0.13, 0.13, h_, c, seg=16)
+        elif item == "cartel":
+            cyl(R, out, M @ T(0, 0.2, 0.02), 0.02, 0.02, 0.9, "#a3693c", seg=6)
+            rbox(R, out, M @ T(0, 0.75, 0.02), (0.8, 0.5, 0.03), 0.01, "#ffffff")
         elif item == "libro":
             rbox(R, out, M @ T(0, -0.05, 0.05), (0.06, 0.36, 0.28), 0.01, "#b03a2e")
         elif item == "dinero":
@@ -1305,12 +1490,19 @@ def build_set(R, name, night=False, opts=None):
             rbox(R, out, T(x, s_ * 0.3, z) @ Ry(rng.uniform(0, 6)), (s_ * 1.4, s_, s_), s_ * 0.3, "#b3a688")
         mountains(R, out, rng, r0=140, n=22, cz=-5)
         info["shadow_extent"] = 16; info["cam_bounds"] = (-12, 12, -8.5, 12)
-    elif name in ("casa", "escuela", "tienda", "habitacion", "oficina"):
+    elif name in ("casa", "escuela", "tienda", "habitacion", "oficina", "cocina", "gimnasio", "hospital"):
         info["interior"] = True; info["shadow_extent"] = 10; info["cam_bounds"] = (-6.5, 6.5, -5.1, 10.6)
         W_, D_ = 14.0, 11.0
-        wall = {"casa": "#efe3cf", "habitacion": "#cfe0ef", "escuela": "#f1ecd8", "tienda": "#f3f3f0", "oficina": "#e9ecf1"}[name]
+        wall = {"casa": "#efe3cf", "habitacion": "#cfe0ef", "escuela": "#f1ecd8", "tienda": "#f3f3f0", "oficina": "#e9ecf1",
+                "cocina": "#f6eedd", "gimnasio": "#4a4f57", "hospital": "#e4f1ee"}[name]
         if name in ("casa", "habitacion"):
             cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#b07a4a", pat="madera", pp=(0.22, 0, 0), edge=0)
+        elif name == "cocina":
+            cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#d6cebe", col2="#2f3640", pat="ajedrez", pp=(0.7, 0, 0), edge=0)
+        elif name == "gimnasio":
+            cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#33363b", pat="baldosa", pp=(1.0, 0, 0), edge=0)
+        elif name == "hospital":
+            cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#c6d0d4", pat="baldosa", pp=(0.6, 0, 0), edge=0)
         elif name == "escuela":
             cube(R, out, T(0, -0.1, 0), (W_, 0.2, D_ * 2), "#d9d3c4", col2="#c4bcaa", pat="ajedrez", pp=(0.6, 0, 0), edge=0)
         else:
@@ -1326,14 +1518,14 @@ def build_set(R, name, night=False, opts=None):
         cube(R, out, T(-W_ / 2 + 0.17, 0.12, 0), (0.06, 0.24, D_ * 2), "#f7f7f7")
         cube(R, out, T(W_ / 2 - 0.17, 0.12, 0), (0.06, 0.24, D_ * 2), "#f7f7f7")
         # techo (no proyecta sombra, para que entre la luz) con moldura
-        techo = {"habitacion": "#f3efe6", "oficina": "#f2f3f5"}.get(name, "#f4f1ea")
+        techo = {"habitacion": "#f3efe6", "oficina": "#f2f3f5", "gimnasio": "#2b2e33", "hospital": "#f6fafa"}.get(name, "#f4f1ea")
         cube(R, out, T(0, H_ + 0.1, 0), (W_ + 0.4, 0.2, D_ * 2 + 1.2), techo, edge=0, sombra=False,
-             emis=0.22 if night else 0.42)                               # el techo recibe la luz rebotada
+             emis=0.2 if night else 0.06)                               # el techo recibe la luz rebotada
         cube(R, out, T(0, H_ - 0.06, -D_ / 2 + 0.2), (W_, 0.12, 0.1), "#fbfbf8", sombra=False)
         for sx in (-1, 1): cube(R, out, T(sx * (W_ / 2 - 0.2), H_ - 0.06, 0), (0.1, 0.12, D_ * 2), "#fbfbf8", sombra=False)
         info["cam_ymax"] = H_ - 0.35
         # ventanas en la pared trasera
-        for x in (-4.5, 4.5) if name != "tienda" else ():
+        for x in {"tienda": (), "cocina": (3.2,), "gimnasio": (-4.5, 0.0, 4.5)}.get(name, (-4.5, 4.5)):
             window(R, out, T(x, 2.3, -D_ / 2 + 0.16), 2.2, 1.8)
         if name == "casa":
             rbox(R, out, T(0, 0.03, -1.2), (5.0, 0.04, 3.4), 0.02, "#b84a4a", col2="#d9a066", pat="siding", pp=(0.5, 0, 0))
@@ -1537,6 +1729,255 @@ def build_set(R, name, night=False, opts=None):
                 for k in range(9):
                     c = rng.choice(["#7a1f1f", "#1f3b7a", "#2f5f2f", "#7a5a1f", "#3a3a3a", "#e8e0d0"])
                     rbox(R, out, Mb @ T(-1.0 + k * 0.24, 0.5 + row * 0.75, 0.1), (0.18, rng.uniform(0.42, 0.56), 0.36), 0.02, c)
+        elif name == "cocina":
+            # muebles bajos con encimera a lo largo de la pared del fondo
+            zc = -D_ / 2 + 0.55
+            rbox(R, out, T(-0.6, 0.45, zc), (11.9, 0.9, 0.8), 0.02, "#f7f5f0", spec=0.3)
+            for k in range(14):
+                x_ = -6.2 + k * 0.85
+                rbox(R, out, T(x_, 0.47, zc + 0.405), (0.8, 0.78, 0.02), 0.01, "#ffffff", spec=0.4)
+                rbox(R, out, T(x_ + 0.28, 0.72, zc + 0.43), (0.05, 0.16, 0.03), 0.01, "#8d939b", spec=1.0)
+            rbox(R, out, T(-0.6, 0.94, zc + 0.03), (12.0, 0.08, 0.88), 0.02, "#3b3f46", col2="#555a63", pat="piedra", spec=0.8, shin=80)
+            cube(R, out, T(-0.6, 1.4, -D_ / 2 + 0.17), (12.0, 0.84, 0.03), "#ffffff", col2="#d8e7ee", pat="baldosa", pp=(0.2, 0, 0), edge=0)
+            # muebles altos (a la izquierda de la ventana)
+            rbox(R, out, T(-3.0, 2.85, -D_ / 2 + 0.42), (7.0, 1.1, 0.55), 0.02, "#f7f5f0", spec=0.3)
+            for k in range(8):
+                rbox(R, out, T(-6.1 + k * 0.88, 2.85, -D_ / 2 + 0.71), (0.84, 1.02, 0.02), 0.01, "#ffffff", spec=0.4)
+            # placa, horno y campana
+            for dx, dz in ((-0.25, -0.15), (0.25, -0.15), (-0.25, 0.18), (0.25, 0.18)):
+                cyl(R, out, T(-2.0 + dx, 0.99, zc + dz), 0.13, 0.13, 0.01, "#ff4a2a" if night else "#2a2a2a", seg=20,
+                    emis=0.5 if night else 0.0)
+            rbox(R, out, T(-2.0, 0.985, zc), (1.0, 0.02, 0.7), 0.01, "#111111", spec=1.0, shin=120)
+            rbox(R, out, T(-2.0, 0.45, zc + 0.42), (0.9, 0.7, 0.03), 0.02, "#1d1f24", spec=0.9)
+            rbox(R, out, T(-2.0, 0.42, zc + 0.44), (0.65, 0.4, 0.01), 0.0, "#ffb347", emis=0.35)
+            prism(R, out, T(-2.0, 2.05, -D_ / 2 + 0.5), (1.2, 0.5, 0.7), "#c9ced6", spec=1.0)
+            rbox(R, out, T(-2.0, 2.7, -D_ / 2 + 0.35), (0.35, 0.9, 0.3), 0.02, "#c9ced6", spec=1.0)
+            # cazuela con vapor, fregadero bajo la ventana, microondas, tostadora y frutero
+            cyl(R, out, T(-2.25, 1.1, zc - 0.15), 0.2, 0.2, 0.22, "#c0392b", seg=20, spec=0.8)
+            rbox(R, out, T(3.2, 0.985, zc), (1.2, 0.02, 0.6), 0.04, "#aab2bb", spec=1.0)
+            rbox(R, out, T(3.2, 1.2, zc - 0.25) @ Rx(-0.4), (0.05, 0.45, 0.05), 0.02, "#d0d5dc", spec=1.0)
+            rbox(R, out, T(0.6, 1.17, zc - 0.05), (0.8, 0.42, 0.5), 0.04, "#2b2f36", spec=0.6)
+            rbox(R, out, T(0.5, 1.17, zc + 0.21), (0.5, 0.3, 0.01), 0.0, "#4a5260", spec=1.0)
+            rbox(R, out, T(-4.6, 1.1, zc), (0.4, 0.26, 0.25), 0.06, "#d94040", spec=0.7)
+            cyl(R, out, T(1.7, 1.03, zc), 0.28, 0.2, 0.1, "#e8e2d6", seg=16)
+            for k, c in enumerate(("#e74c3c", "#f1c40f", "#27ae60", "#e67e22")):
+                cyl(R, out, T(1.62 + (k % 2) * 0.16, 1.14, zc - 0.07 + (k // 2) * 0.14), 0.08, 0.08, 0.13, c, seg=12)
+            # barra con utensilios colgados
+            cyl(R, out, T(-4.6, 1.7, -D_ / 2 + 0.26) @ Rz(PI / 2), 0.02, 0.02, 1.8, "#9aa3ad", seg=8, spec=1.0)
+            for k in range(5):
+                rbox(R, out, T(-5.3 + k * 0.35, 1.55, -D_ / 2 + 0.28), (0.06, 0.3 if k % 2 else 0.24, 0.02), 0.01, "#5a5f66", spec=0.8)
+            # nevera grande con imanes
+            rbox(R, out, T(6.25, 1.25, -4.65), (1.1, 2.5, 1.1), 0.05, "#d6dbe1", spec=0.9, shin=70)
+            rbox(R, out, T(6.25, 1.62, -4.09), (1.04, 0.02, 0.02), 0.0, "#8d939b")
+            rbox(R, out, T(5.85, 1.3, -4.07), (0.05, 0.6, 0.04), 0.02, "#8d939b", spec=1.0)
+            for k, c in enumerate(("#e74c3c", "#3498db", "#f1c40f", "#2ecc71")):
+                rbox(R, out, T(6.1 + (k % 2) * 0.3, 1.9 + (k // 2) * 0.25, -4.08), (0.12, 0.12, 0.02), 0.02, c)
+            # mesa redonda con sillas, lámparas colgantes, reloj y planta
+            cyl(R, out, T(4.0, 0.78, -0.6), 0.85, 0.85, 0.06, "#b98654", seg=28, pat="madera", pp=(0.2, 0, 0))
+            cyl(R, out, T(4.0, 0.4, -0.6), 0.08, 0.08, 0.76, "#3b3f46", seg=10)
+            cyl(R, out, T(4.0, 0.03, -0.6), 0.4, 0.4, 0.05, "#3b3f46", seg=16)
+            for a_ in (0.4, 2.5, 4.4):
+                Ms = T(4.0 + math.sin(a_) * 1.2, 0, -0.6 + math.cos(a_) * 1.2) @ Ry(a_ + PI)
+                rbox(R, out, Ms @ T(0, 0.48, 0), (0.55, 0.06, 0.55), 0.03, "#e9c46a")
+                rbox(R, out, Ms @ T(0, 0.85, -0.25), (0.55, 0.6, 0.06), 0.03, "#e9c46a")
+                for sx_ in (-1, 1):
+                    for sz_ in (-1, 1): cyl(R, out, Ms @ T(sx_ * 0.22, 0.23, sz_ * 0.22), 0.025, 0.025, 0.46, "#3b3f46", seg=6)
+            for x_ in (-3.0, 0.0, 4.0):
+                cyl(R, out, T(x_, H_ - 0.6, -0.6 if x_ == 4.0 else -2.4), 0.01, 0.01, 1.2, "#222222", seg=4, sombra=False)
+                cyl(R, out, T(x_, H_ - 1.25, -0.6 if x_ == 4.0 else -2.4), 0.12, 0.38, 0.3, "#2b2f36", seg=20, sombra=False)
+                cyl(R, out, T(x_, H_ - 1.42, -0.6 if x_ == 4.0 else -2.4), 0.3, 0.3, 0.02, "#fff1cf", seg=20, emis=0.95, sombra=False)
+            cyl(R, out, T(5.4, 3.0, -D_ / 2 + 0.18) @ Rx(PI / 2), 0.3, 0.3, 0.05, "#fafafa", seg=28)
+            cyl(R, out, T(5.4, 3.0, -D_ / 2 + 0.2) @ Rx(PI / 2), 0.32, 0.32, 0.03, "#c0392b", seg=28)
+            cyl(R, out, T(-6.2, 0.3, 1.5), 0.3, 0.22, 0.6, "#c9773a", seg=14)
+            rbox(R, out, T(-6.2, 1.05, 1.5), (0.8, 0.9, 0.8), 0.32, "#3f8a35", col2="#62a845", pat="follaje")
+        elif name == "gimnasio":
+            # franja de color y gran espejo en la pared izquierda
+            for sx in (-1, 1):
+                cube(R, out, T(sx * (W_ / 2 - 0.17), 1.35, 0), (0.03, 0.3, D_ * 2), "#f2c230", edge=0)
+            cube(R, out, T(0, 1.35, -D_ / 2 + 0.17), (W_ - 0.3, 0.3, 0.03), "#f2c230", edge=0)
+            rbox(R, out, T(-W_ / 2 + 0.2, 2.5, 0.5), (0.04, 1.9, 7.0), 0.0, "#b9d6e6", spec=1.0, shin=150, rim=0.2)
+            sign(R, out, T(0, 3.45, -D_ / 2 + 0.25), opts.get("letrero", "ENTRENA DURO"), 4.4, 0.7,
+                 bg="#151515", fg="#f2c230", posts=False, border=None, glow=True)
+            # estantería de mancuernas
+            Mr = T(0.0, 0, -D_ / 2 + 0.75)
+            rbox(R, out, Mr @ T(0, 0.45, 0), (4.6, 0.06, 0.7), 0.02, "#2b2e33", spec=0.6)
+            rbox(R, out, Mr @ T(0, 0.85, -0.12), (4.6, 0.06, 0.5), 0.02, "#2b2e33", spec=0.6)
+            for sx in (-1, 0, 1): rbox(R, out, Mr @ T(sx * 2.2, 0.45, 0), (0.08, 0.9, 0.7), 0.02, "#1d1f23")
+            for k in range(8):
+                for fila, (yy, zz) in enumerate(((0.58, 0.12), (0.98, -0.1))):
+                    r_ = 0.09 + k * 0.012
+                    Mm = Mr @ T(-1.95 + k * 0.56, yy + r_ - 0.09, zz) @ Rz(PI / 2)
+                    cyl(R, out, Mm, 0.03, 0.03, 0.4, "#b8bec6", seg=8, spec=1.0)
+                    for sy in (-1, 1): cyl(R, out, Mm @ T(0, sy * 0.16, 0), r_, r_, 0.09, "#1f2226", seg=6, spec=0.5)
+            # cintas de correr
+            for z_ in (-2.2, 0.6):
+                Mt = T(-5.2, 0, z_) @ Ry(PI / 2)
+                rbox(R, out, Mt @ T(0, 0.15, 0), (2.0, 0.22, 0.85), 0.06, "#2b2e33", spec=0.5)
+                rbox(R, out, Mt @ T(0, 0.27, 0), (1.8, 0.02, 0.6), 0.0, "#111111")
+                for sx in (-1, 1): rbox(R, out, Mt @ T(0.75, 0.75, sx * 0.4) @ Rz(-0.15), (0.06, 1.1, 0.06), 0.02, "#9aa3ad", spec=1.0)
+                rbox(R, out, Mt @ T(0.88, 1.32, 0) @ Rz(0.5), (0.1, 0.4, 0.85), 0.03, "#2b2e33")
+                rbox(R, out, Mt @ T(0.92, 1.35, 0) @ Rz(0.5), (0.02, 0.25, 0.4), 0.0, "#3dd6ff", emis=0.8)
+            # banco de press con barra
+            Mb = T(4.6, 0, -2.4)
+            rbox(R, out, Mb @ T(0, 0.48, 0.3), (0.45, 0.12, 1.7), 0.05, "#c0392b", pat="tela")
+            for sz in (-0.4, 0.9): rbox(R, out, Mb @ T(0, 0.22, sz), (0.12, 0.44, 0.12), 0.02, "#2b2e33")
+            for sx in (-1, 1): rbox(R, out, Mb @ T(sx * 0.55, 0.65, -0.45), (0.08, 1.3, 0.08), 0.02, "#2b2e33")
+            Mbar = Mb @ T(0, 1.2, -0.45) @ Rz(PI / 2)
+            cyl(R, out, Mbar, 0.025, 0.025, 2.1, "#c9ced6", seg=8, spec=1.0)
+            for sy in (-1, 1):
+                for k, rr_ in enumerate((0.3, 0.24)):
+                    cyl(R, out, Mbar @ T(0, sy * (0.78 + k * 0.08), 0), rr_, rr_, 0.06, "#1f2226" if k == 0 else "#c0392b", seg=20, spec=0.5)
+            # saco de boxeo colgado, pesas rusas, colchonetas y discos
+            cyl(R, out, T(5.4, 3.6, 1.5), 0.015, 0.015, 1.2, "#555555", seg=4)
+            cyl(R, out, T(5.4, 2.1, 1.5), 0.36, 0.36, 1.6, "#b03a2e", seg=20, pat="tela", spec=0.4)
+            cyl(R, out, T(5.4, 2.92, 1.5), 0.3, 0.36, 0.08, "#1f2226", seg=20)
+            for k, c in enumerate(("#f2c230", "#2ecc71", "#3498db", "#e74c3c")):
+                x_ = 2.6 + k * 0.6
+                cyl(R, out, T(x_, 0.18, -4.6), 0.18, 0.18, 0.34, c, seg=14, spec=0.4)
+                rbox(R, out, T(x_, 0.42, -4.6), (0.22, 0.14, 0.06), 0.03, "#2b2e33")
+            for k, c in enumerate(("#3498db", "#8e44ad", "#16a085")):
+                rbox(R, out, T(-2.0 + k * 1.3, 0.03, 2.4), (1.1, 0.05, 2.0), 0.03, c, pat="tela")
+            for k in range(4):
+                cyl(R, out, T(6.4, 0.35 + k * 0.001, -0.6 + k * 0.08) @ Rx(PI / 2) @ Rz(0.1 * k), 0.35, 0.35, 0.06, "#1f2226", seg=20)
+            # tiras de luz en el techo
+            for z_ in (-3.5, -0.5, 2.5, 5.5):
+                rbox(R, out, T(0, H_ - 0.04, z_), (10.0, 0.05, 0.22), 0.01, "#f5fbff", emis=1.0 if night else 0.6, sombra=False)
+        elif name == "hospital":
+            # zócalo menta y pasamanos
+            for sx in (-1, 1):
+                cube(R, out, T(sx * (W_ / 2 - 0.17), 0.55, 0), (0.03, 1.1, D_ * 2), "#9fd6c9", edge=0)
+                rbox(R, out, T(sx * (W_ / 2 - 0.22), 1.0, 0), (0.08, 0.08, D_ * 2), 0.03, "#d9dee2", spec=0.8)
+            cube(R, out, T(0, 0.55, -D_ / 2 + 0.17), (W_ - 0.3, 1.1, 0.03), "#9fd6c9", edge=0)
+            sign(R, out, T(0, 3.45, -D_ / 2 + 0.25), opts.get("letrero", "SILENCIO"), 2.6, 0.6,
+                 bg="#ffffff", fg="#2a8f7a", posts=False, border="#2a8f7a")
+            # cama de hospital
+            Mh = T(-3.3, 0, -3.3)
+            rbox(R, out, Mh @ T(0, 0.55, 0), (1.5, 0.22, 3.0), 0.06, "#e9eef2", spec=0.5)
+            rbox(R, out, Mh @ T(0, 0.72, 0.1), (1.42, 0.14, 2.7), 0.06, "#ffffff", pat="tela")
+            rbox(R, out, Mh @ T(0, 0.82, 0.5), (1.46, 0.08, 1.9), 0.04, "#8cc3e8", pat="tela")
+            rbox(R, out, Mh @ T(0, 0.88, -1.05), (0.9, 0.16, 0.5), 0.07, "#ffffff", pat="tela")
+            rbox(R, out, Mh @ T(0, 0.95, -1.5), (1.5, 0.9, 0.08), 0.04, "#c9d1d8", spec=0.6)
+            for sx in (-1, 1):
+                rbox(R, out, Mh @ T(sx * 0.8, 0.98, 0.3), (0.04, 0.3, 1.4), 0.02, "#b8bec6", spec=1.0)
+                for sz in (-1.3, 1.3): cyl(R, out, Mh @ T(sx * 0.65, 0.2, sz), 0.04, 0.04, 0.4, "#9aa3ad", seg=8, spec=1.0)
+            # suero y monitor con latido
+            cyl(R, out, T(-4.5, 1.0, -4.3), 0.02, 0.02, 2.0, "#c9ced6", seg=8, spec=1.0)
+            cyl(R, out, T(-4.5, 0.03, -4.3), 0.3, 0.3, 0.05, "#9aa3ad", seg=5)
+            rbox(R, out, T(-4.5, 1.85, -4.22), (0.22, 0.32, 0.08), 0.05, "#d6f0ff", spec=1.0, rim=0.4)
+            Mmon = T(-1.6, 0, -4.7)
+            cyl(R, out, Mmon @ T(0, 0.8, 0), 0.03, 0.03, 1.6, "#9aa3ad", seg=8)
+            rbox(R, out, Mmon @ T(0, 1.75, 0), (0.8, 0.6, 0.2), 0.04, "#2b2f36", spec=0.6)
+            lay = R.layer(("pantalla", "latido"), lambda: _latido_img())
+            rbox(R, out, Mmon @ T(0, 1.75, 0.105), (0.7, 0.5, 0.01), 0.0, "#ffffff", tex=lay, emis=0.9)
+            # cortina, butaca, armario con cruz, flores y desinfectante
+            cyl(R, out, T(-0.6, 3.6, -2.6), 0.02, 0.02, 4.0, "#c9ced6", seg=8)
+            for k in range(6):
+                rbox(R, out, T(-0.6, 2.0, -4.4 + k * 0.6) @ Ry(0.35 * (1 if k % 2 else -1)), (0.06, 3.1, 0.62), 0.03, "#7fc4b5", pat="tela")
+            Ma = T(1.6, 0, -4.0) @ Ry(-0.5)
+            rbox(R, out, Ma @ T(0, 0.45, 0), (0.95, 0.4, 0.85), 0.12, "#4a8fbf", pat="tela")
+            rbox(R, out, Ma @ T(0, 0.95, -0.38), (0.95, 0.8, 0.18), 0.1, "#4a8fbf", pat="tela")
+            for sx in (-1, 1): rbox(R, out, Ma @ T(sx * 0.48, 0.72, 0), (0.15, 0.35, 0.85), 0.07, "#3d7aa5", pat="tela")
+            rbox(R, out, T(5.6, 1.0, -4.7), (1.6, 2.0, 0.7), 0.03, "#f4f6f7", spec=0.5)
+            rbox(R, out, T(5.6, 1.6, -4.34), (0.36, 0.1, 0.02), 0.0, "#d33b3b")
+            rbox(R, out, T(5.6, 1.6, -4.34), (0.1, 0.36, 0.02), 0.0, "#d33b3b")
+            cyl(R, out, T(5.2, 2.15, -4.7), 0.1, 0.13, 0.3, "#9fd6c9", seg=12)
+            for k, c in enumerate(("#ff6b8a", "#ffd36b", "#ff8f6b")):
+                rbox(R, out, T(5.1 + k * 0.1, 2.45 + (k % 2) * 0.08, -4.7), (0.14, 0.12, 0.14), 0.06, c)
+            rbox(R, out, T(W_ / 2 - 0.25, 1.4, 2.6), (0.1, 0.35, 0.18), 0.03, "#ffffff")
+            rbox(R, out, T(W_ / 2 - 0.3, 1.32, 2.6), (0.04, 0.08, 0.06), 0.01, "#2a8f7a")
+            door(R, out, T(W_ / 2 - 0.16, 0, 0.0) @ Ry(-PI / 2), "#cfe6e1")
+            for x_ in (-4.0, 0.0, 4.0):
+                for z_ in (-3.0, 1.0, 5.0):
+                    rbox(R, out, T(x_, H_ - 0.03, z_), (1.4, 0.05, 1.4), 0.01, "#fbfdff", emis=0.95 if night else 0.5, sombra=False)
+    elif name == "playa":
+        info["shadow_extent"] = 20; info["cam_bounds"] = (-60, 60, -9.0, 30)
+        cube(R, out, T(0, -0.1, 8), (400, 0.2, 32), "#d9bd86", col2="#c9a974", pat="cesped", edge=0)
+        cube(R, out, T(0, -0.13, -10), (400, 0.2, 4.2), "#cfb27a", col2="#c2a46c", pat="cesped", edge=0)   # arena mojada
+        cube(R, out, T(0, -0.12, -111), (600, 0.1, 198), "#2f8fb5", pat="agua", spec=1.0, shin=120, edge=0)
+        for k in range(14):                                                               # espuma de las olas
+            x_ = -60 + k * 9 + rng.uniform(-2, 2)
+            rbox(R, out, T(x_, -0.05, -12.1 + rng.uniform(-0.3, 0.3)), (rng.uniform(4, 8), 0.04, 0.35), 0.02, "#f4fbff",
+                 emis=0.2, sombra=False)
+        # paseo de madera
+        cube(R, out, T(0, 0.06, 12.5), (300, 0.12, 2.6), "#a3693c", pat="madera", pp=(0.25, 0, 0), edge=0)
+        def palmera(x, z, s=1.0):
+            M = T(x, 0, z) @ Ry(rng.uniform(0, 6.28)) @ S(s, s, s); inc = rng.uniform(0.12, 0.25)
+            pos = np.zeros(3)
+            for k in range(9):
+                Mk = M @ T(math.sin(inc) * k * 0.62 * 0.6, 0.31 + k * 0.62, 0)
+                cyl(R, out, Mk @ Rz(-inc), 0.22 - k * 0.012, 0.2 - k * 0.012, 0.64, "#8b6a45" if k % 2 else "#7a5c3a", seg=10)
+            top = M @ T(math.sin(inc) * 8 * 0.62 * 0.6, 5.7, 0)
+            for k in range(8):
+                a_ = k * 2 * PI / 8
+                rbox(R, out, top @ Ry(a_) @ T(0, 0, 1.05) @ Rx(0.45), (0.5, 0.06, 2.2), 0.03,
+                     "#3f9a3a" if k % 2 else "#5cb848", pat="follaje")
+            for k in range(3):
+                rbox(R, out, top @ T(0.15 * math.cos(k * 2.1), -0.2, 0.15 * math.sin(k * 2.1)), (0.24, 0.24, 0.24), 0.1, "#6b4a2f")
+        for x_, z_ in ((-9, 8), (-4.5, 10.5), (7.5, 9), (13, 7.5), (-16, 9.5), (20, 10),
+                       (-7.5, -5.5), (-11, -3.5), (8.5, -6.0), (12, -3.0), (-19, -5), (22, -4.5)):
+            palmera(x_, z_, rng.uniform(0.9, 1.15))
+        def sombrilla(x, z, c1, c2, toalla):
+            cyl(R, out, T(x, 1.2, z) @ Rz(0.1), 0.04, 0.04, 2.4, "#eeeeee", seg=8)
+            for k in range(8):
+                a_ = k * 2 * PI / 8
+                prism(R, out, T(x + 0.12, 2.35, z) @ Ry(a_) @ T(0, 0, 0.55) @ Rx(0.25), (0.86, 0.12, 1.1), c1 if k % 2 else c2)
+            rbox(R, out, T(x + 1.0, 0.02, z + 0.4) @ Ry(0.2), (1.0, 0.03, 2.0), 0.02, toalla, col2="#ffffff", pat="siding", pp=(0.0, 0, 0))
+        sombrilla(-6.0, 2.0, "#e74c3c", "#ffffff", "#3498db")
+        sombrilla(-4.2, -4.5, "#2980b9", "#ffffff", "#f1c40f")
+        sombrilla(4.6, -5.2, "#e84393", "#ffffff", "#2ecc71")
+        sombrilla(5.0, 1.0, "#f1c40f", "#2980b9", "#e67e22")
+        sombrilla(14.0, 2.5, "#2ecc71", "#ffffff", "#e74c3c")
+        # tumbonas, pelota, castillo de arena, cubo y pala
+        for x_ in (-3.2, 7.6):
+            Mt = T(x_, 0, 3.0) @ Ry(0.15)
+            rbox(R, out, Mt @ T(0, 0.35, 0.3), (0.7, 0.06, 1.3), 0.02, "#ffffff", col2="#2f8fb5", pat="siding", pp=(0.0, 0, 0))
+            rbox(R, out, Mt @ T(0, 0.65, -0.55) @ Rx(-0.9), (0.7, 0.06, 0.8), 0.02, "#ffffff")
+            for sx in (-1, 1):
+                for sz in (-0.3, 0.8): rbox(R, out, Mt @ T(sx * 0.3, 0.17, sz), (0.04, 0.34, 0.04), 0.01, "#9aa3ad")
+        for k, c in enumerate(("#e74c3c", "#ffffff", "#3498db", "#ffffff", "#f1c40f", "#ffffff")):   # pelota de gajos
+            rbox(R, out, T(2.6, 0.32, -1.8) @ Ry(k * PI / 6), (0.64, 0.64, 0.12), 0.3, c)
+        Mc = T(-2.4, 0, -2.4)
+        rbox(R, out, Mc @ T(0, 0.3, 0), (1.2, 0.6, 1.2), 0.05, "#d9bd82", pat="tierra")
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                cyl(R, out, Mc @ T(sx * 0.55, 0.5, sz * 0.55), 0.18, 0.18, 1.0, "#d9bd82", seg=10, pat="tierra")
+                prism(R, out, Mc @ T(sx * 0.55, 1.12, sz * 0.55), (0.36, 0.25, 0.36), "#d9bd82")
+        cyl(R, out, T(-1.2, 0.2, -2.2), 0.18, 0.14, 0.4, "#e74c3c", seg=12)
+        # chiringuito de madera con tejado de paja
+        Mq = T(-12.5, 0, -2.0)
+        rbox(R, out, Mq @ T(0, 0.6, 0), (4.0, 1.2, 1.4), 0.04, "#a3693c", pat="madera", pp=(0.25, 0, 0))
+        rbox(R, out, Mq @ T(0, 1.24, -0.2), (4.2, 0.08, 1.9), 0.02, "#7a4f2c")
+        for sx in (-1, 1):
+            for sz in (-1, 1): cyl(R, out, Mq @ T(sx * 1.9, 1.6, sz * 0.9), 0.08, 0.08, 3.2, "#7a4f2c", seg=8)
+        prism(R, out, Mq @ T(0, 3.55, 0), (5.2, 0.9, 3.0), "#d9b56a", pat="tela")
+        sign(R, out, Mq @ T(0, 2.85, 0.95), opts.get("letrero", "ZUMOS"), 2.4, 0.55, bg="#2f8fb5", fg="#ffffff",
+             posts=False, border="#ffffff")
+        for k in range(4):
+            cyl(R, out, Mq @ T(-1.4 + k * 0.9, 0.42, 1.2), 0.2, 0.2, 0.06, "#e74c3c", seg=14)
+            cyl(R, out, Mq @ T(-1.4 + k * 0.9, 0.2, 1.2), 0.04, 0.04, 0.4, "#9aa3ad", seg=6)
+        # torre de socorrista y tablas de surf
+        Mz = T(10.5, 0, -2.0)
+        for sx in (-1, 1):
+            for sz in (-1, 1): rbox(R, out, Mz @ T(sx * 0.7, 1.2, sz * 0.7), (0.12, 2.4, 0.12), 0.03, "#ffffff")
+        rbox(R, out, Mz @ T(0, 2.45, 0), (1.8, 0.12, 1.8), 0.03, "#ffffff")
+        rbox(R, out, Mz @ T(0, 3.0, -0.8), (1.8, 1.0, 0.1), 0.03, "#e74c3c")
+        prism(R, out, Mz @ T(0, 3.85, 0), (2.2, 0.6, 2.2), "#e74c3c")
+        for k in range(6): rbox(R, out, Mz @ T(0, 0.4 + k * 0.35, 1.05) @ Rx(-0.35), (0.9, 0.05, 0.14), 0.02, "#ffffff")
+        for k, c in enumerate(("#f39c12", "#16a085", "#e84393")):
+            rbox(R, out, T(-9.6 + k * 0.6, 1.1, 2.6) @ Rx(-0.2), (0.5, 2.2, 0.1), 0.24, c, spec=0.8, shin=80)
+        if night:                                                         # antorchas y hoguera
+            for x_, z_ in ((-5.0, -1.0), (5.5, -0.5), (-9.5, 1.5), (9.0, 2.0), (-2.0, 4.5), (3.0, 5.0)):
+                cyl(R, out, T(x_, 0.9, z_), 0.05, 0.06, 1.8, "#7a4f2c", seg=8)
+                cyl(R, out, T(x_, 1.85, z_), 0.12, 0.09, 0.18, "#3a2a1a", seg=10)
+                rbox(R, out, T(x_, 2.08, z_), (0.16, 0.3, 0.16), 0.08, "#ffb03a", emis=1.0, sombra=False)
+            for k in range(5):
+                rbox(R, out, T(2.0, 0.12, -3.6) @ Ry(k * PI / 5), (1.0, 0.16, 0.16), 0.06, "#5a3a22")
+            for k, (h_, c) in enumerate(((0.9, "#ff6a1a"), (0.6, "#ffb03a"), (0.35, "#fff0a0"))):
+                prism(R, out, T(2.0, 0.2 + h_ / 2, -3.6) @ Ry(k * 0.7), (0.7 - k * 0.18, h_, 0.7 - k * 0.18), c, emis=1.0, sombra=False)
+        # barco a lo lejos y gaviotas fijas
+        Mbt = T(-30, 0, -60) @ S(3, 3, 3)
+        rbox(R, out, Mbt @ T(0, 0.3, 0), (3.0, 0.6, 1.0), 0.2, "#ffffff")
+        prism(R, out, Mbt @ T(0.2, 1.7, 0), (0.08, 2.2, 1.6), "#f7f7f7")
     else:
         raise ValueError(f"Escenario desconocido: {name}")
     return out, info
@@ -1611,6 +2052,38 @@ def build_prop(R, out, p, t, pos, yaw, night):
                 if j == 3 and not roto: c = "#3db4ff" if on else "#12304a"
                 rbox(R, out, M @ T(0.22 + j * 0.05, y, 0.425), (0.025, 0.025, 0.01), 0.005, c, emis=1.0)
         rbox(R, out, M @ T(-0.2, 2.18, 0), (0.4, 0.05, 0.4), 0.02, "#4a4f58", col2="#2a2e36", pat="ajedrez", pp=(0.05, 0, 0))
+    elif tipo == "sofa":
+        c_ = col or "#4a6fa5"
+        rbox(R, out, M @ T(0, 0.3, 0), (2.4, 0.45, 1.0), 0.1, c_, pat="tela")
+        rbox(R, out, M @ T(0, 0.62, 0.05), (2.0, 0.2, 0.85), 0.1, tuple(min(1, v * 1.15) for v in hexcol(c_)), pat="tela")
+        rbox(R, out, M @ T(0, 0.95, -0.4), (2.4, 0.8, 0.25), 0.12, c_, pat="tela")
+        for sx in (-1, 1): rbox(R, out, M @ T(sx * 1.15, 0.6, 0.0), (0.3, 0.65, 1.0), 0.12, c_, pat="tela")
+    elif tipo == "tele":
+        rbox(R, out, M @ T(0, 0.3, 0), (2.0, 0.6, 0.55), 0.03, "#2b2f36")
+        rbox(R, out, M @ T(0, 1.25, 0), (2.2, 1.25, 0.08), 0.03, "#111111", spec=0.9)
+        rbox(R, out, M @ T(0, 1.25, 0.045), (2.08, 1.15, 0.01), 0.0, col or "#3d86ff", emis=0.8)
+    elif tipo == "nevera":
+        rbox(R, out, M @ T(0, 1.1, 0), (1.0, 2.2, 0.9), 0.05, col or "#d6dbe1", spec=0.9)
+        rbox(R, out, M @ T(0, 1.45, 0.455), (0.96, 0.02, 0.02), 0.0, "#8d939b")
+        rbox(R, out, M @ T(-0.38, 1.1, 0.47), (0.05, 0.5, 0.04), 0.02, "#8d939b", spec=1.0)
+    elif tipo == "camilla":
+        rbox(R, out, M @ T(0, 0.75, 0), (0.9, 0.12, 2.1), 0.04, "#e9eef2", spec=0.5)
+        rbox(R, out, M @ T(0, 0.85, 0.1), (0.85, 0.1, 1.9), 0.04, col or "#8cc3e8", pat="tela")
+        for sx in (-1, 1):
+            for sz in (-1, 1): cyl(R, out, M @ T(sx * 0.35, 0.37, sz * 0.9), 0.03, 0.03, 0.74, "#9aa3ad", seg=8)
+    elif tipo == "pesa":
+        Mp = M @ T(0, 0.12, 0) @ Rz(PI / 2)
+        cyl(R, out, Mp, 0.03, 0.03, 0.45, "#b8bec6", seg=8, spec=1.0)
+        for sy in (-1, 1): cyl(R, out, Mp @ T(0, sy * 0.18, 0), 0.12, 0.12, 0.1, col or "#1f2226", seg=6)
+    elif tipo == "sombrilla":
+        cyl(R, out, M @ T(0, 1.2, 0), 0.04, 0.04, 2.4, "#eeeeee", seg=8)
+        for k in range(8):
+            prism(R, out, M @ T(0, 2.35, 0) @ Ry(k * 2 * PI / 8) @ T(0, 0, 0.55) @ Rx(0.25), (0.86, 0.12, 1.1),
+                  (col or "#e74c3c") if k % 2 else "#ffffff")
+    elif tipo == "trofeo":
+        rbox(R, out, M @ T(0, 0.3, 0), (0.6, 0.6, 0.6), 0.03, "#2b2f36")
+        cyl(R, out, M @ T(0, 0.75, 0), 0.06, 0.06, 0.3, "#e6b422", seg=8, spec=1.0)
+        cyl(R, out, M @ T(0, 1.15, 0), 0.32, 0.12, 0.5, "#e6b422", seg=20, spec=1.0, shin=90)
     elif tipo == "planta":
         cyl(R, out, M @ T(0, 0.25, 0), 0.24, 0.18, 0.5, col or "#e8e2d6", seg=14, spec=0.4)
         for k in range(7):

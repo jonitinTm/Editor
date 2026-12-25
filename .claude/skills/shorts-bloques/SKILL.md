@@ -78,7 +78,7 @@ No clones voces de otras personas o canales.
 ### Escenas
 ```json
 {
-  "lugar": "barrio",      // barrio | calle | parque | bosque | templo | casa | habitacion | escuela | tienda | oficina
+  "lugar": "barrio",      // barrio | calle | parque | bosque | templo | casa | habitacion | escuela | tienda | oficina | cocina | gimnasio | hospital | playa
   "hora": "dia",          // dia | tarde | noche
   "clima": null,          // lluvia | nieve
   "extras": 6,            // figurantes paseando al fondo ("zona_extras": [zmin, zmax])
@@ -97,7 +97,8 @@ o el id de otro personaje para mirarlo.
 `dinero`, `regalo`, `pelota`, `cono`, `basurero`, `caja`, `mesa`, `silla`, `cama`, `puerta`, `muro`, `libro`,
 `computadora` (monitor con terminal: `texto` con `\n` entre líneas, `!` al inicio = línea roja, `fondo`, `letra`,
 `"escribir": 1.2` = la última línea se teclea sola en esos segundos con sonido; encima de una `mesa` con `"altura": 0.82`),
-`servidor` (rack con luces; `"roto": true` = luces rojas), `planta`.
+`servidor` (rack con luces; `"roto": true` = luces rojas), `planta`, `sofa`, `tele` (pantalla encendida, `color`),
+`nevera`, `camilla`, `pesa`, `sombrilla`, `trofeo`.
 Campos: `pos`, `mira`, `color`, `escala`, `texto`, `ancho`, `alto`, `y`, `fondo`, `letra`.
 Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. ej. una patrulla que llega).
 `"hasta": <índice>` lo hace desaparecer desde esa línea (p. ej. la fruta que alguien se come); `"aparece": <índice>`.
@@ -129,11 +130,20 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
 - **Caras**: `normal`, `feliz`, `risa`, `shock`, `miedo`, `triste`, `llorar`, `enojado`, `sospecha`, `presumido`,
   `amor`, `muerto`, `dormido`, `pensativo`, `nervioso`, `de_lado` (mirada de reojo), `incomodo` (sonrisa forzada),
   `mareado` (ojos en X y lengua), `mueca`, `dorado` (ojos dorados brillantes) (+ alias como `cansado`, `sorprendido`, `furioso`…).
+  Caras extra muy expresivas: `emocionado` (ojos de estrella), `carcajada` (llorando de risa), `guiño`, `furia` (dientes
+  apretados y vena), `asco` (lengua verde), `hambre` (babeando), `aburrido` (párpados a media asta), `confundido` (cejas
+  desiguales), `terror` (pupilas diminutas), `beso`, `dinero` (ojos de $), `llanto` (ríos de lágrimas), `travieso`,
+  `orgulloso`, `verguenza` (sonrojo con rayas), `decidido`. Alias: `wow`, `rabia`, `hambriento`, `aterrado`, `rico`…
   La boca se sincroniza sola con la voz del personaje que habla.
 - **Poderes** (en `hacer` o en `actores`): `aura` (color o null), `brillo` (pelo brillante 0–1), `color_pelo`
   (transformación), cara `poder` (ojos que brillan), cara `malvado`; acciones `poder`, `flotar`, `lanzar`,
   `lanzar_flotando`, `comer`; `rayo` en la línea dispara un haz de energía entre dos personajes.
-- **Objetos en la mano**: `fruta` (+ `color_objeto`), `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`.
+- **Objetos en la mano**: `fruta` (+ `color_objeto`), `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`, `pesa`, `sarten`, `microfono`, `trofeo`, `mando`,
+  `hamburguesa`, `cartel` (pancarta en un palo).
+- **Escenarios nuevos**: `cocina` (muebles, placa, nevera, mesa redonda), `gimnasio` (mancuernas, cintas, press,
+  saco, espejo; `letrero` cambia el cartel), `hospital` (cama, suero, monitor con latido, cortina; `letrero`) y `playa`
+  (mar animado, palmeras, sombrillas, chiringuito con `letrero`, socorrista). Los interiores tienen techo con luces:
+  la cámara no lo atraviesa. Las piezas con `sombra=False` (techos, guirnaldas) no proyectan sombra.
 - **Romperse en bloques** (el que pierde): `"romper": {"quien": "jonathan", "t": 0.25, "texto": "oof"}` en la línea.
   El personaje salta en 6 piezas (cabeza, torso, brazos, piernas) que caen, rebotan y se quedan meciéndose,
   con la cabeza mareada y la palabra flotando encima. Gira al personaje hacia la cámara (`mira`) para ver su cara.

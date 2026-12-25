@@ -646,6 +646,11 @@ def main():
         if info["interior"] and hora == "noche":
             env.update(sun_col=(0.35, 0.33, 0.3), amb_sky=(0.32, 0.3, 0.3), amb_gnd=(0.18, 0.15, 0.12),
                        sky_top=ENVS["noche"]["sky_top"], sky_hor=ENVS["noche"]["sky_hor"], night=1)
+        if info.get("cam_ymax") and hora != "noche":                  # interior con techo de día: menos sol directo
+            env.update(sun_col=tuple(v * 0.62 for v in env["sun_col"]), amb_sky=tuple(v * 0.85 for v in env["amb_sky"]),
+                       amb_gnd=tuple(v * 0.85 for v in env["amb_gnd"]))
+        if lugar == "playa" and hora != "noche":
+            env.update(sun_col=tuple(v * 0.82 for v in env["sun_col"]))
         dyn = defaultdict(list)
         night = hora == "noche"
         for ps in props_state:
