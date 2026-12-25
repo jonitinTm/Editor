@@ -259,7 +259,7 @@ def forja_noche(R, seed=5):
     esc.haces.append(((wx, wy, ZW + 0.1), (wx - 0.9, 0.0, 0.6), 0.6, 1.0, (160, 185, 255), 20))
     try:
         ph(R, out, "wooden_table_02", XA + 0.85, 0, -0.45, 0.0, 1.0)
-        ph(R, out, "folding_wooden_stool", XA - 0.1, 0, -0.3, 0.3, 0.95)
+        ph(R, out, "folding_wooden_stool", XA + 0.3, 0, -0.25, 0.3, 0.95)
         ph(R, out, "wooden_candlestick", XA + 1.2, 0.8, -0.65, 0, 1.3)
         esc.llamas.append((np.array([XA + 1.2, 1.14, -0.65]), (1.0, 0.62, 0.25), 1.0, 4.0))
         esc.fuegos.append((np.array([XA + 1.2, 1.11, -0.65]), 0.1))

@@ -243,6 +243,19 @@ espadas; al final el que esperaba se levanta y su rótulo cambia a «HOY EMPIEZO
 - No copiar los vídeos de referencia plano a plano: mismo estilo y calidad, historia propia.
 - Al usuario **no le gustan los moáis ni las islas**: no los uses salvo que los pida.
 
+### Personajes limpios con IK (`scripts/palito.py`) — usar SIEMPRE en reels nuevos
+El usuario quiere personajes **limpios, sin bultos** y animación **fluida, realista y con sentido**:
+- Nada de aura, fantasmas de velocidad ni herramientas como cápsulas. Trazo de grosor constante, cabeza pequeña,
+  contorno fino; capas de atrás a delante (brazo lejano, tronco, brazo cercano) y objetos dibujados como objetos
+  (`martillo()`: mango de madera y cabeza rectangular; `tenazas()`, `lapiz()`).
+- Se anima con OBJETIVOS en el mundo y IK de dos huesos (`esqueleto(P)`): pies plantados (no patinan), manos en
+  sitios reales (sobre la barra del yunque, el papel, el borde de la mesa), rodillas y codos hacia su lado natural
+  (`codo_r/l` = dirección del codo).
+- Cada acción tiene anticipación, arco, aceleración y rebote; entre acciones, fundidos (`mezclar`, `ventana`, `kf`).
+  Nada aparece de la nada: si alguien coge un objeto, el objeto estaba antes en la escena.
+- Ejemplo completo: `scripts/anim_forja.py` (herrero que golpea al pulso; pensador que escribe, arruga, lanza,
+  se levanta apoyándose en la mesa y coge el martillo). Revisa poses en tiras de fotogramas antes de renderizar.
+
 ### Modo cine y escenarios (`scripts/cielo.py`, `scripts/escenarios.py`)
 - `Renderer(W, H, samples=4, shadow_size=2048, tex_size=1024, max_layers=96)` y `R.set_hdri(cielo)` activan el modo
   cine: luz lineal, ambiente SH9 del cielo, sol con sombras, especular Fresnel, niebla, tonemap ACES.

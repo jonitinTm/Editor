@@ -23,17 +23,17 @@ from engine import Renderer, T, Rx, Ry, Rz, S, inst, mesh_rbox
 from world import merge
 from render_short import Overlay
 from escenarios import forja_noche, luna, espada_colgada, XA, XB, YUNQUE, REPISA, caja
-from reel_ritmo import (ocluir, mezclar_poses, ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img,
-                        burst, pose_tallar)
-from reel_minero import tag_img, con_alfa, aura, chispas_aura, onda, glitch, transicion, build_audio, gotas, pose_sentado
+from reel_ritmo import ocluir, ss, lerp, _pr, _add_glow, fx_2d, _text_img, burst
+from reel_minero import tag_img, con_alfa, onda, glitch, transicion, build_audio, gotas
+import palito as PL
+from anim_forja import Herrero, Pensador
 
 A_TAG = ("MAÑANA EMPIEZO", (150, 170, 205), (40, 48, 70))
 B_TAG = ("HOY", (255, 150, 55), (120, 50, 8))
 HOY_A = ("HOY EMPIEZO", (255, 214, 70), (120, 80, 10))
 AX, AZ = XA - 0.1, -0.1                     # el que espera, sentado en el taburete
-BX, BZ = 2.1, 0.0                           # el herrero, frente al yunque
-IMP = 1.1                                    # ángulo del brazo en el impacto (cabeza del martillo sobre el yunque)
-CONTACTO = np.array([BX + 1.26, 0.8, BZ - 0.18])
+BX, BZ = 2.5, 0.0                           # el herrero (pelvis), frente al yunque
+CONTACTO = np.array([3.36, 0.8, -0.18])       # centro de la barra al rojo sobre el yunque
 FOV = 40.0
 FOV_MITAD = 38.0                             # cada mitad de la pantalla partida
 FOV_PARTIDO = math.degrees(2 * math.atan(2 * math.tan(math.radians(FOV_MITAD) / 2)))
@@ -57,7 +57,7 @@ def main():
     total = float(g["duracion"]); fps = args.fps
     W, H = (540, 960) if args.rapido else (1080, 1920)
     sc = W / 1080
-    SPRINT, FIN, VIAJE, LEVANTA, CAMBIO = 47, 55, 59, 61.5, 63
+    SPRINT, FIN, VIAJE, LEVANTA, CAMBIO = 47, 55, 59, 60.5, 65.5
 
     # ---------------------------------------------------------------- línea de tiempo
     def golpes(b0, b1, cada):
@@ -65,7 +65,6 @@ def main():
         while b < b1 - 1e-6: out.append(beat(b)); b += cada
         return out
     HITS = golpes(2, D, 2.0) + golpes(D, SPRINT, 1.0) + golpes(SPRINT, FIN, 0.5)
-    WL = {h: (0.6 if h < beat(D) else (0.38 if h < beat(SPRINT) else 0.24)) for h in HITS}
     t_fin = beat(FIN)
     def ultimo_golpe(t): return next((h for h in reversed(HITS) if h <= t), None)
     def n_espadas(t):
@@ -73,10 +72,7 @@ def main():
         return 0 if bt < D + 3 else min(8, 1 + int((bt - D - 3) / 4.5))
     T_ESP = sorted(set(beat(D + 3 + 4.5 * k) for k in range(8)))
     # papeles arrugados del que espera: lanza uno cada 6 pulsos desde el pulso 6
-    LANZA = [beat(b) for b in np.arange(6, FIN, 6.0)]
-    rngp = random.Random(7)
-    PAPELES = [dict(t=tl, p1=np.array([AX - rngp.uniform(0.7, 1.4), 0.06, rngp.uniform(-0.9, 0.3)]), seed=i)
-               for i, tl in enumerate(LANZA)]
+    LANZA = [beat(b) for b in np.arange(6, FIN, 6.0)]                 # lanza una hoja arrugada
     def noche(t):
         bt = (t - B0) / P
         if bt < D: return 1
@@ -88,45 +84,8 @@ def main():
         return 0.12 + 0.76 * (((bt - D) % 8) / 8)
 
     # ---------------------------------------------------------------- estados de los personajes
-    def estado_A(t):
-        bt = (t - B0) / P
-        tl = next((p["t"] for p in PAPELES if 0 <= t - p["t"] + 0.5 < 0.9), None)
-        if bt >= LEVANTA:                                              # por fin se levanta
-            if bt < CAMBIO:                                           # de pie, mira la repisa del otro
-                p = dict(sh_r=0.25, shz_r=0.12, el_r=0.3, sh_l=0.25, shz_l=0.12, el_l=0.3, head_x=-0.1,
-                         head_y=0.05 * math.sin(t * 2))
-            else:                                                      # coge el martillo y lo levanta
-                a = t - beat(CAMBIO); k = ss(0.0, 0.4, a)
-                p = dict(hold="martillo", sh_r=lerp(0.25, 3.0, k), shz_r=0.15 * k, el_r=lerp(0.3, 0.08, k),
-                         sh_l=lerp(0.25, 0.9, k), el_l=lerp(0.3, 1.5, k), lean=-0.08 * k, head_x=-0.2 * k,
-                         bob=0.04 * k * abs(math.sin(a * 4)))
-            return (AX + 0.1, 0.0, math.pi / 2, p, "de_pie")
-        if bt >= VIAJE: return (AX, 0.0, math.pi / 2 + 0.25, dict(pose_sentado(t), head_x=-0.55, head_y=-0.3, sh_r=0.6,
-                                                                   el_r=0.4, sh_l=0.6, el_l=0.4), "mira")
-        if tl is not None:                                             # arruga el papel y lo tira por detrás
-            a = t - tl + 0.5
-            k1 = ss(0.0, 0.35, a); k2 = ss(0.42, 0.55, a)
-            p = dict(pose_sentado(t), sh_r=lerp(1.2, 2.7, k1) - 3.6 * k2, el_r=lerp(0.6, 1.6, k1) - 1.4 * k2,
-                     sh_l=1.1 - 0.4 * k1, el_l=0.9, head_x=0.4 - 0.5 * k1, twist=-0.35 * k1 + 0.5 * k2)
-            return (AX, 0.0, math.pi / 2, p, "lanza")
-        if (bt % 12) > 8 and bt < VIAJE:                               # mira la luna y espera
-            return (AX, 0.0, math.pi / 2, dict(pose_sentado(t), head_x=-0.6, sh_r=0.9, el_r=1.6, sh_l=0.7, el_l=0.6,
-                                                head_y=0.1 * math.sin(t)), "luna")
-        return (AX, 0.0, math.pi / 2, dict(pose_sentado(t), hold="lapiz", sh_r=1.3 + 0.07 * math.sin(t * 13),
-                                            shy_r=0.12 * math.sin(t * 9), el_r=0.55, sh_l=1.15, el_l=0.85, head_x=0.45), "planea")
-    cortes_A = [beat(LEVANTA), beat(VIAJE), beat(CAMBIO)] + [p["t"] - 0.5 for p in PAPELES] + [p["t"] + 0.4 for p in PAPELES]
-    cortes_A += [beat(b) for b in range(8, int(VIAJE), 12)] + [beat(b) for b in range(12, int(VIAJE), 12)]
-    estado_A = mezclar_poses(estado_A, cortes_A, 0.3)
-
-    def estado_B(t):
-        bt = (t - B0) / P
-        if t >= t_fin:
-            a = t - t_fin; k = ss(0.05, 0.45, a)
-            p = dict(hold="martillo", sh_r=lerp(IMP, 3.05, k), shz_r=0.15 * k, el_r=lerp(0.1, 0.05, k), sh_l=lerp(0.8, 2.6, k),
-                     shz_l=0.5 * k, el_l=0.2, lean=-0.1 * k, head_x=-0.25 * k, bob=0.05 * k * abs(math.sin(a * 4)))
-            return (BX, 0.0, math.pi / 2 - 0.45 * k, p, "victoria")
-        return (BX, 0.0, math.pi / 2, pose_tallar(t, HITS, WL, rest=0.85, imp=IMP), "forja")
-    estado_B = mezclar_poses(estado_B, [t_fin], 0.2)
+    her = Herrero(HITS, CONTACTO, t_fin, x=BX, z=BZ)
+    pen = Pensador(AX, AZ, XA + 0.29, LANZA, beat(VIAJE), beat(LEVANTA), beat(CAMBIO))
 
     # ---------------------------------------------------------------- planos
     # (pulso, modo, tipo): modo "split" (arriba A, abajo B) o "full"
@@ -185,13 +144,6 @@ def main():
                            "-shortest", "-movflags", "+faststart", args.salida], stdin=subprocess.PIPE)
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
 
-    def aura_k(t):
-        bt = (t - B0) / P
-        if t >= t_fin: a = t - t_fin; return 0.55 + 0.6 * math.exp(-a * 1.5) + 0.08 * math.sin(a * 6)
-        if bt < D: return 0.0
-        pul = math.exp(-((bt % 1.0) * P) * 7)
-        return 0.08 + 0.3 * ss(SPRINT - 2, SPRINT, bt) + 0.2 * pul
-
     def mundo(t):
         dyn = defaultdict(list)
         luna(R, dyn, esc, luna_u(t))
@@ -202,49 +154,27 @@ def main():
         caja(R, dyn, (CONTACTO[0] - 0.02, 0.775, CONTACTO[2]), (0.62, 0.035, 0.07),
              ({"emis": 1.0, "edge": 0}, (1.0 * calor + 0.2, 0.42 * calor + 0.05, 0.08)))
         bt = (t - B0) / P
-        for i, p in enumerate(PAPELES):                                # papeles arrugados: vuelan y se quedan en el suelo
-            a = t - p["t"]
-            if a < -0.02: continue
-            p0 = np.array([AX + 0.15, 1.45, AZ])
-            if a < 0.55:
-                k = max(0.0, a) / 0.55
-                pos = p0 + (p["p1"] - p0) * k + np.array([0, 1.1 * math.sin(k * math.pi), 0])
-            else: pos = p["p1"]
-            bola_papel(R, dyn, pos, p["seed"])
-        if bt < VIAJE:                                                 # hoja de planos en la mesa
-            caja(R, dyn, (XA + 0.7, 0.81, -0.35), (0.42, 0.006, 0.3), ({"emis": 0.0, "edge": 0}, (0.86, 0.82, 0.7)))
+        for pos, i in pen.bolas(t):                                    # papeles arrugados: en la mano, en vuelo, en el suelo
+            bola_papel(R, dyn, pos, i)
+        if pen.hoja_visible(t):                                        # hoja de planos en la mesa
+            px, py, pz = pen.papel
+            caja(R, dyn, (px + 0.02, 0.805, pz), (0.3, 0.006, 0.22), ({"emis": 0.0, "edge": 0}, (0.86, 0.82, 0.7)))
         return dyn
 
-    def personaje(img, vp, fov, eye, t, quien, aura_on=True):
-        st = estado_A(t) if quien == "A" else estado_B(t)
-        x, y, yaw, pose, ex = st
-        J, hold = stick_points(T(x, y, AZ if quien == "A" else BZ) @ Ry(yaw), pose)
-        capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    def personaje(img, vp, fov, eye, t, quien):
+        J, items = (pen if quien == "A" else her).pose(t)
         if quien == "A":
-            de_pie = ex == "de_pie"
-            col = A_TAG[1] if not de_pie or t < beat(CAMBIO) else tuple(int(lerp(a, b, ss(0, 0.5, t - beat(CAMBIO))))
-                                                                         for a, b in zip(A_TAG[1], HOY_A[1]))
-            ink = A_TAG[2] if not (de_pie and t >= beat(CAMBIO)) else HOY_A[2]
+            k = ss(0, 0.5, t - beat(CAMBIO))
+            col = tuple(int(lerp(a, b, k)) for a, b in zip(A_TAG[1], HOY_A[1])); ink = A_TAG[2] if k < 0.5 else HOY_A[2]
         else:
             col = B_TAG[1] if t < t_fin else tuple(int(lerp(a, b, ss(0, 1, t - t_fin))) for a, b in zip(B_TAG[1], (255, 214, 70)))
             ink = B_TAG[2]
-        draw_stick2d(capa, vp, eye, fov, J, hold, color=col, ink=ink)
-        capa = ocluir(capa, R, vp, fov, J, hold)
-        if quien == "B" and aura_on:
-            k = aura_k(t); aura(img, capa, col, k, t, sc); chispas_aura(img, vp, x, y, col, k, t, 7)
-            bt = (t - B0) / P
-            if SPRINT <= bt < FIN:                                     # fantasmas de velocidad
-                from reel_minero import con_alfa as _ca
-                for kk, al in ((2, 0.2), (1, 0.35)):
-                    x2, y2, yw2, p2, _ = estado_B(t - kk * 0.035)
-                    J2, h2 = stick_points(T(x2, y2, BZ) @ Ry(yw2), p2)
-                    g_ = Image.new("RGBA", img.size, (0, 0, 0, 0))
-                    draw_stick2d(g_, vp, eye, fov, J2, h2, color=col, ink=col)
-                    img.alpha_composite(_ca(g_, al))
-                gotas(img, vp, J["cabeza"], t, beat(SPRINT), t_fin, 12)
-        if quien == "A" and ex == "de_pie" and t >= beat(CAMBIO):
-            k = 0.5 * ss(0, 0.6, t - beat(CAMBIO)); aura(img, capa, HOY_A[1], k, t, sc)
+        capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        PL.dibujar(capa, vp, fov, J, items, col, ink)
+        capa = ocluir(capa, R, vp, fov, J, None)
         img.alpha_composite(capa)
+        bt = (t - B0) / P
+        if quien == "B" and SPRINT <= bt < FIN: gotas(img, vp, J["cabeza"], t, beat(SPRINT), t_fin, 12)
 
     def vista(t, dyn, eye, tgt, fov, partido=False):
         bt = (t - B0) / P
@@ -313,7 +243,7 @@ def main():
         dyn = mundo(t)
         idx, shot, u, tcut = plano(t)
         modo, tipo = shot[1], shot[2]
-        n_pap = sum(1 for p in PAPELES if t >= p["t"] + 0.5)
+        n_pap = sum(1 for tl in LANZA if t >= tl + 0.6)
         if modo == "split":
             fov = FOV_PARTIDO
             mitades = []
@@ -333,12 +263,12 @@ def main():
             img = vista(t, dyn, eye, tgt, fov)
             age = t - tcut
             if tipo in ("anchoA",) or (tipo == "viaje" and t - beat(VIAJE) > 1.8):
-                if bt >= CAMBIO:
-                    a2 = t - beat(CAMBIO)
-                    if a2 < 0.6:
-                        rotulo(img, A_TAG, None, int(H * 0.1), 1.0, sustituye=(tag_img(A_TAG[0], int(58 * sc), A_TAG[1], A_TAG[2], 4).width, ss(0, 0.35, a2)))
+                if t >= beat(CAMBIO) - 0.75:                            # al coger el martillo: tachado y rótulo nuevo
+                    a2 = t - (beat(CAMBIO) - 0.75)
+                    if a2 < 0.45:
+                        rotulo(img, A_TAG, None, int(H * 0.1), 1.0, sustituye=(tag_img(A_TAG[0], int(58 * sc), A_TAG[1], A_TAG[2], 4).width, ss(0, 0.3, a2)))
                     else:
-                        rotulo(img, HOY_A, None, int(H * 0.1), a2 - 0.6)
+                        rotulo(img, HOY_A, None, int(H * 0.1), a2 - 0.45)
                 else:
                     rotulo(img, A_TAG, f"PLANES: {n_pap}", int(H * 0.1), age if tipo == "anchoA" else t - beat(VIAJE) - 1.8)
             elif tipo != "viaje":
