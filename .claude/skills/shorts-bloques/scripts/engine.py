@@ -661,11 +661,14 @@ class Renderer:
         put(self.sky, "u_t", float(t)); put(self.sky, "u_night", float(env.get("night", 0)))
         put(self.sky, "u_sun", tuple(float(x) for x in sun)); put(self.sky, "u_suncol", tuple(env["sun_col"]))
         cine = int(env.get("cine", 0)) if getattr(self, "env_tex", None) is not None else 0
+        if getattr(self, "env_tex", None) is None and getattr(self, "_env_vacio", None) is None:
+            # sin cielo HDRI: textura vacía propia, para que u_env no comparta unidad con otros samplers
+            self._env_vacio = self.ctx.texture((1, 1), 3, np.zeros(3, "f4").tobytes(), dtype="f4")
         for prog in (self.sky, self.prog):
             put(prog, "u_cine", cine); put(prog, "u_exp", float(env.get("exposicion", 1.0)))
             put(prog, "u_giro", float(getattr(self, "env_giro", 0.0))); put(prog, "u_tt", float(t))
-            if cine:
-                self.env_tex.use(location=4); put(prog, "u_env", 4)
+            (self.env_tex if getattr(self, "env_tex", None) is not None else self._env_vacio).use(location=4)
+            put(prog, "u_env", 4)
         if cine and "u_sh" in self.prog: self.prog["u_sh"].write(self.env_sh.tobytes())
         luces = list(env.get("luces", []))[:16] if cine else []
         put(self.prog, "u_npl", len(luces))

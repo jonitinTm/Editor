@@ -1,0 +1,556 @@
+{
+ "titulo": "En mi ciudad DORMIR es ilegal",
+ "musica": "comedia",
+ "volumen_musica": 0.26,
+ "narrador": {
+  "voz": "em_alex",
+  "velocidad": 1.28,
+  "tono": 0.94
+ },
+ "transicion": "barrido",
+ "personajes": {
+  "leo": {
+   "nombre": "Leo",
+   "piel": "clara",
+   "pelo": "despeinado",
+   "color_pelo": "#3a2416",
+   "camisa": "sudadera",
+   "color_camisa": "#3b7dd8",
+   "pantalon": "#2c3e70",
+   "zapatos": "#f2f2f2",
+   "voz": {
+    "voz": "em_alex:0.5+em_santa:0.5",
+    "velocidad": 1.22,
+    "tono": 1.12
+   }
+  },
+  "poli": {
+   "nombre": "Agente Ruiz",
+   "piel": "morena",
+   "pelo": "moño",
+   "color_pelo": "#1c1410",
+   "camisa": "policia",
+   "color_camisa": "#4a5f86",
+   "color2": "#141414",
+   "pantalon": "#26355a",
+   "zapatos": "#111111",
+   "sombrero": "policia",
+   "voz": {
+    "voz": "ef_dora",
+    "velocidad": 1.2,
+    "tono": 0.96
+   }
+  },
+  "alcalde": {
+   "nombre": "Alcalde",
+   "piel": "media",
+   "pelo": "calvo",
+   "camisa": "traje",
+   "color_camisa": "#2b2b33",
+   "color2": "#c0392b",
+   "pantalon": "#2b2b33",
+   "zapatos": "#111111",
+   "accesorios": [
+    "bigote"
+   ],
+   "sombrero": "corona",
+   "color_sombrero": "#f5c542",
+   "escala": 1.12,
+   "voz": {
+    "voz": "em_santa",
+    "velocidad": 1.15,
+    "tono": 0.86
+   }
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "habitacion",
+   "hora": "noche",
+   "actores": {
+    "leo": {
+     "pos": [
+      0,
+      0.5
+     ],
+     "mira": 0,
+     "accion": "quieto",
+     "cara": "cansado"
+    }
+   },
+   "props": [
+    {
+     "tipo": "cama",
+     "pos": [
+      -2.2,
+      -2.6
+     ],
+     "mira": 0
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "En mi ciudad, **dormir** es ilegal.",
+     "camara": {
+      "plano": "cara",
+      "de": "leo"
+     },
+     "cara": {
+      "leo": "shock"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "texto": "Si cierras los ojos más de diez segundos... suena la ##sirena##.",
+     "camara": {
+      "plano": "medio",
+      "de": "leo",
+      "angulo": -25,
+      "mov": "acercar"
+     },
+     "cara": {
+      "leo": "nervioso"
+     },
+     "icono": {
+      "leo": "sudor"
+     }
+    },
+    {
+     "texto": "Yo llevaba **tres días** sin pegar ojo.",
+     "camara": {
+      "plano": "cuerpo",
+      "de": "leo",
+      "angulo": 20
+     },
+     "hacer": {
+      "leo": {
+       "accion": "temblar"
+      }
+     },
+     "cara": {
+      "leo": "mareado"
+     }
+    },
+    {
+     "quien": "leo",
+     "texto": "Solo un ratito... nadie se va a enterar.",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": 15
+     },
+     "hacer": {
+      "leo": {
+       "accion": "caminar",
+       "a": [
+        -2.2,
+        -0.75
+       ],
+       "despues": "quieto",
+       "mira": 0
+      }
+     },
+     "cara": {
+      "leo": "presumido"
+     }
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "duracion": 1.3,
+     "camara": {
+      "plano": "picado",
+      "de": "leo",
+      "angulo": 25,
+      "dist": 1.2
+     },
+     "hacer": {
+      "leo": {
+       "accion": "dormir",
+       "altura": 0.88,
+       "mira": 0
+      }
+     },
+     "cara": {
+      "leo": "dormido"
+     },
+     "icono": {
+      "leo": "zzz"
+     },
+     "sfx": "grillos"
+    },
+    {
+     "texto": "Diez... ##segundos##.",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "panico",
+       "altura": 0.0
+      }
+     },
+     "cara": {
+      "leo": "shock"
+     },
+     "fx": [
+      "rojo",
+      "temblor"
+     ],
+     "sfx": "sirena",
+     "icono": {
+      "leo": "!!"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "calle",
+   "hora": "noche",
+   "actores": {
+    "leo": {
+     "pos": [
+      0.5,
+      0.4
+     ],
+     "mira": 0,
+     "accion": "asustado",
+     "cara": "miedo"
+    },
+    "poli": {
+     "pos": [
+      -7,
+      0.6
+     ],
+     "mira": 90,
+     "accion": "quieto",
+     "cara": "enojado"
+    }
+   },
+   "props": [
+    {
+     "tipo": "patrulla",
+     "pos": [
+      -12,
+      -1.2
+     ],
+     "mira": 90,
+     "a": [
+      -3.5,
+      -1.2
+     ],
+     "velocidad": 14,
+     "desde": 0
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "En treinta segundos llegó la **policía.**",
+     "camara": {
+      "plano": "amplio",
+      "de": "leo",
+      "dist": 0.7
+     },
+     "hacer": {
+      "poli": {
+       "accion": "correr",
+       "a": [
+        -1.2,
+        0.6
+       ],
+       "despues": "señalar",
+       "mira": "leo"
+      }
+     },
+     "sfx": "sirena"
+    },
+    {
+     "quien": "poli",
+     "texto": "¡Alto ahí! ¡Te he visto **bostezar!**",
+     "camara": {
+      "plano": "cara",
+      "de": "poli",
+      "angulo": 20
+     },
+     "cara": {
+      "poli": "enojado"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "leo",
+     "texto": "¡Era un estornudo, se lo juro!",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": -20
+     },
+     "hacer": {
+      "leo": {
+       "accion": "panico",
+       "mira": "poli"
+      }
+     },
+     "cara": {
+      "leo": "nervioso"
+     },
+     "icono": {
+      "leo": "sudor"
+     }
+    },
+    {
+     "quien": "poli",
+     "texto": "Eso díselo al ++alcalde++.",
+     "camara": {
+      "plano": "dos",
+      "de": "poli",
+      "a": "leo"
+     },
+     "hacer": {
+      "poli": {
+       "accion": "brazos_cruzados"
+      }
+     },
+     "cara": {
+      "poli": "presumido",
+      "leo": "miedo"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "oficina",
+   "hora": "noche",
+   "actores": {
+    "alcalde": {
+     "pos": [
+      0,
+      -2.2
+     ],
+     "mira": 0,
+     "accion": "sentado",
+     "cara": "dormido"
+    },
+    "leo": {
+     "pos": [
+      -0.9,
+      1.4
+     ],
+     "mira": 160,
+     "accion": "quieto",
+     "cara": "nervioso"
+    },
+    "poli": {
+     "pos": [
+      0.9,
+      1.4
+     ],
+     "mira": 200,
+     "accion": "quieto",
+     "cara": "normal"
+    }
+   },
+   "props": [
+    {
+     "tipo": "mesa",
+     "pos": [
+      0,
+      -1.4
+     ],
+     "mira": 0
+    },
+    {
+     "tipo": "silla",
+     "pos": [
+      0,
+      -2.2
+     ],
+     "mira": 0
+    },
+    {
+     "tipo": "letrero",
+     "pos": [
+      0,
+      -3.9
+     ],
+     "texto": "PROHIBIDO DORMIR",
+     "ancho": 3.2,
+     "alto": 0.8
+    }
+   ],
+   "lineas": [
+    {
+     "texto": "Me llevaron ante el hombre que **inventó** la ley.",
+     "camara": {
+      "plano": "hombro",
+      "de": "leo",
+      "a": "alcalde"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "poli",
+     "texto": "Señor alcalde, lo pillamos **durmiendo.**",
+     "camara": {
+      "plano": "medio",
+      "de": "poli",
+      "angulo": 30
+     },
+     "hacer": {
+      "poli": {
+       "accion": "señalar",
+       "mira": "alcalde"
+      }
+     }
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "duracion": 1.4,
+     "camara": {
+      "plano": "medio",
+      "de": "alcalde",
+      "mov": "acercar",
+      "altura": 0.35
+     },
+     "cara": {
+      "alcalde": "dormido"
+     },
+     "icono": {
+      "alcalde": "zzz"
+     },
+     "sfx": "grillos"
+    },
+    {
+     "texto": "Pero el alcalde... estaba **roncando.**",
+     "camara": {
+      "plano": "cara",
+      "de": "poli",
+      "angulo": -15
+     },
+     "cara": {
+      "leo": "de_lado",
+      "poli": "shock"
+     },
+     "icono": {
+      "poli": "!?"
+     }
+    },
+    {
+     "quien": "leo",
+     "texto": "Entonces... ¿lo arrestamos a él?",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": 20
+     },
+     "cara": {
+      "leo": "presumido"
+     }
+    },
+    {
+     "quien": "alcalde",
+     "texto": "¡Yo no dormía! ¡Estaba pensando con los **ojos cerrados!**",
+     "camara": {
+      "plano": "medio",
+      "de": "alcalde",
+      "angulo": -10,
+      "altura": 0.35
+     },
+     "hacer": {
+      "alcalde": {
+       "accion": "panico"
+      }
+     },
+     "cara": {
+      "alcalde": "shock"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "texto": "Al día siguiente salió una nueva ley...",
+     "camara": {
+      "plano": "amplio",
+      "de": "alcalde",
+      "dist": 0.9
+     },
+     "rotulo": "AL DÍA SIGUIENTE...",
+     "cara": {
+      "alcalde": "presumido"
+     },
+     "hacer": {
+      "alcalde": {
+       "accion": "sentado"
+      }
+     }
+    },
+    {
+     "texto": "##Prohibido## despertar al alcalde.",
+     "camara": {
+      "plano": "cara",
+      "de": "poli",
+      "angulo": -20
+     },
+     "cara": {
+      "poli": "incomodo",
+      "alcalde": "dormido"
+     },
+     "icono": {
+      "poli": "..."
+     },
+     "sfx": "fallo",
+     "hacer": {
+      "alcalde": {
+       "accion": "sentado"
+      }
+     }
+    },
+    {
+     "texto": "Y yo... por fin pude dormir.",
+     "camara": {
+      "plano": "cuerpo",
+      "de": "leo",
+      "angulo": 0
+     },
+     "hacer": {
+      "leo": {
+       "mira": 0
+      }
+     },
+     "cara": {
+      "leo": "dormido",
+      "alcalde": "dormido"
+     },
+     "romper": {
+      "quien": "leo",
+      "t": 0.55,
+      "texto": "zzz"
+     },
+     "sfx": "golpe"
+    },
+    {
+     "texto": "Sígueme para la **parte 2.**",
+     "camara": {
+      "plano": "medio",
+      "de": "leo",
+      "angulo": 0,
+      "mov": "alejar"
+     },
+     "cara": {
+      "leo": "dormido",
+      "alcalde": "dormido"
+     },
+     "musica": "parar",
+     "icono": {
+      "alcalde": "zzz"
+     }
+    }
+   ]
+  }
+ ]
+}
