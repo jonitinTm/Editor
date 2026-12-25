@@ -543,10 +543,24 @@ def medidas(nombre):
     allv = np.concatenate([m[:, :3] for m, _, _ in piezas(nombre).values()])
     return allv.min(0), allv.max(0)
 
-def poner_obj(R, out, nombre, Mat, colores=None, **kw):
-    """Coloca un objeto del catálogo. colores: {"nombre_pieza": "#hex"} para cambiar colores."""
+# materiales fotográficos (Poly Haven, CC0) por nombre de pieza para el modo cine: (textura, metros por baldosa, tinte)
+FOTO = {"piedra": ("lichen_rock", 2.4, (0.95, 0.9, 0.85)), "roca": ("rock_boulder_dry", 1.6, (0.8, 0.78, 0.75)),
+        "madera": ("bark_brown_02", 0.8, (0.85, 0.8, 0.75)), "pukao": ("red_laterite_soil_stones", 1.2, (0.95, 0.75, 0.65)),
+        "sombrero": ("red_laterite_soil_stones", 1.2, (0.95, 0.75, 0.65)),
+        "ojos": ("lichen_rock", 1.8, (0.22, 0.2, 0.19))}
+
+def poner_obj(R, out, nombre, Mat, colores=None, foto=None, **kw):
+    """Coloca un objeto del catálogo. colores: {"nombre_pieza": "#hex"} para cambiar colores.
+    foto: True para vestir las piezas con materiales fotográficos (FOTO) en proyección triplanar, o un dict propio
+    {"pieza": (textura_polyhaven, metros, tinte)}."""
     from estudio import mesh_inst
+    fmap = (FOTO if foto is True else foto) or {}
     for k, (m, c, o) in piezas(nombre).items():
         half = (m[:, :3].max(0) - m[:, :3].min(0)) / 2 + 1e-3
         op = dict(o); op.update(kw)
+        f = fmap.get(k) or next((v for n_, v in fmap.items() if n_ in k), None)
+        if f:
+            from terreno import textura
+            tl = R.layer(("phtex", f[0]), lambda a=f[0]: textura(a))
+            op.update(tex=tl, texemis=-3.0, pat="none", pp=(f[1], 0, 0)); c = f[2]
         mesh_inst(R, out, ("prop", nombre, k), lambda m=m: m, Mat, (colores or {}).get(k, c), half, **op)

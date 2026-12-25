@@ -194,6 +194,16 @@ uniform sampler2D u_shadow;
 uniform vec3 u_sun; uniform vec3 u_suncol; uniform vec3 u_sky; uniform vec3 u_gnd;
 uniform vec3 u_fog; uniform float u_fogd; uniform vec3 u_cam; uniform float u_night; uniform float u_texel; uniform mat4 u_lvp2; uniform float u_fill;
 in vec3 v_w; in vec3 v_n; in vec2 v_uv; in vec3 v_l; in vec3 v_lp; in vec3 v_ln;
+uniform int u_cine; uniform float u_exp; uniform float u_giro; uniform sampler2D u_env; uniform vec3 u_sh[9];
+uniform float u_tt;
+uniform int u_npl; uniform vec3 u_plp[16]; uniform vec3 u_plc[16]; uniform float u_plr[16];
+vec2 eq_uv(vec3 d){ return vec2(0.5 + atan(d.x, -d.z) / 6.2831853 + u_giro / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927); }
+vec3 aces(vec3 x){ x *= 0.6; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec3 sh_irr(vec3 n){
+  vec3 r = u_sh[0] * 0.282095 + u_sh[1] * 0.488603 * n.y + u_sh[2] * 0.488603 * n.z + u_sh[3] * 0.488603 * n.x
+         + u_sh[4] * 1.092548 * n.x * n.y + u_sh[5] * 1.092548 * n.y * n.z + u_sh[6] * 0.315392 * (3.0 * n.z * n.z - 1.0)
+         + u_sh[7] * 1.092548 * n.x * n.z + u_sh[8] * 0.546274 * (n.x * n.x - n.y * n.y);
+  return max(r, vec3(0.0)); }
 flat in vec3 f_col; flat in vec3 f_col2; flat in vec4 f_pat; flat in vec4 f_misc; flat in vec3 f_half; flat in vec4 f_ext;
 out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -286,6 +296,13 @@ void main(){
   float tl = f_misc.x;
   if (tl >= 0.0 && (ln.z > 0.3 || f_misc.w < -0.5)) {   // texemis < 0: textura por UV del modelo en todas las caras
     vec4 t = texture(u_tex, vec3(v_uv.x, 1.0 - v_uv.y, tl));
+    if (f_misc.w < -2.5) {   // texemis <= -3: proyección triplanar en coordenadas del mundo (esculturas sin UV)
+      vec3 nw = abs(normalize(v_n)); nw = pow(nw, vec3(4.0)); nw /= (nw.x + nw.y + nw.z);
+      float sc = 1.0 / (f_pat.y > 0.0 ? f_pat.y : 1.5);
+      vec3 tx = texture(u_tex, vec3(v_w.zy * sc, tl)).rgb, ty = texture(u_tex, vec3(v_w.xz * sc, tl)).rgb,
+           tz = texture(u_tex, vec3(v_w.xy * sc, tl)).rgb;
+      t = vec4(tx * nw.x + ty * nw.y + tz * nw.z, 1.0);
+    }
     if (f_misc.w < -1.5) {   // texemis <= -2: textura de suelo repetida, teñida y con variación grande (no se nota la repetición)
       float mv = 0.68 + 0.55 * noise(v_w.xz * 0.06) + 0.2 * noise(v_w.xz * 0.27);
       t.rgb = t.rgb * (f_col / 0.8) * mv; t.a = 1.0;
@@ -308,6 +325,49 @@ void main(){
     sh = s / 9.0;
   }
   float ndl = max(dot(n, u_sun), 0.0);
+  if (u_cine == 1) {                     // modo cine: luz física en espacio lineal, cielo HDRI real, ACES
+    if (pat == 20) {                     // agua: olas animadas que perturban la normal (reflejan el cielo real)
+      vec2 q = v_w.xz;
+      float e1 = 0.0, e2 = 0.0; float a = 1.0, f = 0.35; vec2 dir = vec2(1.0, 0.3);
+      for (int i = 0; i < 5; i++) {
+        float ph = dot(q, dir) * f + u_tt * (0.9 + 0.35 * float(i));
+        e1 += a * cos(ph) * dir.x * f; e2 += a * cos(ph) * dir.y * f;
+        dir = vec2(dir.x * 0.8 - dir.y * 0.6, dir.x * 0.6 + dir.y * 0.8); f *= 1.9; a *= 0.55; }
+      float nn = noise(q * 3.0 + u_tt * 0.4) - 0.5;
+      n = normalize(vec3(-e1 * 0.22 + nn * 0.08, 1.0, -e2 * 0.22 + nn * 0.08));
+      ndl = max(dot(n, u_sun), 0.0);
+    }
+    vec3 alb = pow(clamp(base, 0.0, 1.0), vec3(2.2));
+    vec3 V = normalize(u_cam - v_w); vec3 H = normalize(u_sun + V);
+    float shin = f_ext.y > 0.0 ? f_ext.y : 40.0;
+    float nv = max(dot(n, V), 0.0);
+    float F = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+    float ks = clamp(f_ext.x, 0.0, 1.0);
+    vec3 dif = alb * (sh_irr(n) + u_suncol * ndl * sh / 3.1415927);
+    for (int i = 0; i < 16; i++) {          // luces puntuales: velas, antorchas, faroles (caída física suavizada)
+      if (i >= u_npl) break;
+      vec3 Lv = u_plp[i] - v_w; float d2 = dot(Lv, Lv); vec3 L = Lv * inversesqrt(d2);
+      float att = 1.0 / (d2 + 0.25) * clamp(1.0 - d2 / (u_plr[i] * u_plr[i]), 0.0, 1.0);
+      float nl = max(dot(n, L), 0.0) * 0.85 + 0.15 * max(dot(n, L) * 0.5 + 0.5, 0.0);
+      vec3 Hp = normalize(L + normalize(u_cam - v_w));
+      float sp = (f_ext.y > 0.0 ? f_ext.y : 40.0) / 25.0 * pow(max(dot(n, Hp), 0.0), f_ext.y > 0.0 ? f_ext.y : 40.0) * clamp(f_ext.x, 0.0, 1.0) * 0.3;
+      dif += (alb * nl + sp * nl) * u_plc[i] * att;
+    }
+    float spec = (shin + 8.0) / 25.13 * pow(max(dot(n, H), 0.0), shin) * (0.04 + 0.96 * pow(1.0 - max(dot(H, V), 0.0), 5.0));
+    vec3 col = dif * (1.0 - F * ks) + u_suncol * spec * ndl * sh * ks / 3.1415927;
+    vec3 rd = reflect(-V, n);                      // reflejo: nítido si es brillante, difuso (irradiancia) si es rugoso
+    float lod = clamp(7.0 - log2(shin + 1.0), 0.0, 8.0);
+    vec3 refl = mix(sh_irr(rd), textureLod(u_env, eq_uv(rd), lod).rgb, smoothstep(0.25, 0.7, ks));
+    col += refl * F * ks;
+    col = mix(col, alb * 1.6, emis);
+    float d = length(v_w - u_cam);
+    vec3 vd = normalize(v_w - u_cam); vd.y = max(vd.y, 0.02) * 0.4; vd = normalize(vd);
+    vec3 air = textureLod(u_env, eq_uv(vd), 6.0).rgb;
+    float fg = 1.0 - exp(-max(d - 4.0, 0.0) * u_fogd);
+    col = mix(col, air, clamp(fg, 0.0, 1.0));
+    o = vec4(pow(aces(col * u_exp), vec3(1.0 / 2.2)), 1.0);
+    return;
+  }
   vec3 amb = mix(u_gnd, u_sky, n.y * 0.5 + 0.5);
   vec3 V = normalize(u_cam - v_w); vec3 H = normalize(u_sun + V);
   float spec = pow(max(dot(n, H), 0.0), f_ext.y > 0.0 ? f_ext.y : 40.0) * f_ext.x;
@@ -338,6 +398,17 @@ SKY_FS = """
 uniform mat4 u_inv; uniform vec3 u_top; uniform vec3 u_hor; uniform vec3 u_cloud; uniform float u_t; uniform float u_night;
 uniform vec3 u_sun; uniform vec3 u_suncol;
 in vec2 v_p; out vec4 o;
+uniform int u_cine; uniform float u_exp; uniform float u_giro; uniform sampler2D u_env; uniform vec3 u_sh[9];
+uniform float u_tt;
+uniform int u_npl; uniform vec3 u_plp[16]; uniform vec3 u_plc[16]; uniform float u_plr[16];
+vec2 eq_uv(vec3 d){ return vec2(0.5 + atan(d.x, -d.z) / 6.2831853 + u_giro / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927); }
+vec3 aces(vec3 x){ x *= 0.6; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec3 sh_irr(vec3 n){
+  vec3 r = u_sh[0] * 0.282095 + u_sh[1] * 0.488603 * n.y + u_sh[2] * 0.488603 * n.z + u_sh[3] * 0.488603 * n.x
+         + u_sh[4] * 1.092548 * n.x * n.y + u_sh[5] * 1.092548 * n.y * n.z + u_sh[6] * 0.315392 * (3.0 * n.z * n.z - 1.0)
+         + u_sh[7] * 1.092548 * n.x * n.z + u_sh[8] * 0.546274 * (n.x * n.x - n.y * n.y);
+  return max(r, vec3(0.0)); }
+
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
@@ -345,6 +416,7 @@ float fbm(vec2 p){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*noise(p); p*=2
 void main(){
   vec4 a = u_inv * vec4(v_p, -1.0, 1.0); vec4 b = u_inv * vec4(v_p, 1.0, 1.0);
   vec3 d = normalize(b.xyz / b.w - a.xyz / a.w);
+  if (u_cine == 1) { vec3 c = textureLod(u_env, eq_uv(d), 0.0).rgb; o = vec4(pow(aces(c * u_exp), vec3(1.0 / 2.2)), 1.0); return; }
   float y = clamp(d.y, -0.2, 1.0);
   vec3 col = mix(u_hor, u_top, pow(clamp(y, 0.0, 1.0), 0.55));
   float sd = max(dot(d, normalize(u_sun)), 0.0);
@@ -425,7 +497,7 @@ INST_FLOATS = 16 + 3 + 3 + 4 + 4 + 3 + 3 + 4
 
 PATTERNS = {"none": 0, "ventanas": 1, "siding": 2, "ajedrez": 3, "madera": 4, "cesped": 5, "carretera": 6,
             "ladrillo": 7, "tela": 8, "baldosa": 9, "tejas": 10, "rizos": 11, "follaje": 12,
-            "piedra": 13, "losa": 14, "sillar": 15, "tierra": 16}
+            "piedra": 13, "losa": 14, "sillar": 15, "tierra": 16, "agua": 20}
 
 class Renderer:
     def __init__(self, W=1080, H=1920, samples=4, shadow_size=2048, tex_size=512, max_layers=160):
@@ -463,6 +535,21 @@ class Renderer:
         self.texarr = None; self.tex_dirty = True
         self.meshes = {}   # key -> (vbo, nverts)
         self.vaos = {}
+
+    # -- cielo HDRI (modo cine)
+    def set_hdri(self, cielo):
+        """Usa un cielo.Cielo como fondo, luz ambiente (armónicos esféricos) y reflejos."""
+        if getattr(self, "_hdri_id", None) == (cielo.aid, cielo.giro): return
+        img = cielo.img
+        if img.shape[1] > 2048:
+            k = img.shape[1] // 2048; img = img[: img.shape[0] // k * k, : img.shape[1] // k * k]
+            img = img.reshape(img.shape[0] // k, k, img.shape[1] // k, k, 3).mean((1, 3))
+        img = np.minimum(img, 60000.0).astype("f4")
+        if getattr(self, "env_tex", None) is not None: self.env_tex.release()
+        self.env_tex = self.ctx.texture((img.shape[1], img.shape[0]), 3, np.ascontiguousarray(img).tobytes(), dtype="f4")
+        self.env_tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR); self.env_tex.repeat_x = True
+        self.env_tex.repeat_y = False; self.env_tex.build_mipmaps()
+        self.env_sh = np.asarray(cielo.sh, "f4"); self.env_giro = float(cielo.giro); self._hdri_id = (cielo.aid, cielo.giro)
 
     # -- texturas
     def layer(self, key, maker):
@@ -572,6 +659,20 @@ class Renderer:
         put(self.sky, "u_hor", tuple(env["sky_hor"])); put(self.sky, "u_cloud", tuple(env["cloud"]))
         put(self.sky, "u_t", float(t)); put(self.sky, "u_night", float(env.get("night", 0)))
         put(self.sky, "u_sun", tuple(float(x) for x in sun)); put(self.sky, "u_suncol", tuple(env["sun_col"]))
+        cine = int(env.get("cine", 0)) if getattr(self, "env_tex", None) is not None else 0
+        for prog in (self.sky, self.prog):
+            put(prog, "u_cine", cine); put(prog, "u_exp", float(env.get("exposicion", 1.0)))
+            put(prog, "u_giro", float(getattr(self, "env_giro", 0.0))); put(prog, "u_tt", float(t))
+            if cine:
+                self.env_tex.use(location=4); put(prog, "u_env", 4)
+        if cine and "u_sh" in self.prog: self.prog["u_sh"].write(self.env_sh.tobytes())
+        luces = list(env.get("luces", []))[:16] if cine else []
+        put(self.prog, "u_npl", len(luces))
+        if luces and "u_plp" in self.prog:
+            pad = luces + [((0, -99, 0), (0, 0, 0), 1.0)] * (16 - len(luces))
+            self.prog["u_plp"].write(np.array([l[0] for l in pad], "f4").tobytes())
+            self.prog["u_plc"].write(np.array([l[1] for l in pad], "f4").tobytes())
+            self.prog["u_plr"].write(np.array([l[2] for l in pad], "f4").tobytes())
         self.sky_vao.render()
         ctx.enable(moderngl.DEPTH_TEST)
         p = self.prog
