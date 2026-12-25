@@ -303,6 +303,10 @@ def arbol(R, out, x, y, z, s, seed=0):
               (0.3, 1, 0.3), scl=(s,) * 3)
 
 def hierba(R, out, x, y, z, s=1.0, seed=0):
+    """Mata de hierba realista (hojas finas y curvadas); cada 7.ª, flores de Quaternius."""
+    if seed % 7 != 3:
+        from terreno import mata
+        return mata(R, out, x, y, z, s * 0.95, seed)
     nm = ("Grass", "Grass_2", "Grass_Short", "Grass", "Flowers", "Grass_Short")[seed % 6]
     if _q(R, out, nm, T(x, y, z) @ Ry(seed * 1.7) @ S(s * 0.7, s * 0.6, s * 0.7), spec=0.05): return
     mesh_inst(R, out, ("hierba", seed % 4), lambda: mata_hierba(seed % 4), T(x, y, z) @ Ry(seed * 1.7) @ S(s, s, s),

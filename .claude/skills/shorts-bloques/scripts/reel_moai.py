@@ -25,23 +25,33 @@ import modelos as MO
 import modelos_ext as X
 from modelos import hierba, arbusto
 from props import poner_obj
+from terreno import suelo
 from render_short import Overlay
-from reel_ritmo import ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, burst, pose_mazo
+from reel_ritmo import ocluir, mezclar_poses, ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, burst, pose_tallar
 from reel_minero import caja, tag_img, con_alfa, aura, chispas_aura, nubes, gotas, onda, glitch, transicion, build_audio, volar
+from reel_minero import pose_trepar
 from reel_escalada import pose_mirar_arriba, pose_sentado_borde, pose_victoria, telefono
 
 YO = ("EL TERCO", (80, 200, 255), (14, 84, 150))          # el escultor: relleno y contorno
 MO_TAG = ("EL MOÁI", (225, 215, 200), (70, 62, 54))
 ESC = 1.9                                                  # escala del moái que talla (≈3,8 m)
-SX, SZ = -1.55, 0.35                                       # posición del escultor junto al bloque
+SX, SZ = -2.35, 0.35                                       # posición del escultor junto al bloque
+# superficie real del bloque (x mínima, medida en las mallas moai_t0..t5 a la altura del golpe) y alcance del martillo
+SUP_SUELO = [-0.97, -0.94, -0.90, -0.85, -0.79, -0.72]
+SUP_ALTO = [-1.01, -0.93, -0.86, -0.77, -0.65, -0.55]
+ALCANCE = 1.38                                             # cabeza del martillo respecto al cuerpo en el impacto
+ANDAMIO_X, ANDAMIO_Y = -2.25, 1.35                         # andamio de madera para tallar la cabeza
 AHU_Z = -9.0; AHU_Y = 0.7; VIEJOS = [(-5.25, "moai"), (-1.75, "moai_sombrero"), (1.75, "moai"), (5.25, "moai_sombrero")]
 ROCA = dict(pat="piedra", col2="#5a524a", pp=(0.3, 0, 0), spec=0.12)
 
 # ----------------------------------------------------------------- escenario fijo
 def build_fijo(R, rng):
     out = defaultdict(list)
-    cube(R, out, T(0, -0.06, 6), (140, 0.12, 40), "#6f9a45", edge=0)                       # hierba de la isla
-    cube(R, out, T(0, -0.12, -16.5), (140, 0.12, 5), "#d8c79a", edge=0, spec=0.1)          # arena
+    # suelos con texturas fotográficas (Poly Haven, CC0): hierba que ondula lejos, tierra pisada en el taller, arena
+    suelo(R, out, "leafy_grass", centro=(0, 0, 4), tam=(120, 36), rep=2.6, tinte=(0.62, 0.76, 0.45), ondula=1.6,
+          llano=11.0, calma=(0, -3))
+    suelo(R, out, "forest_ground_04", centro=(0, 0.012, 0.3), tam=(6.5, 5.0), rep=2.2, tinte=(0.86, 0.8, 0.72), n=8)
+    suelo(R, out, "coast_sand_01", centro=(0, -0.05, -17.0), tam=(140, 6.0), rep=3.0, tinte=(0.95, 0.9, 0.8), n=24)
     cube(R, out, T(0, -0.35, -120), (600, 0.1, 200), "#2f7fbf", edge=0, spec=1.0, shin=120.0)   # mar
     for k in range(6):                                                                      # colinas a los lados
         x = rng.choice([-1, 1]) * rng.uniform(30, 60); z = rng.uniform(-30, 10); s_ = rng.uniform(10, 18)
@@ -57,10 +67,11 @@ def build_fijo(R, rng):
     for k in range(14):
         x = rng.choice([-1, 1]) * rng.uniform(8.5, 20); z = rng.uniform(-14, 10); s_ = rng.uniform(1.6, 2.4)
         X.poner(R, out, "PalmTree_%d" % (1 + k % 4), T(x, 0, z) @ Ry(rng.uniform(0, 6)) @ S(s_, s_, s_), spec=0.05)
-    for k in range(110):
-        x = rng.uniform(-14, 14); z = rng.uniform(-8, 9)
-        if abs(x) < 2.2 and abs(z) < 1.6: continue
-        hierba(R, out, x, 0, z, rng.uniform(0.8, 1.5), seed=k)
+    for k in range(420):                                                                    # matas de hierba
+        x = rng.uniform(-16, 16); z = rng.uniform(-7.5, 10)
+        if abs(x) < 3.3 and -2.2 < z < 2.9: continue                                        # el taller es tierra
+        if abs(z - AHU_Z) < 1.4 and abs(x) < 7.4: continue
+        hierba(R, out, x, 0, z, rng.uniform(0.7, 1.4), seed=k)
     for k in range(10):
         arbusto(R, out, rng.choice([-1, 1]) * rng.uniform(3.5, 12), 0, rng.uniform(-7, 6), rng.uniform(0.8, 1.3), seed=k)
     for k in range(10):
@@ -68,9 +79,23 @@ def build_fijo(R, rng):
         MO.piedra(R, out, T(x, 0, rng.uniform(-7, 7)) @ Ry(rng.uniform(0, 6)) @ S(s_, s_, s_), seed=k, musgo=k % 2 == 0,
                   tinte=(0.58, 0.54, 0.49))
     # el taller: cubo, caja de herramientas
-    MO.prop(R, out, "wooden_bucket_01", T(-2.6, 0, 1.4) @ Ry(0.6) @ S(1.3, 1.3, 1.3))
+    MO.prop(R, out, "wooden_bucket_01", T(-3.5, 0, 1.9) @ Ry(0.6) @ S(1.3, 1.3, 1.3))
     MO.prop(R, out, "wooden_crate_01", T(2.2, 0, 1.2) @ Ry(-0.4) @ S(1.4, 1.4, 1.4))
     return out
+
+def andamio(R, out):
+    """Andamio de madera junto al bloque: plataforma a ANDAMIO_Y, cuatro postes, cruces y escalera delante."""
+    MAD = dict(pat="madera", col2="#6b4a2c", pp=(0.5, 0, 0), spec=0.08)
+    x0, x1, z0, z1, h = ANDAMIO_X - 0.55, ANDAMIO_X + 0.5, SZ - 0.6, SZ + 0.6, ANDAMIO_Y
+    for x in (x0, x1):
+        for z in (z0, z1): caja(R, out, T(x, h / 2, z), (0.09, h, 0.09), "#8a6440", **MAD)
+    caja(R, out, T(ANDAMIO_X - 0.025, h - 0.03, SZ), (1.2, 0.06, 1.32), "#a57c52", **MAD)
+    for z in (z0, z1):                                        # cruces de refuerzo
+        caja(R, out, T(ANDAMIO_X - 0.025, h / 2, z) @ Rz(math.atan2(h, x1 - x0)), (math.hypot(h, x1 - x0) * 0.95, 0.06, 0.04),
+             "#7a5634", **MAD)
+    zl = SZ + 0.8                                             # escalera de subida
+    for dx in (-0.22, 0.22): caja(R, out, T(ANDAMIO_X + dx, h / 2 + 0.05, zl), (0.06, h + 0.1, 0.06), "#8a6440", **MAD)
+    for k in range(5): caja(R, out, T(ANDAMIO_X, 0.26 + k * 0.27, zl), (0.44, 0.04, 0.05), "#9a7048", **MAD)
 
 # ----------------------------------------------------------------- poses propias
 def pose_moai(t):
@@ -129,7 +154,7 @@ def main():
         out = []; b = b0
         while b < b1 - 1e-6: out.append(beat(b)); b += cada
         return out
-    HITS = golpes(9, 11, 1.0) + golpes(D, 33, 1.0) + golpes(37, 55, 0.5)
+    HITS = golpes(9, 11, 1.0) + golpes(D, 33, 1.0) + golpes(37.5, 47, 0.5) + golpes(48, 55, 0.5)
     WL = {h: (0.42 if h < beat(D) else (0.36 if h < beat(37) else 0.22)) for h in HITS}
     ETAPAS = [(0, 0), (19, 1), (25, 2), (31, 3), (45, 4), (55, 5)]          # (pulso, etapa)
     def etapa(t):
@@ -140,14 +165,23 @@ def main():
     t_cansa = beat(33); t_mira2 = beat(34.5); t_levanta2 = beat(36); t_escalera = beat(37); t_suelo = beat(47)
     t_fin = beat(55); t_moai = beat(57.5); t_giran = beat(59.5)
 
+    t_sube = beat(36.5); t_arriba = beat(37.3); t_salta = beat(47); t_aterriza = beat(47.6)
     def z_de(t):
-        return lerp(SZ, 1.25, ss(0, 0.3, t - t_fin)) if t >= t_fin else SZ
+        if t >= t_fin: return lerp(SZ, 1.25, ss(0, 0.3, t - t_fin))
+        if t_cansa <= t < t_sube: return lerp(SZ, 1.5, ss(0, 0.35, t - t_cansa))
+        if t_sube <= t < t_arriba: return lerp(1.5, SZ + 1.05, ss(0, 0.12, t - t_sube))
+        if t_arriba <= t < t_escalera + 0.3 * P: return lerp(SZ + 1.05, SZ, ss(t_arriba, t_escalera + 0.3 * P, t))
+        if t_salta <= t < beat(48): return lerp(SZ, 1.4, ss(t_salta, t_aterriza, t))
+        return SZ
+
+    def x_talla(t, alto):
+        e = etapa(t); return (SUP_ALTO if alto else SUP_SUELO)[e] - ALCANCE + 0.02
 
     def estado(t):
         """(x, y, yaw, pose, extra) del escultor."""
         bt = (t - B0) / P
         if bt < 9:
-            return SX - 0.35, 0.0, PI / 2 - 0.5, pose_mirar_arriba(t), None
+            return SX - 0.25, 0.0, PI / 2 - 0.5, pose_mirar_arriba(t), None
         if t_movil <= t < t_levanta1:
             a = t - t_movil
             return SX - 0.4, 0.0, lerp(PI / 2, 0.25, ss(0, 0.3, a)), pose_suelo(t, "movil"), "movil"
@@ -155,10 +189,17 @@ def main():
             k = ss(0, 0.35, t - t_levanta1)
             p = dict(pose_suelo(t), bob=lerp(-0.47, 0, k), hip_l=lerp(1.6, 0, k), hip_r=lerp(1.5, 0, k), knee_l=lerp(1.9, 0, k),
                      knee_r=lerp(1.8, 0, k), head_x=lerp(0.6, -0.1, k), hold="martillo", sh_r=0.85, el_r=0.12)
-            return SX, 0.0, lerp(0.25, PI / 2, k), p, None
-        if t_cansa <= t < t_escalera:
+            return SX + 0.05, 0.0, lerp(0.25, PI / 2, k), p, None
+        if t_cansa <= t < t_escalera + 0.3 * P:
             if t < t_levanta2:
                 return SX - 0.3, 0.0, lerp(PI / 2, 0.4, ss(0, 0.3, t - t_cansa)), pose_suelo(t), "cansado"
+            if t >= t_arriba:                                    # arriba del andamio: se gira hacia la piedra
+                k = ss(t_arriba, t_escalera + 0.3 * P, t)
+                return lerp(ANDAMIO_X, x_talla(t, True), k), ANDAMIO_Y, lerp(PI, PI / 2, k), \
+                    dict(hold="martillo", sh_r=0.9, el_r=0.5, sh_l=0.7, el_l=1.1), "fuerza"
+            if t >= t_sube:                                      # sube por la escalera del andamio, de espaldas
+                u = ss(t_sube, t_arriba, t)
+                return ANDAMIO_X, ANDAMIO_Y * u, PI, dict(pose_trepar(t * 1.3), hold="martillo"), "fuerza"
             k = ss(0, 0.4, t - t_levanta2)
             p = dict(pose_suelo(t), bob=lerp(-0.47, 0, k), hip_l=lerp(1.6, 0, k), hip_r=lerp(1.5, 0, k), knee_l=lerp(1.9, 0, k),
                      knee_r=lerp(1.8, 0, k), head_x=lerp(0.75, -0.2, k), hold="martillo", sh_r=lerp(1.0, 2.6, k), el_r=0.12)
@@ -168,14 +209,31 @@ def main():
             if t < t_moai:
                 return lerp(SX, -1.3, ss(0, 0.3, a)), 0.0, lerp(PI / 2, 0.15, ss(0, 0.3, a)), pose_victoria(a), "cima"
             return -1.3, 0.0, 0.0, pose_moai(t), "moai"
-        y = 1.35 if t_escalera <= t < t_suelo else 0.0
-        x = SX + (0.12 if y > 0 else 0.0)
-        p = pose_mazo(t, HITS, WL)
-        return x, y, PI / 2, p, "talla"
+        if t_salta <= t < beat(48):                              # salta del andamio y aterriza delante
+            u = ss(t_salta, t_aterriza, t); a_ = min(1.0, (t - t_salta) / (t_aterriza - t_salta))
+            y = max(0.0, ANDAMIO_Y * (1 - a_) + 1.6 * a_ * (1 - a_))
+            if t < t_aterriza:
+                p = dict(hold="martillo", sh_r=2.6, el_r=0.3, sh_l=2.4, el_l=0.3, hip_l=0.9, hip_r=0.7, knee_l=1.3, knee_r=1.1)
+            else:
+                k = ss(0, 0.25, t - t_aterriza)
+                p = dict(hold="martillo", sh_r=lerp(1.6, 0.9, k), el_r=0.4, sh_l=lerp(1.4, 0.7, k), el_l=0.8,
+                         hip_l=lerp(1.2, 0.1, k), hip_r=lerp(1.0, 0.1, k), knee_l=lerp(1.9, 0.2, k), knee_r=lerp(1.7, 0.2, k),
+                         bob=lerp(-0.42, 0, k), lean=lerp(0.5, 0, k))
+            return lerp(x_talla(t_salta, True), -2.0, u), y, PI / 2, p, None
+        alto = t_escalera <= t < t_salta
+        return x_talla(t, alto), ANDAMIO_Y if alto else 0.0, PI / 2, pose_tallar(t, HITS, WL, imp=1.42), "talla"
 
+    estado = mezclar_poses(estado, [beat(9), t_movil, t_levanta1, beat(D), t_cansa, t_levanta2, t_sube, t_arriba,
+                                    t_escalera + 0.3 * P, t_salta, t_fin, t_moai] + T_ET, 0.2)
+
+    _cc = {}
     def contacto(h):
-        x, y = estado(h + 0.01)[:2]
-        return np.array([x + 0.72, y + 1.05, SZ + 0.1])
+        """Punto real de impacto: la cabeza del martillo en el instante del golpe."""
+        if h not in _cc:
+            x, y, yaw, pose = estado(h)[:4]
+            J, hold = stick_points(T(x, y, z_de(h)) @ Ry(yaw), pose)
+            _cc[h] = (hold[3] + hold[4]) / 2 if hold and hold[0] == "martillo" else np.array([x + 0.72, y + 1.05, SZ + 0.1])
+        return _cc[h]
 
     # --- planos al pulso: (pulso, tipo, sujeto, giro)
     SHOTS = [(0, "isla", None, 0), (3, "moais", None, 0), (5, "bloque", None, 0), (7, "cerca", None, -4),
@@ -211,12 +269,13 @@ def main():
             d = lerp(9.0, 5.2, ss(0, 0.16, a)) - 0.4 * ue             # zoom de golpe hacia la cara
             return tgt + np.array([1.5, 0.1, d]), tgt, FOV - 10
         if kind == "bloque":
-            tgt = np.array([-0.6, 1.7, 0.2]); return tgt + np.array([lerp(-4.4, -3.8, ue), 0.7, lerp(5.6, 5.0, ue)]), tgt, FOV
+            tgt = np.array([-1.35, 1.7, 0.2]); return tgt + np.array([lerp(-3.4, -2.9, ue), 0.7, lerp(6.2, 5.6, ue)]), tgt, FOV
         if kind == "detalle":
             h = ultimo_golpe(t) or HITS[0]; c = contacto(h)
-            return c + np.array([1.35 + side * 0.2, 0.4, lerp(2.9, 2.5, ue)]), c + np.array([0.3, -0.05, 0]), FOV
+            m = (c + np.array([x, y + 1.25, SZ])) / 2                       # entre su pecho y el punto de impacto
+            return m + np.array([-0.3 + side * 0.3, 0.2, lerp(4.1, 3.7, ue)]), m, FOV
         if kind == "cerca":
-            tgt = np.array([x, y + 1.0, SZ]); return tgt + np.array([-1.3 + side * 0.5, 0.35, lerp(4.4, 3.8, ue)]), tgt, FOV
+            tgt = np.array([x + 0.55, y + 1.05, SZ]); return tgt + np.array([-1.0 + side * 0.5, 0.35, lerp(5.0, 4.4, ue)]), tgt, FOV
         if kind == "contra":
             tgt = np.array([x + 0.5, y + 1.7, SZ]); eye = tgt + np.array([-1.6, -1.9 - (y > 0) * 0.8, lerp(4.0, 3.4, ue)])
             eye[1] = max(eye[1], 0.3); return eye, tgt, FOV
@@ -225,7 +284,7 @@ def main():
             tgt = np.array([-0.3, 1.9, 0.0]); r = 7.0
             return tgt + np.array([r * math.sin(ang), 0.9, r * math.cos(ang)]), tgt, FOV
         if kind == "revela":
-            ang = lerp(-0.7, 0.15, ss(0, 1, u)); tgt = np.array([-0.2, 2.1, 0.0]); r = lerp(4.6, 6.2, ue)
+            ang = lerp(-0.7, 0.15, ss(0, 1, u)); tgt = np.array([-0.55, 2.0, 0.3]); r = lerp(5.0, 6.6, ue)
             return tgt + np.array([r * math.sin(ang), -1.3, r * math.cos(ang)]), tgt, FOV + 6
         if kind == "dos":
             tgt = np.array([-0.55, 1.95, 0.6]); return tgt + np.array([0.2, 0.25, lerp(7.6, 7.0, ue)]), tgt, FOV
@@ -273,7 +332,7 @@ def main():
                            "-crf", "18" if not args.rapido else "26", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                            "-shortest", "-movflags", "+faststart", args.salida], stdin=subprocess.PIPE)
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
-    FAROL = np.array([-2.5, 0.0, 0.9])
+    FAROL = np.array([-3.35, 0.0, 1.0])
 
     def aura_k(t):
         bt = (t - B0) / P
@@ -331,6 +390,7 @@ def main():
         J, hold = stick_points(T(x, y, z_de(t)) @ Ry(yaw), pose)
         capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
         draw_stick2d(capa, vp, eye, fov, J, hold, color=YO[1], ink=YO[2])
+        capa = ocluir(capa, R, vp, fov, J, hold)
         k = aura_k(t)
         col_a = YO[1] if t < t_fin else tuple(int(lerp(c1, c2, ss(0, 1, t - t_fin))) for c1, c2 in zip(YO[1], (255, 214, 70)))
         aura(img, capa, col_a, k, t, sc)
@@ -376,8 +436,8 @@ def main():
                       tinte=(0.6, 0.56, 0.5))
         for i, (mx, nm) in enumerate(VIEJOS):
             poner_obj(R, dyn, nm, T(mx, AHU_Y, AHU_Z) @ Ry(yaw_viejo(i, t)) @ S(2.3, 2.3, 2.3))
-        if t_escalera - P <= t < t_suelo + P:
-            poner_obj(R, dyn, "escalera_mano", T(-1.32, 0, SZ) @ Rz(-0.28) @ S(1.0, 1.0, 1.0))
+        if beat(36) <= t < beat(48):
+            andamio(R, dyn)
         if beat(24.5) <= t < beat(37.5):
             MO.prop(R, dyn, "wooden_lantern_01", T(*FAROL) @ S(1.4, 1.4, 1.4))
         for p in lascas:

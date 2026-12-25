@@ -286,6 +286,10 @@ void main(){
   float tl = f_misc.x;
   if (tl >= 0.0 && (ln.z > 0.3 || f_misc.w < -0.5)) {   // texemis < 0: textura por UV del modelo en todas las caras
     vec4 t = texture(u_tex, vec3(v_uv.x, 1.0 - v_uv.y, tl));
+    if (f_misc.w < -1.5) {   // texemis <= -2: textura de suelo repetida, teñida y con variación grande (no se nota la repetición)
+      float mv = 0.68 + 0.55 * noise(v_w.xz * 0.06) + 0.2 * noise(v_w.xz * 0.27);
+      t.rgb = t.rgb * (f_col / 0.8) * mv; t.a = 1.0;
+    }
     base = mix(base, t.rgb, t.a);
     if (f_misc.w > 0.5) emis = max(emis, t.a * f_misc.w);
   }
@@ -603,12 +607,24 @@ class Renderer:
             put(q, "u_focus", float(focus)); put(q, "u_dof", float(dof) * self.W / 1080)
             self.post_vao.render()
             data = self.post_fbo.read(components=3)
+            self._zbuf = None; self._zinfo = (self.depth_tex, self.dsize)
         else:
             data = self.resolve.read(components=3)
         for v in vaos: v.release()
         for _, ib, _ in bufs + sbufs: ib.release()
         img = Image.frombytes("RGB", (self.W, self.H), data).transpose(Image.FLIP_TOP_BOTTOM)
         return img, vp
+
+    def profundidad(self):
+        """Profundidad lineal (distancia a lo largo del eje de la cámara) del último render, (alto, ancho) a media
+        resolución, con la fila 0 arriba. Solo existe si el render usó ao o dof. Sirve para tapar los palitos 2D."""
+        if getattr(self, "_zbuf", None) is None:
+            if getattr(self, "_zinfo", None) is None: return None
+            tex, (dw, dh) = self._zinfo
+            d = np.frombuffer(tex.read(), dtype="f4").reshape(dh, dw)[::-1]
+            n, f = 0.08, 400.0
+            self._zbuf = (2 * n * f / (f + n - (d * 2 - 1) * (f - n))).astype("f4")
+        return self._zbuf
 
 def inst(M, col, col2=None, pat="none", pp=(0, 0, 0), tex=-1, emis=0.0, edge=0.0, texemis=0.0,
          half=(0.5, 0.5, 0.5), scl=(1, 1, 1), spec=0.25, shin=40.0, rim=1.0):

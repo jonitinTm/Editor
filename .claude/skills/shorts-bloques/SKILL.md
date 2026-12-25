@@ -243,6 +243,38 @@ python3 scripts/reel_moai.py ejemplos/reel_moai.json salida.mp4 [--rapido] [--fo
 - Final: revelación con destello, él se planta al lado con pose de moái y los moáis viejos giran la cabeza hacia él.
 - Patrón reutilizable para otros objetos: «algo/alguien que juzga en silencio» + progreso visible por etapas.
 
+### Calidad: reglas para que no haya errores de animación
+- **Oclusión de los palitos 2D**: después de `draw_stick2d(capa, ...)` llama siempre a
+  `capa = ocluir(capa, R, vp, fov, J, hold)` (reel_ritmo). Usa la profundidad del render 3D (`R.profundidad()`, necesita
+  `ao>0`) para tapar el palito donde hay rocas, escaleras o bloques delante. Personajes pegados a una pared (escalada):
+  `margen=0.55`.
+- **Sin tirones**: envuelve la función de estado con `mezclar_poses(estado, cortes, 0.2)`; en cada corte de la historia
+  la postura y la posición se funden en vez de saltar. Solo se permite un salto de posición si coincide con un corte de cámara.
+- **Golpes con contacto real**: `pose_mazo` es para golpear cosas en el suelo; para una pared o una escultura usa
+  `pose_tallar(t, hits, wl, imp=1.42)` (golpe horizontal a la altura del pecho). Coloca al personaje a la distancia
+  `superficie - alcance` (mide la superficie en la malla) y saca chispas y lascas de la cabeza real del martillo
+  (`hold[3]`, `hold[4]` de `stick_points` en el instante del golpe), nunca de un punto fijo.
+- **Brazos visibles**: en poses vistas de espaldas o de frente con los brazos arriba, ábrelos en V (`shz_l/shz_r` ≈ 0,4–0,6);
+  si no, quedan detrás de la cabeza y el palito parece manco.
+- **Plano vertical estrecho**: a 3 m de distancia solo caben ±0,6 m de ancho. Encuadra el punto medio entre el personaje y
+  lo que golpea, a 3,7–4,5 m.
+- Nada de subir o bajar flotando: escaleras con `pose_trepar`, andamios y saltos con parábola y aterrizaje.
+
+### Entornos realistas (`scripts/terreno.py`)
+- `suelo(R, out, "leafy_grass", centro, tam, rep=2.6, tinte=(0.62, 0.76, 0.45), ondula=1.2, llano=12, calma=(x, z))`:
+  textura fotográfica CC0 de Poly Haven repetida, con variación a gran escala en el shader (texemis=-2) para que no se
+  note la repetición y colinas suaves lejos de la zona de acción. Texturas útiles en la cabecera del módulo
+  (hierba, arena, tierra, roca, nieve, pared de mina). Se descargan una vez a `~/.cache/shorts-bloques/polyhaven_tex`.
+- Zonas de trabajo con tierra pisada encima (`forest_ground_04`, `n=8`), playa con `coast_sand_01`.
+- `hierba()` (modelos.py) ya dibuja matas realistas (`terreno.mata`): 42 hojas finas y curvadas; pon cientos.
+
+### Tripo (generador de modelos por texto)
+- Conectado por el plugin Tripo3d_MCP. Con el plan actual de la cuenta se pueden **generar** modelos (familia `hd`), pero
+  **no exportarlos** (`model_export` no incluido), así que no se pueden descargar para la skill. Si se mejora el plan:
+  `tripo_text_to_model` (hd, v3.1, face_limit ≈ 30000, texture) → `tripo_export_model` (glb) →
+  `tripo_get_model_export` → descargar a `modelos/tripo/` → `modelos_ext.poner(R, out, ruta, M)`. Hará falta permitir
+  el host de descarga de Tripo en la red del entorno.
+
 ### Modelos 3D (`scripts/modelos.py` y `scripts/modelos_ext.py`)
 
 - **Quaternius «Ultimate Nature Pack» (CC0)**, incluido en `modelos/quaternius/` (OBJ + MTL, colores planos low-poly):
@@ -327,6 +359,7 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   voces de OpenAI con emoción por línea), `el_elegido.json` (aventura de poderes con villano, 68 s),
   `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
   `reel_palitos.json` (el mismo reel con palitos 2D)
+- `scripts/terreno.py` — suelos con texturas reales y hierba realista
 - `scripts/reel_moai.py` — reel del moái (tallado por etapas, mirada de moái, días)
 - `scripts/reel_escalada.py` — reel de cinco escaladores (varios personajes, mosaico, altímetro)
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)

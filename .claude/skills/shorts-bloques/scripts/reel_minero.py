@@ -21,7 +21,8 @@ from estudio import mesh_inst, mesh_lathe, mesh_rock, mesh_cipres, roca
 import modelos as MO
 from modelos import pino, arbol, hierba, arbusto
 from render_short import Overlay
-from reel_ritmo import (ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, sfx_piedra,
+from terreno import suelo
+from reel_ritmo import (ocluir, ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, sfx_piedra,
                         pose_mazo, burst, _font)
 import audio as A
 
@@ -64,7 +65,7 @@ def gema():
 def build_fijo(R, rng):
     out = defaultdict(list)
     # fondo: prado, colinas, árboles
-    cube(R, out, T(0, -0.06, -31), (140, 0.12, 59), "#6b9440", edge=0)
+    suelo(R, out, "leafy_grass", centro=(0, 0, -31), tam=(140, 59), rep=2.6, tinte=(0.62, 0.76, 0.45), n=96)
     for k in range(9):
         x = -40 + k * 10 + rng.uniform(-3, 3); z = -rng.uniform(28, 45); s_ = rng.uniform(7, 13)
         mesh_inst(R, out, ("colina", k % 3), lambda k=k: mesh_rock(300 + k % 3, 2, 0.12), T(x, -s_ * 0.35, z) @ S(s_, s_ * 0.6, s_),
@@ -613,6 +614,7 @@ def main():
             heads[nm] = J["cabeza"]
             capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
             draw_stick2d(capa, vp, eye, fov, J, hold, color=cf, ink=ci)
+            capa = ocluir(capa, R, vp, fov, J, hold)
             aura(img, capa, cola, ka, t, sc)
             chispas_aura(img, vp, x, y, cola, ka, t, 11 if nm == "A" else 22)
             # fantasmas (afterimages) del impaciente mientras va a tope

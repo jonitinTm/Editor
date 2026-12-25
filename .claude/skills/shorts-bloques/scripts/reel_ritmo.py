@@ -381,6 +381,32 @@ def pose_mazo(t, hits, wl, rest=0.85):
              head_x=-lean * 0.4)
     return p
 
+def pose_tallar(t, hits, wl, rest=0.9, imp=1.5):
+    """Golpe de martillo contra una pared vertical (tallar, picar un muro): carga por encima del hombro y golpe casi
+    horizontal a la altura del pecho. imp: ángulo del hombro en el impacto (1.57 = brazo horizontal)."""
+    p = {"hold": "martillo"}
+    tn = next((h for h in hits if h >= t), None)
+    tp = next((h for h in reversed(hits) if h < t), None)
+    sh = rest; el = 0.5; lean = 0.0; twist = 0.0; knee = 0.15
+    if tn is not None and t >= tn - wl[tn]:
+        u = 1 - (tn - t) / wl[tn]
+        if u < 0.7:                                              # carga: el martillo sube por detrás de la cabeza
+            k = 1 - (1 - u / 0.7) ** 2.2
+            base = imp if (tp is not None and t - tp < 0.3) else rest
+            sh = lerp(base, 3.0, k); el = lerp(0.5, 1.2, k); lean = lerp(0.0, -0.12, k); twist = -0.3 * k
+        else:                                                    # golpe: rápido, el codo se estira
+            v = ((u - 0.7) / 0.3) ** 2
+            sh = lerp(3.0, imp, v); el = lerp(1.2, 0.08, v); lean = lerp(-0.12, 0.14, v); twist = lerp(-0.3, 0.22, v)
+            knee = lerp(0.15, 0.32, v)
+    elif tp is not None and t - tp < 0.5:                        # rebote y vuelta al reposo
+        a = t - tp; k = ss(0.06, 0.5, a)
+        sh = lerp(imp, rest, k) + 0.12 * math.sin(min(1.0, a / 0.14) * PI); el = lerp(0.08, 0.5, k)
+        lean = lerp(0.14, 0.0, k); twist = lerp(0.22, 0.0, k); knee = lerp(0.32, 0.15, k)
+    p.update(sh_r=sh, el_r=el, shz_r=0.05, sh_l=0.75 + 0.4 * lean, el_l=1.2, shz_l=0.15, lean=lean,
+             hip_l=knee * 0.9 + 0.1, hip_r=knee * 0.3, knee_l=knee * 1.3, knee_r=knee * 0.6 + 0.15, twist=twist,
+             head_x=-lean * 0.3 + 0.05)
+    return p
+
 def pose_salto(t0, t1, t):
     """Salto/carrera corta entre bloques."""
     u = (t - t0) / (t1 - t0)
@@ -777,6 +803,57 @@ def draw_stick2d(img, vp, eye, fov, J, hold, trail=None, color=(245, 245, 242), 
     if near_r: tool(True); tool(False)
     lay = lay.resize((x1 - x0, y1 - y0), Image.LANCZOS)
     img.alpha_composite(lay, (x0, y0))
+
+def ocluir(capa, R, vp, fov, J, hold=None, margen=0.22):
+    """Tapa el palito 2D (ya dibujado en «capa», del tamaño del fotograma) allí donde la escena 3D está más cerca de la
+    cámara: rocas, escaleras o el bloque delante de él. Usa la profundidad del último render (R.profundidad())."""
+    zb = R.profundidad() if R is not None else None
+    if zb is None: return capa
+    W, H = capa.size; dh, dw = zb.shape
+    P2 = {k: _pr(vp, v, dw, dh) for k, v in J.items()}
+    if any(v is None for v in P2.values()): return capa
+    segs_ = []
+    for s_ in ("l", "r"):
+        segs_ += [("cadera_" + s_, "rodilla_" + s_), ("rodilla_" + s_, "pie_" + s_), ("pie_" + s_, "punta_" + s_),
+                  ("hombro_" + s_, "codo_" + s_), ("codo_" + s_, "mano_" + s_)]
+    segs_ += [("pelvis", "cuello"), ("cadera_l", "cadera_r"), ("hombro_l", "hombro_r"), ("cuello", "cabeza")]
+    foc = dh / 2 / math.tan(math.radians(fov) / 2)
+    items = [(P2[a_], P2[b_], 0.13) for a_, b_ in segs_]
+    if hold:
+        hp = [_pr(vp, p, dw, dh) for p in hold[1:]]
+        if all(hp): items += [(hp[i], hp[i + 1], 0.16) for i in range(len(hp) - 1)]
+    zi = Image.new("F", (dw, dh), 0.0); d = ImageDraw.Draw(zi)
+    for A_, B_, r in sorted(items, key=lambda it: -(it[0][2] + it[1][2])):       # de lejos a cerca
+        z = (A_[2] + B_[2]) / 2; w = max(2, int(r * 2.6 * foc / max(z, 0.1)))
+        d.line([A_[:2], B_[:2]], fill=float(z), width=w)
+        for v in (A_, B_): d.ellipse([v[0] - w / 2, v[1] - w / 2, v[0] + w / 2, v[1] + w / 2], fill=float(z))
+    c = P2["cabeza"]; rr = 0.25 * 1.5 * foc / c[2]
+    d.ellipse([c[0] - rr, c[1] - rr, c[0] + rr, c[1] + rr], fill=float(c[2]))
+    zs = np.asarray(zi)
+    tap = (zs > 0) & (zb < zs - margen)
+    if not tap.any(): return capa
+    m = Image.fromarray((tap * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR).filter(ImageFilter.GaussianBlur(1.2))
+    a = np.asarray(capa).copy()
+    a[..., 3] = (a[..., 3].astype(np.float32) * (1 - np.asarray(m, np.float32) / 255)).astype(np.uint8)
+    return Image.fromarray(a, "RGBA")
+
+def mezclar_poses(estado, cortes, dur=0.22):
+    """Envuelve una función estado(t) -> (x, y, yaw, pose, extra) para que en cada corte de la historia la postura
+    y la posición se fundan durante «dur» segundos en vez de saltar de golpe (adiós a los tirones)."""
+    cortes = sorted(cortes)
+    def f(t):
+        cur = estado(t)
+        c = next((c for c in reversed(cortes) if c <= t < c + dur), None)
+        if c is None: return cur
+        prev = estado(c - 1e-3); k = ss(0, dur, t - c)
+        x = lerp(prev[0], cur[0], k); y = lerp(prev[1], cur[1], k)
+        dy = (cur[2] - prev[2] + math.pi) % (2 * math.pi) - math.pi
+        pose = dict(cur[3])
+        for key in set(prev[3]) | set(cur[3]):
+            a_, b_ = prev[3].get(key, 0.0), cur[3].get(key, 0.0)
+            if isinstance(a_, (int, float)) and isinstance(b_, (int, float)): pose[key] = lerp(a_, b_, k)
+        return (x, y, prev[2] + dy * k, pose) + tuple(cur[4:])
+    return f
 
 # ------------------------------------------------------------------ luz y partículas en 2D
 _SPR = {}

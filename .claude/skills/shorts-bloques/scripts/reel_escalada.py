@@ -25,7 +25,8 @@ from estudio import mesh_inst, mesh_rock, mesh_cipres, mesh_lathe, roca
 import modelos as MO
 from modelos import pino, arbol, hierba, arbusto
 from render_short import Overlay
-from reel_ritmo import ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, burst
+from terreno import suelo
+from reel_ritmo import ocluir, ss, lerp, stick_points, draw_stick2d, _pr, _add_glow, fx_2d, _text_img, burst
 from reel_minero import (caja, tag_img, con_alfa, aura, chispas_aura, nubes, gotas, onda, glitch, transicion,
                          build_audio, volar)
 
@@ -45,7 +46,8 @@ ROCA = dict(pat="piedra", col2="#4e463f", pp=(0.32, 0, 0), spec=0.15)
 def build_fijo(R, rng):
     out = defaultdict(list)
     # suelo, montañas con nieve, nubes, bosque
-    cube(R, out, T(0, -0.06, -10), (160, 0.12, 100), "#6b9440", edge=0)
+    suelo(R, out, "leafy_grass", centro=(0, 0, -10), tam=(160, 100), rep=2.6, tinte=(0.62, 0.76, 0.45), ondula=1.2,
+          llano=14.0, calma=(0, 0), n=120)
     for k in range(8):
         x = -70 + k * 20 + rng.uniform(-5, 5); z = -rng.uniform(55, 80); s_ = rng.uniform(22, 34); hy = s_ * rng.uniform(0.8, 1.2)
         mesh_inst(R, out, ("monte", k % 3), lambda k=k: MO.montana(k % 3), T(x, -1, z) @ Ry(k) @ S(s_, hy, s_), "#6c7aa0",
@@ -117,7 +119,8 @@ def build_fijo(R, rng):
 def pose_escalar(par, k, lean=0.12):
     s_ = (1 if par % 2 else -1) * math.cos(k * PI)
     return dict(sh_r=2.75 + 0.35 * s_, sh_l=2.75 - 0.35 * s_, el_r=0.45 - 0.25 * s_, el_l=0.45 + 0.25 * s_,
-                hip_l=0.85 + 0.5 * s_, knee_l=1.25 + 0.4 * s_, hip_r=0.85 - 0.5 * s_, knee_r=1.25 - 0.4 * s_, lean=lean)
+                hip_l=0.85 + 0.5 * s_, knee_l=1.25 + 0.4 * s_, hip_r=0.85 - 0.5 * s_, knee_r=1.25 - 0.4 * s_, lean=lean,
+                shz_l=0.55 + 0.1 * s_, shz_r=0.55 - 0.1 * s_, hipz_l=0.38, hipz_r=0.38)   # brazos en V y piernas abiertas
 
 def pose_mirar_arriba(t, ph=0.0):
     return dict(head_x=-0.45 + 0.05 * math.sin(t * 2 + ph), sh_l=0.15, sh_r=0.15, shz_l=0.15, shz_r=0.15,
@@ -125,7 +128,7 @@ def pose_mirar_arriba(t, ph=0.0):
 
 def pose_colgado(t, ph=0.0):
     sw = math.sin(t * 3 + ph)
-    return dict(sh_r=2.95, el_r=0.1, sh_l=0.35 + 0.2 * sw, shz_l=0.3, el_l=0.3, hip_l=0.3 + 0.2 * sw, hip_r=0.1 - 0.2 * sw,
+    return dict(sh_r=2.95, el_r=0.1, shz_r=0.42, sh_l=0.35 + 0.2 * sw, shz_l=0.55, el_l=0.3, hip_l=0.3 + 0.2 * sw, hip_r=0.1 - 0.2 * sw,
                 knee_l=0.4, knee_r=0.3, sway=0.08 * sw, head_x=0.35)
 
 def pose_sentado_borde(t, brazos="rodillas"):
@@ -414,6 +417,7 @@ def main():
             heads[nm] = J["cabeza"]
             capa = Image.new("RGBA", img.size, (0, 0, 0, 0))
             draw_stick2d(capa, vp, eye, fov, J, hold, color=cf, ink=ci)
+            capa = ocluir(capa, R, vp, fov, J, hold, margen=0.55)   # van pegados a la pared
             k = aura_k(nm, t)
             col_a = ca if not (nm == "B" and t >= t_cima) else tuple(int(lerp(c1, c2, ss(0, 1, t - t_cima)))
                                                                      for c1, c2 in zip(ca, (255, 214, 70)))
