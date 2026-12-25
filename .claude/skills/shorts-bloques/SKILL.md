@@ -230,7 +230,35 @@ tipo: menos texto, más imagen; la ironía tiene que verse (el espectador sabe a
 - Zona segura: rótulos al 10 % de alto, frases al 70 % (nada en el 20 % de abajo ni pegado a la derecha).
 - Sin efectos de sonido por defecto: la gracia es la canción (`"efectos_sonido": true` para activarlos).
 
-### Reel con humor y objeto protagonista: «el moái» (`scripts/reel_moai.py`)
+### ESTILO RECOMENDADO: reel cinemático en interior, «la forja» (`scripts/reel_forja.py`)
+```bash
+python3 scripts/reel_forja.py ejemplos/reel_forja.json salida.mp4 [--rapido] [--fotos carpeta] [--desde s --hasta s]
+```
+Es el estilo que pidió el usuario (sus vídeos de referencia): **escenario interior de noche visto de lado, como un
+teatro**, luz de luna por la ventana, antorchas y fuego que iluminan de verdad, objetos escaneados reales, palitos 2D de
+colores con contorno oscuro, **rótulo arriba a la izquierda con contador** y, a ratos, **pantalla partida** (arriba uno,
+abajo otro) para comparar actitudes. Historia original: dos herreros; «MAÑANA EMPIEZO» hace planes y tira papeles,
+«HOY» golpea el yunque al pulso; pasan las noches (la luna cruza la ventana, contador NOCHE n), la repisa se llena de
+espadas; al final el que esperaba se levanta y su rótulo cambia a «HOY EMPIEZO».
+- No copiar los vídeos de referencia plano a plano: mismo estilo y calidad, historia propia.
+- Al usuario **no le gustan los moáis ni las islas**: no los uses salvo que los pida.
+
+### Modo cine y escenarios (`scripts/cielo.py`, `scripts/escenarios.py`)
+- `Renderer(W, H, samples=4, shadow_size=2048, tex_size=1024, max_layers=96)` y `R.set_hdri(cielo)` activan el modo
+  cine: luz lineal, ambiente SH9 del cielo, sol con sombras, especular Fresnel, niebla, tonemap ACES.
+  `env["luces"] = [((x, y, z), (r, g, b), radio), ...]` añade hasta 16 luces puntuales (velas, antorchas, fuego, destellos).
+- `cielo.cargar_cielo(id_polyhaven)` para exteriores con HDRI; `cielo.cielo_sintetico(...)` para interiores y noche.
+- `escenarios.Escenario`: `fijo` (mallas), `llamas` (luces que parpadean), `fuegos` (llamas 2D animadas), `haces`
+  (rayos de luz), `polvo`; `esc.env(t)` da el entorno con las luces y `esc.post(img, vp, t, fov)` añade halos, rayos,
+  llamas, motas, bloom y viñeta.
+- Escenarios listos: `taller_noche(R)` (taller de escultor) y `forja_noche(R)` (dos zonas: A en x≈-3,2 con ventana,
+  mesa y vela; B en x≈3,2 con hogar, yunque, cubo y repisa). Extras dinámicos: `luna(R, dyn, esc, u)`,
+  `espada_colgada(R, dyn, k)`.
+- Materiales: `mat(R, textura_polyhaven, metros_por_tesela, tinte)` (triplanar); evita texturas muy oscuras
+  (`stone_block_wall` se ve negra). `ph(R, out, id, x, y, z, yaw, escala)` coloca un modelo de Poly Haven apoyado.
+- Pantalla partida: renderiza con `fov` doble (tan) y recorta la franja central de cada vista.
+
+### Reel con humor y objeto protagonista: «el moái» (antiguo; al usuario no le gustó) (`scripts/reel_moai.py`)
 
 ```
 python3 scripts/reel_moai.py ejemplos/reel_moai.json salida.mp4 [--rapido] [--fotos carpeta] [--desde s --hasta s]
@@ -360,7 +388,9 @@ la transición en barrido y la cara/proporciones del estilo palito (skill stick-
   `reel_empieza_otra_vez.json` (reel al ritmo: el que actúa vs. el perfeccionista, 34 s),
   `reel_palitos.json` (el mismo reel con palitos 2D)
 - `scripts/terreno.py` — suelos con texturas reales y hierba realista
-- `scripts/reel_moai.py` — reel del moái (tallado por etapas, mirada de moái, días)
+- `scripts/reel_forja.py` — reel cinemático «la forja» (estilo recomendado)
+- `scripts/escenarios.py`, `scripts/cielo.py` — escenarios interiores y modo cine
+- `scripts/reel_moai.py` — reel del moái (antiguo)
 - `scripts/reel_escalada.py` — reel de cinco escaladores (varios personajes, mosaico, altímetro)
 - `scripts/reel_minero.py` — reel visual de los dos mineros (corte de la tierra, textura `tierra`)
 - `scripts/modelos.py`, `scripts/modelos_ext.py` — modelos 3D (procedurales, Quaternius y Poly Haven)
