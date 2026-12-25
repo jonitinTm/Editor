@@ -374,6 +374,9 @@ def nave_noche(R, seed=9, ancho=16.0):
     P_("old_military_crate", 5.8, -1.7, 0.1, 0.9); P_("old_military_crate", 5.8, -1.75, -0.05, 0.85, y=0.27)
     P_("power_box_01", 2.6, ZW + 0.25, 0, 1.0, y=1.4)
     P_("industrial_storage_cart", 6.9, -1.4, -0.4, 0.9)
+    P_("wooden_crate_02", -3.0, -1.9, math.pi / 2 + 0.1, 1.0); P_("cardboard_box_01", -3.1, -1.95, 0.2, 1.0, y=0.53)
+    P_("cardboard_box_01", -2.55, -1.6, -0.4, 0.9); P_("metal_trash_can", 0.9, ZW + 0.4, 0, 0.8)
+    P_("wooden_crate_01", 4.9, -1.9, 0.3, 1.1)
     for k in range(18):                                                  # cascotes y basura por el suelo
         x = rng.uniform(-7.5, 7.5); z = rng.uniform(-2.2, -0.9)
         P_(("rock_07", "stone_01")[k % 2], x, z, rng.uniform(0, 6.28), rng.uniform(0.8, 1.6))
@@ -456,9 +459,11 @@ def estudio_noche(R, seed=12):
     P_("vintage_oil_lamp", 1.0, ZW + 0.35, 0, 0.6, y=1.06)
     esc.llamas.append((np.array([1.0, 1.4, ZW + 0.45]), (1.0, 0.6, 0.3), 1.6, 4.0))
     # cuadros en la pared y lámpara de techo apagada
-    for (x, y, w, h, c) in ((-3.3, 3.0, 0.7, 0.9, (0.55, 0.35, 0.25)), (2.6, 2.9, 1.0, 0.7, (0.25, 0.35, 0.45))):
-        caja(R, out, (x, y, ZW + 0.03), (w, h, 0.04), madera)
-        caja(R, out, (x, y, ZW + 0.055), (w - 0.1, h - 0.1, 0.02), ({"edge": 0, "spec": 0.3}, c))
+    marco = ({"edge": 0, "spec": 0.5, "shin": 40.0}, (0.55, 0.4, 0.18))
+    for (x, y, w, h, sd) in ((-3.3, 3.0, 0.75, 0.95, 1), (2.6, 2.9, 1.1, 0.75, 2)):
+        lam = R.layer(("cuadro", sd), lambda sd=sd: _cuadro_img(sd))
+        caja(R, out, (x, y, ZW + 0.03), (w, h, 0.05), marco)
+        caja(R, out, (x, y, ZW + 0.058), (w - 0.12, h - 0.12, 0.01), (dict(tex=lam, texemis=-1.0, edge=0, spec=0.1), (1.0, 1.0, 1.0)))
     esc.polvo = (-3.0, 3.0, 0.4, 3.8, -0.5)
     return esc
 
@@ -481,14 +486,14 @@ def _skyline_img(seed=8, w=1024, h=512):
             d.rectangle([x, top, x + bw, h], fill=(osc, osc + 3, osc + 12))
             if rng.random() < 0.25: d.rectangle([x + bw / 2 - 1, top - 18, x + bw / 2 + 1, top], fill=(osc, osc, osc + 8)); \
                 d.ellipse([x + bw / 2 - 2, top - 21, x + bw / 2 + 2, top - 17], fill=(255, 60, 50))
-            for wy in np.arange(top + 5, h, 7 if capa == 0 else 9):
-                for wx in np.arange(x + 3, x + bw - 3, 6 if capa == 0 else 8):
+            for wy in np.arange(top + 4, h, 3 if capa == 0 else 4):
+                for wx in np.arange(x + 2, x + bw - 2, 3 if capa == 0 else 4):
                     if rng.random() < p:
                         c = rng.choice([(255, 210, 130), (255, 235, 190), (170, 200, 255)])
-                        d.rectangle([wx, wy, wx + (2 if capa == 0 else 3), wy + (3 if capa == 0 else 4)],
+                        d.rectangle([wx, wy, wx + (0 if capa == 0 else 1), wy + 1],
                                     fill=tuple(int(v * (0.55 if capa == 0 else 1.0)) for v in c))
             x += bw + rng.uniform(0, 6)
-    return img.filter(ImageFilter.GaussianBlur(0.8))
+    return img.filter(ImageFilter.GaussianBlur(0.35))
 
 def azotea_noche(R, seed=21):
     """Azotea de noche con la ciudad detrás, vista lateral: suelo de hormigón, murete, barandilla, depósito de agua,
@@ -542,8 +547,8 @@ def azotea_noche(R, seed=21):
             caja(R, out, ((x + x2) / 2, (y + y2) / 2, -2.2), (L, 0.012, 0.012), ({"edge": 0}, (0.05, 0.05, 0.05)))
     # foco de obra a la derecha
     try:
-        ph(R, out, "portable_searchlight", 3.3, 0, -1.4, -0.6, 1.0)
-        esc.llamas.append((np.array([3.3, 0.9, -1.1]), (0.9, 0.95, 1.0), 4.0, 6.0))
+        ph(R, out, "portable_searchlight", 3.3, 0.0, -1.5, -0.6, 2.0)
+        esc.llamas.append((np.array([3.15, 0.35, -1.15]), (0.9, 0.95, 1.0), 4.0, 6.0))
     except Exception as e: print("atrezo foco", e)
     for k in range(10):
         x = rng.uniform(-8, 8); z = rng.uniform(-2.3, -1.0)
@@ -553,3 +558,20 @@ def azotea_noche(R, seed=21):
     return esc
 
 def lerp_(a, b, k): return a + (b - a) * k
+
+
+def _cuadro_img(seed=1, n=256):
+    """Cuadro al óleo sencillo: atardecer con montañas y un lago (para colgar en paredes)."""
+    rng = random.Random(seed)
+    img = Image.new("RGB", (n, n)); d = ImageDraw.Draw(img)
+    c0, c1 = [((255, 170, 90), (90, 60, 120)), ((120, 170, 220), (240, 200, 150))][seed % 2]
+    for y in range(n):
+        k = y / (n * 0.6); k = min(1, k)
+        d.line([(0, y), (n, y)], fill=tuple(int(c1[i] + (c0[i] - c1[i]) * k) for i in range(3)))
+    d.ellipse([n * 0.6, n * 0.35, n * 0.75, n * 0.5], fill=(255, 235, 180))
+    for capa, (yb, col) in enumerate(((0.55, (80, 70, 100)), (0.62, (45, 50, 60)))):
+        pts = [(0, n)]
+        for x in range(0, n + 16, 16): pts.append((x, n * yb - rng.uniform(0, n * 0.18)))
+        pts.append((n, n)); d.polygon(pts, fill=col)
+    d.rectangle([0, n * 0.72, n, n], fill=(60, 80, 110))
+    return img.filter(ImageFilter.GaussianBlur(1.2))
