@@ -1,0 +1,554 @@
+{
+ "titulo": "El gorro de la abuela",
+ "musica": "misterio",
+ "volumen_musica": 0.22,
+ "narrador": {
+  "voz": "openai:verse",
+  "instrucciones": "Habla en español de España, con acento castellano natural. Eres Nico, un niño de 11 años, expresivo y algo tímido; actúa cada emoción como en una película de animación.",
+  "velocidad": 1.1,
+  "respaldo": "em_alex:0.5+em_santa:0.5"
+ },
+ "transicion": "barrido",
+ "personajes": {
+  "nico": {
+   "nombre": "Nico",
+   "piel": "clara",
+   "pelo": "despeinado",
+   "color_pelo": "#5a3a22",
+   "camisa": "sudadera",
+   "color_camisa": "#e9e2c8",
+   "pantalon": "#2c3e70",
+   "zapatos": "#f2f2f2",
+   "sombrero": "dino",
+   "color_sombrero": "#f08a24",
+   "voz": {
+    "voz": "openai:verse",
+    "instrucciones": "Habla en español de España, con acento castellano natural. Eres Nico, un niño de 11 años, expresivo y algo tímido; actúa cada emoción como en una película de animación.",
+    "velocidad": 1.1,
+    "respaldo": "em_alex:0.5+em_santa:0.5"
+   }
+  },
+  "nico_sin": {
+   "nombre": "Nico ",
+   "piel": "clara",
+   "pelo": "despeinado",
+   "color_pelo": "#5a3a22",
+   "camisa": "sudadera",
+   "color_camisa": "#e9e2c8",
+   "pantalon": "#2c3e70",
+   "zapatos": "#f2f2f2",
+   "voz": {
+    "voz": "openai:verse",
+    "instrucciones": "Habla en español de España, con acento castellano natural. Eres Nico, un niño de 11 años, expresivo y algo tímido; actúa cada emoción como en una película de animación.",
+    "velocidad": 1.1,
+    "respaldo": "em_alex:0.5+em_santa:0.5"
+   }
+  },
+  "abuela": {
+   "nombre": "Abuela",
+   "piel": "clara",
+   "pelo": "moño",
+   "color_pelo": "#d9d6d0",
+   "camisa": "vestido",
+   "color_camisa": "#7a4a8a",
+   "pantalon": "#5a3a6a",
+   "zapatos": "#3a2a22",
+   "accesorios": [
+    "lentes"
+   ],
+   "escala": 0.95,
+   "voz": {
+    "voz": "openai:sage",
+    "instrucciones": "Habla en español de España, con acento castellano natural. Eres una abuela dulce pero misteriosa; habla bajito, casi susurrando, con pausas inquietantes.",
+    "velocidad": 1.0,
+    "respaldo": "ef_dora"
+   }
+  },
+  "bruno": {
+   "nombre": "Bruno",
+   "piel": "media",
+   "pelo": "punta",
+   "color_pelo": "#2b1a12",
+   "camisa": "deporte",
+   "color_camisa": "#d63a3a",
+   "color2": "#ffffff",
+   "pantalon": "#1f1f24",
+   "zapatos": "#111111",
+   "voz": {
+    "voz": "openai:ash",
+    "instrucciones": "Habla en español de España, con acento castellano natural. Eres Bruno, un niño chulito y burlón de 12 años; ríete con desprecio.",
+    "velocidad": 1.12,
+    "respaldo": "em_alex"
+   }
+  },
+  "sombra": {
+   "nombre": "La Sombra",
+   "piel": "#2a2440",
+   "pelo": "calvo",
+   "camisa": "traje",
+   "color_camisa": "#15121f",
+   "color2": "#3a1a4a",
+   "pantalon": "#15121f",
+   "zapatos": "#0b0b10",
+   "escala": 1.85,
+   "voz": {
+    "voz": "openai:onyx",
+    "instrucciones": "Habla en español de España, con acento castellano natural. Eres una criatura enorme de la noche: voz muy grave, lenta, respirando hondo entre palabras.",
+    "velocidad": 0.92,
+    "tono": 0.82,
+    "respaldo": "em_santa"
+   }
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "habitacion",
+   "hora": "noche",
+   "actores": {
+    "nico": {
+     "pos": [
+      0,
+      0.6
+     ],
+     "mira": 15,
+     "accion": "quieto",
+     "cara": "normal"
+    },
+    "abuela": {
+     "pos": [
+      1.7,
+      0.9
+     ],
+     "mira": -55,
+     "accion": "quieto",
+     "cara": "feliz"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Mi abuela me tejió este gorro con **una sola regla.**",
+     "camara": {
+      "plano": "cara",
+      "de": "nico",
+      "angulo": 15
+     },
+     "cara": {
+      "nico": "orgulloso"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "abuela",
+     "texto": "Nunca, nunca te lo quites... [sospecha] cuando sea de ##noche.##",
+     "camara": {
+      "plano": "medio",
+      "de": "abuela",
+      "angulo": 40,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "abuela": {
+       "accion": "señalar",
+       "mira": "nico"
+      }
+     },
+     "cara": {
+      "abuela": "pensativo"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "nico",
+     "texto": "¿Y por qué no?",
+     "camara": {
+      "plano": "cara",
+      "de": "nico",
+      "angulo": 20
+     },
+     "cara": {
+      "nico": "confundido"
+     },
+     "icono": {
+      "nico": "?"
+     }
+    },
+    {
+     "quien": "abuela",
+     "texto": "[travieso] Porque así... ellos no te ven.",
+     "camara": {
+      "plano": "cara",
+      "de": "abuela",
+      "angulo": -20,
+      "mov": "acercar"
+     },
+     "cara": {
+      "abuela": "sospecha"
+     },
+     "fx": "zoom"
+    }
+   ]
+  },
+  {
+   "lugar": "escuela",
+   "hora": "dia",
+   "actores": {
+    "nico": {
+     "pos": [
+      -0.8,
+      1.0
+     ],
+     "mira": 25,
+     "accion": "quieto",
+     "cara": "nervioso"
+    },
+    "bruno": {
+     "pos": [
+      1.2,
+      1.3
+     ],
+     "mira": -45,
+     "accion": "quieto",
+     "cara": "carcajada"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "En el colegio... [nico:verguenza] todos se reían de mí.",
+     "camara": {
+      "plano": "dos",
+      "de": "bruno",
+      "a": "nico"
+     },
+     "hacer": {
+      "bruno": {
+       "accion": "reir"
+      }
+     },
+     "cara": {
+      "bruno": "carcajada"
+     }
+    },
+    {
+     "quien": "bruno",
+     "texto": "¡Eh, bebé dinosaurio! ¿Vas a llorar a tu **abuelita?**",
+     "camara": {
+      "plano": "cara",
+      "de": "bruno",
+      "angulo": -15
+     },
+     "hacer": {
+      "bruno": {
+       "accion": "señalar",
+       "mira": "nico"
+      }
+     },
+     "cara": {
+      "bruno": "travieso",
+      "nico": "llanto"
+     }
+    },
+    {
+     "quien": "nico",
+     "texto": "[llanto] No es un disfraz... es un ++regalo.++",
+     "camara": {
+      "plano": "cara",
+      "de": "nico",
+      "angulo": 15
+     },
+     "hacer": {
+      "nico": {
+       "accion": "encogerse"
+      }
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "Esa noche, harto de todo... [nico:decidido] me lo quité.",
+     "camara": {
+      "plano": "medio",
+      "de": "nico",
+      "angulo": 10,
+      "mov": "acercar"
+     },
+     "cara": {
+      "nico": "furia"
+     },
+     "sfx": "whoosh"
+    }
+   ]
+  },
+  {
+   "lugar": "habitacion",
+   "hora": "noche",
+   "actores": {
+    "nico_sin": {
+     "pos": [
+      -0.5,
+      0.2
+     ],
+     "mira": 20,
+     "accion": "quieto",
+     "cara": "aburrido"
+    },
+    "sombra": {
+     "pos": [
+      5.6,
+      1.5
+     ],
+     "mira": -90,
+     "accion": "quieto",
+     "cara": "monstruo"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "quien": "nadie",
+     "texto": "",
+     "camara": {
+      "plano": "medio",
+      "de": "nico_sin",
+      "angulo": -15
+     },
+     "duracion": 1.1,
+     "sfx": "grillos",
+     "cara": {
+      "nico_sin": "aburrido"
+     }
+    },
+    {
+     "quien": "narrador",
+     "texto": "Y entonces... [nico_sin:terror] la puerta se abrió sola.",
+     "camara": {
+      "plano": "hombro",
+      "de": "nico_sin",
+      "a": "sombra"
+     },
+     "hacer": {
+      "nico_sin": {
+       "accion": "asustado",
+       "mira": "sombra"
+      }
+     },
+     "fx": "temblor",
+     "sfx": "golpe",
+     "particulas": {
+      "tipo": "humo",
+      "en": "sombra"
+     }
+    },
+    {
+     "quien": "sombra",
+     "texto": "Huelo... a ##niño humano.##",
+     "camara": {
+      "plano": "contrapicado",
+      "de": "sombra",
+      "angulo": 10,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "sombra": {
+       "accion": "caminar",
+       "a": [
+        3.4,
+        1.0
+       ],
+       "despues": "quieto",
+       "mira": "nico_sin"
+      }
+     },
+     "sfx": "latido"
+    },
+    {
+     "quien": "nico_sin",
+     "texto": "¡No, no, no, no!",
+     "camara": {
+      "plano": "cara",
+      "de": "nico_sin",
+      "angulo": -10
+     },
+     "hacer": {
+      "nico_sin": {
+       "accion": "panico"
+      }
+     },
+     "cara": {
+      "nico_sin": "terror"
+     },
+     "fx": [
+      "zoom",
+      "rojo"
+     ],
+     "sfx": "boom"
+    }
+   ]
+  },
+  {
+   "lugar": "habitacion",
+   "hora": "noche",
+   "actores": {
+    "nico": {
+     "pos": [
+      -0.5,
+      0.2
+     ],
+     "mira": 60,
+     "accion": "temblar",
+     "cara": "nervioso"
+    },
+    "sombra": {
+     "pos": [
+      3.4,
+      1.0
+     ],
+     "mira": -90,
+     "accion": "quieto",
+     "cara": "monstruo"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "quien": "narrador",
+     "texto": "Me puse el gorro... en **un segundo.**",
+     "camara": {
+      "plano": "cara",
+      "de": "nico",
+      "angulo": 10
+     },
+     "cara": {
+      "nico": "decidido"
+     },
+     "sfx": "whoosh",
+     "fx": "flash"
+    },
+    {
+     "quien": "sombra",
+     "texto": "Ah... Solo es un pequeño dino. Buenas noches, pequeño.",
+     "camara": {
+      "plano": "medio",
+      "de": "sombra",
+      "angulo": 15
+     },
+     "cara": {
+      "sombra": "monstruo"
+     }
+    },
+    {
+     "quien": "nico",
+     "texto": "B-buenas noches...",
+     "camara": {
+      "plano": "cara",
+      "de": "nico",
+      "angulo": 20
+     },
+     "cara": {
+      "nico": "nervioso"
+     },
+     "icono": {
+      "nico": "sudor"
+     },
+     "hacer": {
+      "sombra": {
+       "accion": "caminar",
+       "a": [
+        6.5,
+        3.5
+       ],
+       "mira": 60
+      }
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "escuela",
+   "hora": "dia",
+   "actores": {
+    "nico": {
+     "pos": [
+      -0.8,
+      1.0
+     ],
+     "mira": 25,
+     "accion": "brazos_cruzados",
+     "cara": "presumido"
+    },
+    "bruno": {
+     "pos": [
+      1.2,
+      1.3
+     ],
+     "mira": -45,
+     "accion": "quieto",
+     "cara": "travieso"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "quien": "bruno",
+     "texto": "¿Otra vez con ese gorro **ridículo?**",
+     "camara": {
+      "plano": "medio",
+      "de": "bruno",
+      "angulo": -15
+     },
+     "rotulo": "AL DÍA SIGUIENTE...",
+     "hacer": {
+      "bruno": {
+       "accion": "reir"
+      }
+     }
+    },
+    {
+     "quien": "nico",
+     "texto": "[travieso] Esta noche... duerme con la ##puerta## abierta.",
+     "camara": {
+      "plano": "cara",
+      "de": "nico",
+      "angulo": 15,
+      "mov": "acercar"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "bruno",
+     "texto": "[confundido] ¿Qué? [terror] ¿Por qué?",
+     "camara": {
+      "plano": "cara",
+      "de": "bruno",
+      "angulo": -15
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "narrador",
+     "texto": "Sígueme para la **parte 2.**",
+     "camara": {
+      "plano": "dos",
+      "de": "nico",
+      "a": "bruno",
+      "mov": "alejar"
+     },
+     "hacer": {
+      "nico": {
+       "accion": "saludar"
+      }
+     },
+     "cara": {
+      "nico": "guiño",
+      "bruno": "terror"
+     },
+     "musica": "parar"
+    }
+   ]
+  }
+ ]
+}

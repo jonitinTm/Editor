@@ -85,6 +85,7 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
         _ell(d, cx - s * 0.5, cy - s * 0.35, s * 0.55, s * 0.5, fill=col)
         _ell(d, cx + s * 0.5, cy - s * 0.35, s * 0.55, s * 0.5, fill=col)
 
+    L, Rr = ex - sep, ex + sep
     if expr in CARAS_NUEVAS:
         _cara_nueva(d, expr, talk, closed, L=ex - sep, Rr=ex + sep, ex=ex, ey=ey, lw=lw)
     else:
@@ -164,7 +165,7 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
         if expr == "amor":
             for cx in (L - 40, Rr + 40):
                 _ell(d, cx, ey + 120, 60, 30, fill=(255, 120, 140, 120))
-        elif expr not in ("muerto", "poder", "dorado", "malvado", "mareado"):   # mejillas
+        elif expr not in ("muerto", "poder", "dorado", "malvado", "mareado", "monstruo"):   # mejillas
             for cx in (L - 45, Rr + 45):
                 _ell(d, cx, ey + 135, 52, 26, fill=(255, 130, 120, 60))
 
@@ -265,7 +266,7 @@ def face_img(expr="normal", talk=0, blink=False, extras=()):
     return im
 
 # ---------------------------------------------------------------- caras nuevas (más expresivas)
-CARAS_NUEVAS = ("emocionado", "carcajada", "guiño", "furia", "asco", "hambre", "aburrido", "confundido", "terror",
+CARAS_NUEVAS = ("monstruo", "emocionado", "carcajada", "guiño", "furia", "asco", "hambre", "aburrido", "confundido", "terror",
                 "beso", "dinero", "llanto", "travieso", "orgulloso", "verguenza", "decidido")
 
 def _cara_nueva(d, expr, talk, closed, L, Rr, ex, ey, lw):
@@ -304,6 +305,22 @@ def _cara_nueva(d, expr, talk, closed, L, Rr, ex, ey, lw):
             _ell(d, cx, ey + 135, 62, 30, fill=(255, 110, 110, alfa))
             if rayas:
                 for k in (-25, 0, 25): d.line([cx + k - 10, ey + 120, cx + k + 10, ey + 150], fill=(200, 60, 60, 255), width=8)
+    if expr == "monstruo":                 # villano: ojos enormes que brillan y sonrisa de dientes afilados
+        for cx in (L, Rr):
+            _ell(d, cx, ey, 92, 92, fill=(255, 190, 40, 255))
+            _ell(d, cx, ey, 60, 60, fill=(255, 240, 150, 255))
+            _ell(d, cx, ey, 14, 48 if not closed else 6, fill=(30, 10, 0, 255))
+            sg = 1 if cx > ex else -1
+            d.line([cx - sg * 90, ey - 150, cx + sg * 70, ey - 105], fill=(10, 5, 15, 255), width=lw + 16)
+        w_ = 210; y0 = my - 40; h_ = 120 if talk else 80
+        d.chord([ex - w_, y0 - h_, ex + w_, y0 + h_], 0, 180, fill=(20, 5, 10, 255))
+        n_ = 9
+        for k in range(n_):
+            x0 = ex - w_ + k * (2 * w_ / n_); x1 = x0 + 2 * w_ / n_
+            d.polygon([(x0, y0), (x1, y0), ((x0 + x1) / 2, y0 + 55)], fill=(245, 240, 225, 255))
+            if talk:
+                d.polygon([(x0 + 10, y0 + h_ * 0.9), (x1 - 10, y0 + h_ * 0.9), ((x0 + x1) / 2, y0 + h_ * 0.9 - 40)], fill=(245, 240, 225, 255))
+        return
     if expr == "emocionado":
         estrella(L, ey, 78, (255, 210, 40, 255)); estrella(Rr, ey, 78, (255, 210, 40, 255))
         ceja(L, -20, -30); ceja(Rr, -20, -30)
@@ -704,7 +721,7 @@ class Character:
         blink = ((t + self.blink_off) % 3.3) < 0.12
         fl = self.face_layer(R, expr, talk, blink)
         rbox(R, out, head, self.HEAD, (0.25, 0.12, 0.25), skin, tex=fl, spec=0.22, shin=30,
-             texemis=1.0 if expr in ("poder", "dorado") else 0.0)
+             texemis=1.0 if expr in ("poder", "dorado", "monstruo") else 0.0)
         if s["sombrero"] not in DISFRACES:
             self._hair(R, out, head, s["pelo"], s["color_pelo"])
         if s["sombrero"]:
@@ -964,6 +981,15 @@ ACTION_FACE = {"sorpresa": "shock", "asustado": "miedo", "correr_asustado": "mie
                "levantar_fuerte": "enojado", "lanzar": "enojado", "lanzar_flotando": "enojado", "poder": "poder", "empujar": "enojado", "golpear": "enojado", "jadear": "triste",
                "encogerse": "incomodo", "panico": "miedo", "agitarse": "miedo", "brazos_cruzados": "sospecha"}
 
+GESTOS = (
+    {"sh_r": 0.9, "el_r": 1.0, "shz_r": 0.25},                                   # palma abierta (dcha)
+    {"sh_l": 0.8, "el_l": 1.1, "shz_l": 0.3, "sh_r": 0.8, "el_r": 1.1, "shz_r": 0.3},  # ambos brazos abiertos
+    {"sh_r": 1.45, "el_r": 0.15, "shz_r": 0.05},                                 # señala al frente
+    {"sh_l": 0.7, "el_l": 2.0, "shy_l": -0.6},                                   # mano al pecho
+    {"sh_l": 0.35, "el_l": 1.5, "shz_l": 0.55, "sh_r": 0.35, "el_r": 1.5, "shz_r": 0.55},  # encogerse de hombros
+    {"sh_l": 1.0, "el_l": 1.3, "shz_l": 0.1},                                    # palma abierta (izda)
+)
+
 def pose_for(action, t, at, speaking=False, amp=0.0):
     """Devuelve (pose, offset_y). t: tiempo global, at: tiempo desde que empezó la acción."""
     p = {}
@@ -1131,12 +1157,20 @@ def pose_for(action, t, at, speaking=False, amp=0.0):
         p["sh_l"] = p["sh_r"] = 0.95; p["el_l"] = p["el_r"] = 1.95; p["shy_l"] = p["shy_r"] = -0.75
         p["shz_l"] = p["shz_r"] = -0.08; p["head_x"] = -0.06; p["lean"] = -0.04
     if speaking and action in ("quieto", "hablar", "señalar", "enojado", "pensar"):
-        g = math.sin(t * 5.3) * 0.5 + 0.5
         if action in ("quieto", "hablar"):
-            p["sh_l"] = 0.35 + 0.5 * g * amp; p["el_l"] = 0.9 + 0.6 * g * amp
-            p["sh_r"] = 0.2 + 0.25 * (1 - g); p["el_r"] = 0.6
-        p["head_x"] = p.get("head_x", 0) + math.sin(t * 7) * 0.04 * amp
-        p["head_y"] = p.get("head_y", 0) + math.sin(t * 2.3) * 0.08
+            # gestos de frase: cambian cada ~1.4 s con transición suave, y laten con la voz
+            per = 1.4; k = int(t / per); u = (t % per) / per
+            env_ = min(1.0, u / 0.18) * min(1.0, (1 - u) / 0.2)
+            env_ = env_ * env_ * (3 - 2 * env_)
+            beat = 0.6 + 0.4 * amp
+            gesto = GESTOS[(k * 7 + 3) % len(GESTOS)]
+            for kk, v in gesto.items():
+                base_ = p.get(kk, 0.0)
+                p[kk] = base_ + (v * (beat if kk.startswith(("sh", "el")) else 1.0) - base_ * 0) * env_
+            p["lean"] = p.get("lean", 0) + 0.06 * amp * env_
+        p["head_x"] = p.get("head_x", 0) + math.sin(t * 7) * 0.05 * amp - 0.04 * amp
+        p["head_y"] = p.get("head_y", 0) + math.sin(t * 2.3) * 0.1
+        p["head_z"] = p.get("head_z", 0) + math.sin(t * 1.7) * 0.06
     return p
 
 def root_matrix(x, z, yaw, pose):
@@ -1666,7 +1700,7 @@ def build_set(R, name, night=False, opts=None):
             rbox(R, out, Md @ T(0.85, 1.08, -0.2) @ Rz(0.3), (0.04, 0.5, 0.04), 0.015, "#333333")
             cyl(R, out, Md @ T(0.75, 1.32, -0.1) @ Rx(0.6), 0.12, 0.05, 0.16, "#f2c230", seg=12, emis=0.6 if night else 0.0)
             luz((3.3, 1.2, -4.4), "#ffcf87", 3.5, 1.4); luz((2.5, 1.3, -4.6), "#5a9bff", 3.0, 1.0)
-            luz((0, 3.4, -0.5), "#ffe4b8", 8.0, 0.9); luz((-4.6, 1.3, -4.2), "#ffc37a", 3.5, 1.2)
+            luz((0, 3.4, -0.5), "#ffe4b8", 8.0, 0.55); luz((-4.6, 1.3, -4.2), "#ffc37a", 3.5, 1.2)
             luz((-3, 3.6, -4.8), "#ff9ad0", 4.0, 0.5); luz((3, 3.6, -4.8), "#8fd0ff", 4.0, 0.5)
             Mc = Md @ T(-0.1, 0, 0.95) @ Ry(0.25)
             rbox(R, out, Mc @ T(0, 0.48, 0), (0.6, 0.1, 0.6), 0.05, "#d94040", pat="tela")

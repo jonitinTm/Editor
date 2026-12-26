@@ -19,7 +19,7 @@ PI = math.pi
 SPEEDS = {"caminar": 1.7, "correr": 4.6, "correr_asustado": 5.0, "flotar": 3.0, "agitarse": 9.0}
 
 # ================================================================ texto con colores
-MARKS = {"**": (255, 214, 10), "##": (255, 64, 64), "++": (90, 235, 110)}
+MARKS = {"**": (255, 214, 10), "##": (255, 70, 70), "++": (95, 175, 255)}   # amarillo, rojo, azul
 
 def tokenize(text):
     """Divide en palabras y asigna color según marcas **amarillo** ##rojo## ++verde++."""
@@ -42,6 +42,15 @@ def tokenize(text):
     return words
 
 MARCA_RE = re.compile(r"^\[(?:(\w+):)?([\wñáéíóú_]+)\]$")
+
+PARTICULAS_CARA = {   # cara -> (partícula, cantidad, duración, color)
+    "furia": ("humo", 16, 1.2, (0.95, 0.95, 0.95)), "enojado": ("humo", 8, 0.8, (0.95, 0.95, 0.95)),
+    "llanto": ("lagrimas", 30, 1.6, None), "llorar": ("lagrimas", 18, 1.2, None),
+    "emocionado": ("estrellas", 18, 0.6, None), "orgulloso": ("estrellas", 12, 0.5, None),
+    "amor": ("corazones", 14, 1.2, None), "beso": ("corazones", 10, 1.0, None),
+    "dinero": ("dinero", 24, 1.0, None), "carcajada": ("lagrimas", 10, 0.8, None),
+    "terror": ("chispas", 14, 0.25, (0.6, 0.75, 1.0)), "monstruo": ("humo", 10, 1.4, (0.25, 0.15, 0.35)), "shock": ("chispas", 10, 0.2, (1.0, 1.0, 1.0)),
+}
 
 def extraer_marcas(text, who):
     """Caras dentro de la frase: «Pero entonces [terror] vi a [poli:furia] la policía». Sin nombre = quien habla.
@@ -94,7 +103,7 @@ class Overlay:
         d.text((20 - bb[0], 20 - bb[1]), text, font=f, fill=fill + (255,), stroke_width=stroke, stroke_fill=(0, 0, 0, 255))
         return im
 
-    def caption(self, img, words_cols, age, y_frac=0.69, sz=118):
+    def caption(self, img, words_cols, age, y_frac=0.69, sz=96):
         """words_cols: lista de (palabra, color). age: segundos desde que apareció (para el 'pop')."""
         if not words_cols: return
         # dibuja cada palabra con su color, en una línea (o dos si es largo)
@@ -665,6 +674,16 @@ def main():
         while caras_pend and t - L["t0"] >= caras_pend[0][0]:
             _, q_, ex_ = caras_pend.pop(0)
             if q_ in states: states[q_]["expr"] = ex_
+        if story.get("particulas_auto", True):
+            for cid_, st_ in states.items():
+                ex_ = st_.get("expr")
+                if ex_ != st_.get("_ex_fx"):
+                    st_["_ex_fx"] = ex_
+                    tipo_ = PARTICULAS_CARA.get(ex_)
+                    if tipo_ and fi > 0:
+                        hp_ = head_pos(st_, chars[cid_]) + [0, 0.25 * chars[cid_].scale, 0]
+                        tp_, n_, dur_, col_ = tipo_
+                        emitters.append(Emitter(tp_, t, list(hp_), dur=dur_, n=n_, seed=fi + len(cid_), color=col_))
         step_states(states, 1.0 / fps, t)
         # --- escenario
         lugar = scene.get("lugar", "barrio"); hora = scene.get("hora", "dia")
