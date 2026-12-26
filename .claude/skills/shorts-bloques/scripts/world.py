@@ -1292,7 +1292,10 @@ def build_set(R, name, night=False, opts=None):
     opts = opts or {}
     out = defaultdict(list)
     rng = random.Random(7)
-    info = {"interior": False, "shadow_extent": 18, "cam_bounds": (-300, 300, -300, 300)}
+    info = {"interior": False, "shadow_extent": 18, "cam_bounds": (-300, 300, -300, 300), "luces": []}
+    def luz(p, col, r=6.0, k=1.0):           # luz práctica: (posición, color lineal, radio)
+        c = hexcol(col) if isinstance(col, str) else col
+        info["luces"].append((tuple(float(v) for v in p), tuple(float(v) * k for v in c), float(r)))
     if name == "barrio":
         cube(R, out, T(0, -0.1, 0), (400, 0.2, 400), "#4f8f3c", col2="#6aa84a", pat="cesped", edge=0)
         cube(R, out, T(0, 0.01, 4.6), (400, 0.04, 7.6), "#3b3d42", pat="carretera", edge=0)
@@ -1371,8 +1374,9 @@ def build_set(R, name, night=False, opts=None):
             x += bw + 0.2; i += 1
         for xx in range(-48, 49, 12):
             lamp(R, out, xx, 1.6, night)
+            luz((xx, 4.0, 2.3), "#ffd59a", 8.0, 0.9)
             if night:                                                     # charco de luz bajo la farola
-                for rr_, ee_ in ((2.6, 0.06), (1.9, 0.1), (1.2, 0.14)):    # tres anillos: degradado suave
+                for rr_, ee_ in ():                                         # (la farola ya ilumina de verdad)
                     cyl(R, out, T(xx, 0.162 + rr_ * 0.001, 0.4), rr_, rr_, 0.004, "#b9ad95", seg=32, emis=ee_, sombra=False)
             if xx < 48:                                                   # guirnalda entre farolas
                 for k in range(1, 24):
@@ -1603,6 +1607,9 @@ def build_set(R, name, night=False, opts=None):
             cyl(R, out, Md @ T(0.85, 0.82, -0.2), 0.1, 0.1, 0.03, "#333333", seg=12)
             rbox(R, out, Md @ T(0.85, 1.08, -0.2) @ Rz(0.3), (0.04, 0.5, 0.04), 0.015, "#333333")
             cyl(R, out, Md @ T(0.75, 1.32, -0.1) @ Rx(0.6), 0.12, 0.05, 0.16, "#f2c230", seg=12, emis=0.6 if night else 0.0)
+            luz((3.3, 1.2, -4.4), "#ffcf87", 3.5, 1.4); luz((2.5, 1.3, -4.6), "#5a9bff", 3.0, 1.0)
+            luz((0, 3.4, -0.5), "#ffe4b8", 8.0, 0.9); luz((-4.6, 1.3, -4.2), "#ffc37a", 3.5, 1.2)
+            luz((-3, 3.6, -4.8), "#ff9ad0", 4.0, 0.5); luz((3, 3.6, -4.8), "#8fd0ff", 4.0, 0.5)
             Mc = Md @ T(-0.1, 0, 0.95) @ Ry(0.25)
             rbox(R, out, Mc @ T(0, 0.48, 0), (0.6, 0.1, 0.6), 0.05, "#d94040", pat="tela")
             rbox(R, out, Mc @ T(0, 0.95, 0.28), (0.6, 0.85, 0.1), 0.06, "#d94040", pat="tela")
@@ -1710,6 +1717,7 @@ def build_set(R, name, night=False, opts=None):
             for x_ in (-4.0, 0.0, 4.0):
                 for z_ in (-3.0, 1.0, 5.0):
                     rbox(R, out, T(x_, H_ - 0.03, z_), (1.6, 0.05, 0.7), 0.01, "#fbfdff", emis=0.95, sombra=False)
+                    if z_ < 4: luz((x_, H_ - 0.4, z_), "#e8f0ff", 5.5, 0.55)
             # friso de madera en las paredes laterales
             for sx in (-1, 1):
                 cube(R, out, T(sx * (W_ / 2 - 0.17), 0.55, 0), (0.04, 1.1, D_ * 2), "#8a5a33", pat="madera", pp=(0.3, 0, 0), edge=0)
@@ -1786,6 +1794,7 @@ def build_set(R, name, night=False, opts=None):
                 cyl(R, out, T(x_, H_ - 0.6, -0.6 if x_ == 4.0 else -2.4), 0.01, 0.01, 1.2, "#222222", seg=4, sombra=False)
                 cyl(R, out, T(x_, H_ - 1.25, -0.6 if x_ == 4.0 else -2.4), 0.12, 0.38, 0.3, "#2b2f36", seg=20, sombra=False)
                 cyl(R, out, T(x_, H_ - 1.42, -0.6 if x_ == 4.0 else -2.4), 0.3, 0.3, 0.02, "#fff1cf", seg=20, emis=0.95, sombra=False)
+                luz((x_, H_ - 1.6, -0.6 if x_ == 4.0 else -2.4), "#ffd9a0", 5.0, 1.2)
             cyl(R, out, T(5.4, 3.0, -D_ / 2 + 0.18) @ Rx(PI / 2), 0.3, 0.3, 0.05, "#fafafa", seg=28)
             cyl(R, out, T(5.4, 3.0, -D_ / 2 + 0.2) @ Rx(PI / 2), 0.32, 0.32, 0.03, "#c0392b", seg=28)
             cyl(R, out, T(-6.2, 0.3, 1.5), 0.3, 0.22, 0.6, "#c9773a", seg=14)
@@ -1842,6 +1851,8 @@ def build_set(R, name, night=False, opts=None):
             # tiras de luz en el techo
             for z_ in (-3.5, -0.5, 2.5, 5.5):
                 rbox(R, out, T(0, H_ - 0.04, z_), (10.0, 0.05, 0.22), 0.01, "#f5fbff", emis=1.0 if night else 0.6, sombra=False)
+                for x_ in (-4, 0, 4): luz((x_, H_ - 0.5, z_), "#dfeaff", 4.5, 0.45)
+            luz((0, 3.2, -4.6), "#ffcf3a", 3.5, 1.2)
         elif name == "hospital":
             # zócalo menta y pasamanos
             for sx in (-1, 1):
@@ -1889,6 +1900,8 @@ def build_set(R, name, night=False, opts=None):
             for x_ in (-4.0, 0.0, 4.0):
                 for z_ in (-3.0, 1.0, 5.0):
                     rbox(R, out, T(x_, H_ - 0.03, z_), (1.4, 0.05, 1.4), 0.01, "#fbfdff", emis=0.95 if night else 0.5, sombra=False)
+                    if z_ < 4: luz((x_, H_ - 0.4, z_), "#eafff8", 5.5, 0.5)
+            luz((-1.6, 1.8, -4.3), "#5cff9a", 2.5, 1.0)
     elif name == "playa":
         info["shadow_extent"] = 20; info["cam_bounds"] = (-60, 60, -9.0, 30)
         cube(R, out, T(0, -0.1, 8), (400, 0.2, 32), "#d9bd86", col2="#c9a974", pat="cesped", edge=0)
@@ -1970,8 +1983,10 @@ def build_set(R, name, night=False, opts=None):
                 cyl(R, out, T(x_, 0.9, z_), 0.05, 0.06, 1.8, "#7a4f2c", seg=8)
                 cyl(R, out, T(x_, 1.85, z_), 0.12, 0.09, 0.18, "#3a2a1a", seg=10)
                 rbox(R, out, T(x_, 2.08, z_), (0.16, 0.3, 0.16), 0.08, "#ffb03a", emis=1.0, sombra=False)
+                luz((x_, 2.1, z_), "#ff9a3c", 4.5, 0.8)
             for k in range(5):
                 rbox(R, out, T(2.0, 0.12, -3.6) @ Ry(k * PI / 5), (1.0, 0.16, 0.16), 0.06, "#5a3a22")
+            luz((2.0, 1.0, -3.6), "#ff7a26", 6.5, 1.2)
             for k, (h_, c) in enumerate(((0.9, "#ff6a1a"), (0.6, "#ffb03a"), (0.35, "#fff0a0"))):
                 prism(R, out, T(2.0, 0.2 + h_ / 2, -3.6) @ Ry(k * 0.7), (0.7 - k * 0.18, h_, 0.7 - k * 0.18), c, emis=1.0, sombra=False)
         # barco a lo lejos y gaviotas fijas

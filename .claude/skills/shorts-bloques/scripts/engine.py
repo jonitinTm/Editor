@@ -196,7 +196,7 @@ uniform vec3 u_fog; uniform float u_fogd; uniform vec3 u_cam; uniform float u_ni
 in vec3 v_w; in vec3 v_n; in vec2 v_uv; in vec3 v_l; in vec3 v_lp; in vec3 v_ln;
 uniform int u_cine; uniform float u_exp; uniform float u_giro; uniform sampler2D u_env; uniform vec3 u_sh[9];
 uniform float u_tt;
-uniform int u_npl; uniform vec3 u_plp[16]; uniform vec3 u_plc[16]; uniform float u_plr[16];
+uniform int u_npl; uniform vec3 u_plp[16]; uniform vec3 u_plc[16]; uniform float u_plr[16]; uniform vec3 u_rim;
 vec2 eq_uv(vec3 d){ return vec2(0.5 + atan(d.x, -d.z) / 6.2831853 + u_giro / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927); }
 vec3 aces(vec3 x){ x *= 0.6; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 vec3 sh_irr(vec3 n){
@@ -374,7 +374,18 @@ void main(){
   float spec = pow(max(dot(n, H), 0.0), f_ext.y > 0.0 ? f_ext.y : 40.0) * f_ext.x;
   vec3 col = base * (amb + u_suncol * ndl * sh) + u_suncol * spec * sh;
   col += pow(1.0 - max(dot(n, V), 0.0), 4.0) * 0.12 * u_sky * f_ext.z;
+  col += pow(1.0 - max(dot(n, V), 0.0), 3.0) * u_rim * f_ext.z * (0.4 + 0.6 * max(dot(n, -u_sun) * 0.5 + 0.5, 0.0));  // contraluz
   col += base * u_fill * max(dot(n, V), 0.0);   // luz de relleno desde la cámara
+  for (int i = 0; i < 16; i++) {          // luces prácticas (lámparas, farolas, antorchas, pantallas)
+    if (i >= u_npl) break;
+    vec3 Lv = u_plp[i] - v_w; float d2 = dot(Lv, Lv); vec3 L = Lv * inversesqrt(d2);
+    float r2 = u_plr[i] * u_plr[i];
+    float att = clamp(1.0 - d2 / r2, 0.0, 1.0); att *= att;
+    float nl = max(dot(n, L), 0.0) * 0.8 + 0.2;
+    vec3 Hp = normalize(L + V);
+    float sp = pow(max(dot(n, Hp), 0.0), f_ext.y > 0.0 ? f_ext.y : 40.0) * f_ext.x * 0.6;
+    col += (base * nl + sp) * u_plc[i] * att;
+  }
   col = mix(col, base * 1.15, emis);
   float d = length(v_w - u_cam);
   float fg = 1.0 - exp(-max(d - 6.0, 0.0) * u_fogd);
@@ -401,7 +412,7 @@ uniform vec3 u_sun; uniform vec3 u_suncol;
 in vec2 v_p; out vec4 o;
 uniform int u_cine; uniform float u_exp; uniform float u_giro; uniform sampler2D u_env; uniform vec3 u_sh[9];
 uniform float u_tt;
-uniform int u_npl; uniform vec3 u_plp[16]; uniform vec3 u_plc[16]; uniform float u_plr[16];
+uniform int u_npl; uniform vec3 u_plp[16]; uniform vec3 u_plc[16]; uniform float u_plr[16]; uniform vec3 u_rim;
 vec2 eq_uv(vec3 d){ return vec2(0.5 + atan(d.x, -d.z) / 6.2831853 + u_giro / 6.2831853, acos(clamp(d.y, -1.0, 1.0)) / 3.1415927); }
 vec3 aces(vec3 x){ x *= 0.6; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 vec3 sh_irr(vec3 n){
@@ -670,7 +681,11 @@ class Renderer:
             (self.env_tex if getattr(self, "env_tex", None) is not None else self._env_vacio).use(location=4)
             put(prog, "u_env", 4)
         if cine and "u_sh" in self.prog: self.prog["u_sh"].write(self.env_sh.tobytes())
-        luces = list(env.get("luces", []))[:16] if cine else []
+        luces = list(env.get("luces", []))
+        if len(luces) > 16:                    # las 16 más cercanas a la cámara
+            ce = np.asarray(cam_target, float)
+            luces = sorted(luces, key=lambda l: np.linalg.norm(np.asarray(l[0], float) - ce))[:16]
+        put(self.prog, "u_rim", tuple(env.get("rim", (0.0, 0.0, 0.0))))
         put(self.prog, "u_npl", len(luces))
         if luces and "u_plp" in self.prog:
             pad = luces + [((0, -99, 0), (0, 0, 0), 1.0)] * (16 - len(luces))

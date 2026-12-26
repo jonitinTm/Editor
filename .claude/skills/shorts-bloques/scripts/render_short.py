@@ -61,7 +61,7 @@ class Overlay:
         self.fonts = {}
         yy, xx = np.mgrid[0:H, 0:W]
         d = np.sqrt(((xx - W / 2) / (W * 0.75)) ** 2 + ((yy - H / 2) / (H * 0.75)) ** 2)
-        self.vig = np.clip(1.0 - 0.35 * np.clip(d - 0.35, 0, 1) ** 1.6, 0, 1)[..., None].astype(np.float32)
+        self.vig = np.clip(1.0 - 0.5 * np.clip(d - 0.3, 0, 1) ** 1.5, 0, 1)[..., None].astype(np.float32)
 
     def font(self, sz, path=FONT):
         k = (sz, path)
@@ -236,6 +236,9 @@ class Overlay:
         for i, l in enumerate(lines):
             d.text((x0 + 30, y0 + 20 + i * 62), l, font=f, fill=(20, 20, 20, 255))
 
+    tono_sombras = (-0.025, 0.012, 0.045)
+    tono_luces = (0.045, 0.018, -0.03)
+
     def grade(self, img, bw=False, tint=None):
         arr = np.asarray(img, dtype=np.float32)
         if bw:
@@ -245,6 +248,13 @@ class Overlay:
             g = arr.mean(-1, keepdims=True)
             arr = g + (arr - g) * 1.12
         arr = (arr - 128) * 1.04 + 128
+        if getattr(self, "cine_grade", True) and not bw:     # look de película: curva en S y tonos partidos
+            x = np.clip(arr / 255.0, 0, 1)
+            x = x * 0.72 + (x * x * (3 - 2 * x)) * 0.28
+            lum = x @ np.array([0.3, 0.59, 0.11], np.float32)
+            sh_ = ((1 - lum) ** 2)[..., None]; hi_ = (lum ** 2)[..., None]
+            x = x + sh_ * np.array(self.tono_sombras, np.float32) + hi_ * np.array(self.tono_luces, np.float32)
+            arr = x * 255.0
         # resplandor (bloom) de zonas muy brillantes
         small = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).resize((self.W // 6, self.H // 6), Image.BILINEAR)
         sa = np.asarray(small, np.float32)
@@ -252,7 +262,7 @@ class Overlay:
         br = np.clip((lum - 215) / 40, 0, 1) * sa
         bl = Image.fromarray(np.clip(br, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))
         bl = np.asarray(bl.resize((self.W, self.H), Image.BILINEAR), np.float32)
-        arr = arr + bl * 0.9
+        arr = arr + bl * 1.1
         arr *= self.vig
         if tint is not None:
             c, a = tint
@@ -647,10 +657,13 @@ def main():
             env.update(sun_col=(0.35, 0.33, 0.3), amb_sky=(0.32, 0.3, 0.3), amb_gnd=(0.18, 0.15, 0.12),
                        sky_top=ENVS["noche"]["sky_top"], sky_hor=ENVS["noche"]["sky_hor"], night=1)
         if info.get("cam_ymax") and hora != "noche":                  # interior con techo de día: menos sol directo
-            env.update(sun_col=tuple(v * 0.62 for v in env["sun_col"]), amb_sky=tuple(v * 0.85 for v in env["amb_sky"]),
-                       amb_gnd=tuple(v * 0.85 for v in env["amb_gnd"]))
+            env.update(sun_col=tuple(v * 0.55 for v in env["sun_col"]), amb_sky=tuple(v * 0.72 for v in env["amb_sky"]),
+                       amb_gnd=tuple(v * 0.72 for v in env["amb_gnd"]))
         if lugar == "playa" and hora != "noche":
             env.update(sun_col=tuple(v * 0.82 for v in env["sun_col"]))
+        k_l = 1.0 if hora == "noche" else 0.0
+        env["luces"] = [(p_, tuple(c_ * k_l for c_ in col_), r_) for p_, col_, r_ in info.get("luces", [])] if k_l else []
+        env["rim"] = story.get("contraluz", {"noche": (0.22, 0.3, 0.5), "atardecer": (0.5, 0.32, 0.2)}.get(hora, (0.28, 0.26, 0.22)))
         dyn = defaultdict(list)
         night = hora == "noche"
         for ps in props_state:
@@ -810,8 +823,8 @@ def main():
             eye = eye + np.array([math.sin(t * 61) * a, math.sin(t * 47) * a, 0])
             tgt = tgt + np.array([math.sin(t * 53) * a, math.sin(t * 59) * a, 0])
         pl_ = (cspec or {}).get("plano")
-        dof_ = (cspec or {}).get("desenfoque", story.get("desenfoque", 1.0)) * {"cara": 1.0, "hombro": 0.8, "medio": 0.55,
-                                                                                 "picado": 0.6, "contrapicado": 0.5}.get(pl_, 0.0)
+        dof_ = (cspec or {}).get("desenfoque", story.get("desenfoque", 1.0)) * {"cara": 1.9, "hombro": 1.6, "medio": 1.3,
+               "cuerpo": 0.9, "dos": 1.0, "espalda": 1.1, "picado": 1.0, "contrapicado": 1.0, "amplio": 0.4}.get(pl_, 0.3)
         img, vp = R.render(merge(static, dyn), eye, tgt, env, fov=fov, t=t, shadow_center=tgt * [1, 0, 1],
                            shadow_extent=info["shadow_extent"], ao=story.get("oclusion", 1.0),
                            dof=dof_, focus=float(np.linalg.norm(eye - tgt)))
