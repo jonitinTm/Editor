@@ -140,6 +140,17 @@ Para moverlos: `"a": [x, z], "velocidad": 8, "desde": <índice de línea>` (p. e
   `lanzar_flotando`, `comer`; `rayo` en la línea dispara un haz de energía entre dos personajes.
 - **Objetos en la mano**: `fruta` (+ `color_objeto`), `celular`, `libro`, `dinero`, `helado`, `pizza`, `taza`, `linterna`, `bolsa`, `pesa`, `sarten`, `microfono`, `trofeo`, `mando`,
   `hamburguesa`, `cartel` (pancarta en un palo).
+- **Caras dentro de la frase**: escribe `[cara]` (de quien habla) o `[quien:cara]` justo antes de la palabra:
+  `"Pero entonces [terror] vi a [poli:furia] la policía"`. Las marcas no se leen ni salen en los subtítulos.
+  Cambia la cara 2–3 veces por frase: es lo que da vida (ver `referencias/listón_calidad.md`).
+- **Partículas por emoción** (automáticas, `"particulas_auto": false` para quitarlas): vapor con `furia`,
+  lágrimas con `llanto`, destellos con `emocionado`/`orgulloso`, corazones con `amor`/`beso`, billetes con `dinero`.
+- **Gorros-disfraz icónicos** (`sombrero`): `rana`, `dino`, `gato`, `tiburon`, `oso` (+ `color_sombrero`). Capucha que
+  enmarca la cara y oculta el pelo; dale uno al protagonista para que se reconozca en la miniatura.
+- **Cara `monstruo`**: ojos enormes que brillan y dientes afilados, para villanos (con `escala` 1.7–1.9).
+- **Luz de cine**: lámparas, farolas, antorchas y pantallas iluminan de verdad de noche; desenfoque de fondo fuerte
+  en primeros planos (`"desenfoque"` en la historia o la cámara lo ajusta), contraluz (`"contraluz": [r,g,b]`) y
+  corrección de color con sombras frías y luces cálidas. Subtítulos: `**amarillo**`, `##rojo##`, `++azul++`.
 - **Escenarios nuevos**: `cocina` (muebles, placa, nevera, mesa redonda), `gimnasio` (mancuernas, cintas, press,
   saco, espejo; `letrero` cambia el cartel), `hospital` (cama, suero, monitor con latido, cortina; `letrero`) y `playa`
   (mar animado, palmeras, sombrillas, chiringuito con `letrero`, socorrista). Los interiores tienen techo con luces:
