@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from engine import Renderer, T, Ry, Rx, Rz, hexcol
-from world import (Character, build_set, build_prop, pose_for, root_matrix, ENVS, ACTION_FACE, FONT, merge, rbox, cyl)
+from world import (Character, build_set, build_prop, pose_for, root_matrix, ENVS, ACTION_FACE, DISFRACES, FONT, merge, rbox, cyl)
 import random
 import audio as A
 from particles import Emitter, Weather
@@ -40,6 +40,20 @@ def tokenize(text):
         if w:
             words.append((w, MARKS[col] if col else (255, 255, 255)))
     return words
+
+MARCA_RE = re.compile(r"^\[(?:(\w+):)?([\wñáéíóú_]+)\]$")
+
+def extraer_marcas(text, who):
+    """Caras dentro de la frase: «Pero entonces [terror] vi a [poli:furia] la policía». Sin nombre = quien habla.
+    Devuelve el texto limpio y [(índice de palabra, personaje, cara)]."""
+    out, marcas = [], []
+    for w in text.split():
+        m = MARCA_RE.match(w)
+        if m:
+            marcas.append((len(out), m.group(1) or who, m.group(2)))
+        else:
+            out.append(w)
+    return " ".join(out), marcas
 
 def word_times(words, dur):
     weights = []
@@ -311,7 +325,9 @@ def camera_for(spec, states, chars, elapsed, default_actor):
     base = np.array([st["x"], 0, st["z"]])
     sc = ch.scale
     if plano == "cara":
-        tgt = hp + [0, -0.22, 0]; eye = hp + fd * 2.0 * distk * sc + [0, -0.05 + alt, 0]; fov = spec.get("fov", 44)
+        dz_ = 1.22 if getattr(ch, "s", {}).get("sombrero") in DISFRACES else 1.0     # con disfraz: que quepa la capucha
+        tgt = hp + [0, -0.22 + 0.1 * (dz_ - 1) * 4, 0]; eye = hp + fd * 2.0 * distk * sc * dz_ + [0, -0.05 + alt + 0.1 * (dz_ - 1) * 4, 0]
+        fov = spec.get("fov", 44)
     elif plano == "medio":
         tgt = base + [0, 1.62 * sc, 0]; tgt[1] = hp[1] - 0.47 * sc; eye = tgt + fd * 3.0 * distk * sc + [0, 0.15 + alt, 0]
     elif plano == "cuerpo":
@@ -375,7 +391,7 @@ def build_timeline(story, fps, fast=False):
     for si, sc in enumerate(story["escenas"]):
         for li, ln in enumerate(sc.get("lineas", [])):
             who = ln.get("quien", "narrador")
-            text = ln.get("texto", "")
+            text, marcas = extraer_marcas(ln.get("texto", ""), who)
             wav = None
             if text and who != "nadie":
                 vc = vcfg.get(who, {}) or {}
@@ -398,7 +414,8 @@ def build_timeline(story, fps, fast=False):
             dur = max(vdur + ln.get("pausa", story.get("pausa", 0.04)), ln.get("duracion", 0.0), 0.4)
             words = tokenize(text) if text else []
             wt = word_times(words, vdur) if words else []
-            lines.append(dict(scene=si, idx=li, t0=t, dur=dur, who=who, wav=wav, vdur=vdur, words=words, wt=wt,
+            caras_t = [((wt[i] if i < len(wt) else vdur) - 0.06, q, ex) for i, q, ex in marcas]
+            lines.append(dict(scene=si, idx=li, t0=t, dur=dur, who=who, wav=wav, vdur=vdur, words=words, wt=wt, caras_t=caras_t,
                               env=A.envelope(wav, fps) if wav is not None else None, spec=ln))
             t += dur
     return chars, lines, t
@@ -560,7 +577,7 @@ def main():
     cur_scene = -1; states = {}; props_state = []
     li = 0; cam_spec = None; cam_t0 = 0.0
     fx_state = {}
-    last_line = -1
+    last_line = -1; caras_pend = []
     emitters = []; dust_t = {}; weather = None; extras = []
     key_clicks = []
     if args.fotos: os.makedirs(args.fotos, exist_ok=True)
@@ -604,6 +621,7 @@ def main():
                 if cid in states: apply_cmd(states[cid], cmd, t)
             for cid, ex in (spec.get("cara") or {}).items():
                 if cid in states: states[cid]["expr"] = ex
+            caras_pend = list(L.get("caras_t", []))
             if spec.get("camara") is not None:
                 cam_spec = spec["camara"]; cam_t0 = t
             elif cam_spec is None:
@@ -644,6 +662,9 @@ def main():
                                         radio=pdef.get("radio", 1.0)))
             if spec.get("cam_corte_desde_hablante") and L["who"] in states:
                 cam_spec = dict(cam_spec, de=L["who"])
+        while caras_pend and t - L["t0"] >= caras_pend[0][0]:
+            _, q_, ex_ = caras_pend.pop(0)
+            if q_ in states: states[q_]["expr"] = ex_
         step_states(states, 1.0 / fps, t)
         # --- escenario
         lugar = scene.get("lugar", "barrio"); hora = scene.get("hora", "dia")

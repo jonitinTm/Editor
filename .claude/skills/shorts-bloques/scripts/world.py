@@ -579,6 +579,8 @@ EXPR_ALIAS = {"cansado": "triste", "sorprendido": "shock", "sorpresa": "shock", 
               "llorar_fuerte": "llanto", "pillo": "travieso", "orgullosa": "orgulloso", "vergüenza": "verguenza",
               "avergonzado": "verguenza", "determinado": "decidido", "incómodo": "incomodo", "awkward": "incomodo", "dizzy": "mareado", "wince": "mueca"}
 
+DISFRACES = ("rana", "dino", "gato", "tiburon", "oso")
+
 SKINS = {"clara": "#f3d2b3", "media": "#d9a37a", "morena": "#8d5a3b", "oscura": "#5b3a29", "amarilla": "#f5cd30"}
 
 DEFAULT = dict(nombre="", piel="clara", pelo="despeinado", color_pelo="#3a2416", camisa="camiseta",
@@ -703,7 +705,8 @@ class Character:
         fl = self.face_layer(R, expr, talk, blink)
         rbox(R, out, head, self.HEAD, (0.25, 0.12, 0.25), skin, tex=fl, spec=0.22, shin=30,
              texemis=1.0 if expr in ("poder", "dorado") else 0.0)
-        self._hair(R, out, head, s["pelo"], s["color_pelo"])
+        if s["sombrero"] not in DISFRACES:
+            self._hair(R, out, head, s["pelo"], s["color_pelo"])
         if s["sombrero"]:
             self._hat(R, out, head, s["sombrero"], s.get("color_sombrero"))
 
@@ -832,9 +835,64 @@ class Character:
             c = col or "#f2c21b"
             rbox(R, out, H @ T(0, 0.3, 0), (0.72, 0.3, 0.72), (0.3, 0.2, 0.3), c, spec=0.5)
             rbox(R, out, H @ T(0, 0.18, 0.08), (0.84, 0.04, 0.84), 0.02, c)
+        elif kind in DISFRACES:
+            self._disfraz(R, out, H, kind, col)
         elif kind == "capucha":
             c = col or self.s["color_camisa"]
             rbox(R, out, H @ T(0, 0.08, -0.06), (0.78, 0.76, 0.72), (0.3, 0.22, 0.3), c, pat="tela")
+
+    def _disfraz(self, R, out, H, kind, col):
+        """Gorro-disfraz que enmarca la cara (look icónico del protagonista): rana, dino, gato, tiburon, oso."""
+        base = col or {"rana": "#5cbf3a", "dino": "#f08a24", "gato": "#4a4a55", "tiburon": "#5d7fa3", "oso": "#8a5a36"}[kind]
+        c = hexcol(base); claro = tuple(min(1.0, v * 1.25 + 0.06) for v in c); osc = tuple(v * 0.8 for v in c)
+        rb = lambda M, d, r, cc, **k: rbox(R, out, H @ M, d, r, cc, pat="tela", **k)
+        rb(T(0, 0.37, -0.03), (0.8, 0.16, 0.74), 0.07, c)                       # capucha: techo, nuca y lados
+        rb(T(0, 0.02, -0.37), (0.8, 0.8, 0.12), 0.06, c)
+        for sx in (-1, 1):
+            rb(T(sx * 0.38, 0.0, -0.03), (0.1, 0.78, 0.74), 0.05, c)
+            rb(T(sx * 0.345, 0.0, 0.335), (0.07, 0.62, 0.07), 0.03, claro)        # ribete alrededor de la cara
+            rb(T(sx * 0.3, -0.42, 0.08) @ Rz(sx * 0.12), (0.16, 0.2, 0.42), 0.06, c)   # orejeras que caen
+        rb(T(0, 0.31, 0.335), (0.76, 0.08, 0.07), 0.03, claro)
+        if kind == "rana":
+            for sx in (-1, 1):
+                rbox(R, out, H @ T(sx * 0.2, 0.52, 0.1), (0.3, 0.28, 0.28), 0.13, c, pat="tela")
+                rbox(R, out, H @ T(sx * 0.2, 0.54, 0.2), (0.22, 0.22, 0.12), 0.06, "#ffffff", spec=0.5)
+                rbox(R, out, H @ T(sx * 0.2, 0.54, 0.265), (0.1, 0.12, 0.03), 0.015, "#141414", spec=0.9, shin=90)
+                rbox(R, out, H @ T(sx * 0.2 + 0.025, 0.58, 0.28), (0.035, 0.035, 0.01), 0.005, "#ffffff", emis=0.6)
+            for sx in (-1, 1):
+                rbox(R, out, H @ T(sx * 0.3, 0.42, -0.3), (0.1, 0.06, 0.06), 0.02, osc)
+        elif kind == "dino":
+            for k, (z_, s_) in enumerate(((0.18, 0.1), (-0.02, 0.14), (-0.22, 0.13), (-0.4, 0.1))):
+                y_ = 0.47 if z_ > -0.35 else 0.3
+                M = H @ T(0, y_ + s_ * 0.5, z_) @ (Rx(-0.5) if z_ < -0.35 else np.eye(4))
+                cyl(R, out, M, s_, 0.0, s_ * 1.6, "#ffd23a", seg=4, spec=0.4)
+            for k in range(7):
+                x_ = -0.27 + k * 0.09
+                cyl(R, out, H @ T(x_, 0.255, 0.36) @ Rx(PI), 0.03, 0.0, 0.07, "#ffffff", seg=4, spec=0.5)
+            for sx in (-1, 1):
+                rbox(R, out, H @ T(sx * 0.18, 0.43, 0.3), (0.12, 0.1, 0.05), 0.04, "#ffffff")
+                rbox(R, out, H @ T(sx * 0.18, 0.43, 0.33), (0.05, 0.06, 0.01), 0.01, "#141414")
+        elif kind == "gato":
+            for sx in (-1, 1):
+                M = H @ T(sx * 0.24, 0.5, -0.02) @ Rz(-sx * 0.25)
+                cyl(R, out, M, 0.15, 0.0, 0.26, c, seg=4, pat="tela")
+                cyl(R, out, M @ T(0, -0.02, 0.05), 0.09, 0.0, 0.18, "#f4a6b8", seg=4)
+            for sx in (-1, 1):
+                for k in range(2):
+                    rbox(R, out, H @ T(sx * 0.33, -0.05 + k * 0.08, 0.37) @ Rz(sx * (0.15 - k * 0.3)), (0.18, 0.012, 0.01), 0.0, "#202020")
+        elif kind == "tiburon":
+            rbox(R, out, H @ T(0, 0.56, -0.08) @ Rx(-0.35), (0.06, 0.34, 0.3), 0.03, c, pat="tela")
+            rbox(R, out, H @ T(0, 0.31, 0.37), (0.62, 0.05, 0.02), 0.0, "#f2f2f2")
+            for k in range(8):
+                cyl(R, out, H @ T(-0.28 + k * 0.08, 0.26, 0.37) @ Rx(PI), 0.028, 0.0, 0.08, "#ffffff", seg=4)
+            for sx in (-1, 1):
+                for k in range(3):
+                    cyl(R, out, H @ T(sx * 0.345, 0.18 - k * 0.12, 0.38) @ Rz(sx * PI / 2), 0.028, 0.0, 0.07, "#ffffff", seg=4)
+                rbox(R, out, H @ T(sx * 0.3, 0.45, 0.25), (0.1, 0.1, 0.04), 0.03, "#141414", spec=0.9)
+        elif kind == "oso":
+            for sx in (-1, 1):
+                cyl(R, out, H @ T(sx * 0.27, 0.5, -0.05) @ Rx(PI / 2), 0.13, 0.13, 0.08, c, seg=16, pat="tela")
+                cyl(R, out, H @ T(sx * 0.27, 0.5, -0.0) @ Rx(PI / 2), 0.08, 0.08, 0.04, "#e8c9a0", seg=16)
 
     def _held(self, R, out, M, item, t):
         if item == "celular":
