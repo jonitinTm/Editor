@@ -1,0 +1,537 @@
+{
+ "musica": "comedia",
+ "volumen_musica": 0.26,
+ "narrador": {
+  "voz": "em_alex",
+  "velocidad": 1.28,
+  "tono": 0.94
+ },
+ "transicion": "barrido",
+ "titulo": "En mi ciudad el GIMNASIO es obligatorio",
+ "personajes": {
+  "leo": {
+   "nombre": "Leo",
+   "piel": "clara",
+   "pelo": "despeinado",
+   "color_pelo": "#3a2416",
+   "camisa": "sudadera",
+   "color_camisa": "#3b7dd8",
+   "pantalon": "#2c3e70",
+   "zapatos": "#f2f2f2",
+   "voz": {
+    "voz": "em_alex:0.5+em_santa:0.5",
+    "velocidad": 1.22,
+    "tono": 1.12
+   }
+  },
+  "coach": {
+   "nombre": "Coach Bruno",
+   "piel": "oscura",
+   "pelo": "rapado",
+   "color_pelo": "#111111",
+   "camisa": "deporte",
+   "color_camisa": "#d63a3a",
+   "color2": "#ffffff",
+   "pantalon": "#1f1f24",
+   "zapatos": "#f2f2f2",
+   "sombrero": "gorra",
+   "color_sombrero": "#1f1f24",
+   "escala": 1.15,
+   "voz": {
+    "voz": "em_santa",
+    "velocidad": 1.2,
+    "tono": 0.82
+   }
+  },
+  "doctora": {
+   "nombre": "Doctora Paz",
+   "piel": "media",
+   "pelo": "moño",
+   "color_pelo": "#3a2416",
+   "camisa": "doctor",
+   "color_camisa": "#ffffff",
+   "color2": "#2a8f7a",
+   "pantalon": "#7fc4b5",
+   "zapatos": "#ffffff",
+   "accesorios": [
+    "lentes"
+   ],
+   "voz": {
+    "voz": "ef_dora",
+    "velocidad": 1.2,
+    "tono": 1.0
+   }
+  }
+ },
+ "escenas": [
+  {
+   "lugar": "cocina",
+   "hora": "dia",
+   "actores": {
+    "leo": {
+     "pos": [
+      0,
+      0.6
+     ],
+     "mira": 0,
+     "accion": "quieto",
+     "cara": "hambre",
+     "objeto": "hamburguesa"
+    },
+    "coach": {
+     "pos": [
+      6.0,
+      2.2
+     ],
+     "mira": -90,
+     "accion": "quieto",
+     "cara": "furia"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "texto": "En mi ciudad, el **gimnasio** es obligatorio.",
+     "camara": {
+      "plano": "cara",
+      "de": "leo"
+     },
+     "cara": {
+      "leo": "shock"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "texto": "Si comes una hamburguesa sin entrenar... aparece ##él##.",
+     "camara": {
+      "plano": "medio",
+      "de": "leo",
+      "angulo": 20,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "comer"
+      }
+     },
+     "cara": {
+      "leo": "hambre"
+     }
+    },
+    {
+     "quien": "coach",
+     "texto": "¡SUELTA ESA **HAMBURGUESA!**",
+     "camara": {
+      "plano": "dos",
+      "de": "leo",
+      "a": "coach"
+     },
+     "hacer": {
+      "coach": {
+       "accion": "correr",
+       "a": [
+        1.6,
+        0.8
+       ],
+       "despues": "señalar",
+       "mira": "leo"
+      },
+      "leo": {
+       "accion": "sorpresa",
+       "mira": "coach"
+      }
+     },
+     "cara": {
+      "leo": "terror",
+      "coach": "furia"
+     },
+     "fx": "temblor",
+     "sfx": "boom",
+     "icono": {
+      "leo": "!!"
+     }
+    },
+    {
+     "quien": "leo",
+     "texto": "¡Es una ensalada... redonda!",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": -15
+     },
+     "hacer": {
+      "leo": {
+       "accion": "encogerse",
+       "mira": 0
+      }
+     },
+     "cara": {
+      "leo": "verguenza"
+     },
+     "icono": {
+      "leo": "sudor"
+     }
+    },
+    {
+     "quien": "coach",
+     "texto": "Al gimnasio. **Ahora.**",
+     "camara": {
+      "plano": "cara",
+      "de": "coach",
+      "angulo": -20,
+      "mov": "acercar"
+     },
+     "cara": {
+      "coach": "decidido"
+     },
+     "sfx": "suspenso"
+    }
+   ]
+  },
+  {
+   "lugar": "gimnasio",
+   "hora": "dia",
+   "actores": {
+    "leo": {
+     "pos": [
+      -0.8,
+      0.8
+     ],
+     "mira": 15,
+     "accion": "quieto",
+     "cara": "aburrido",
+     "objeto": "pesa"
+    },
+    "coach": {
+     "pos": [
+      1.2,
+      1.0
+     ],
+     "mira": -40,
+     "accion": "brazos_cruzados",
+     "cara": "decidido"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "quien": "coach",
+     "texto": "¡Cien repeticiones! ¡Sin **excusas!**",
+     "camara": {
+      "plano": "medio",
+      "de": "coach",
+      "angulo": -15
+     },
+     "hacer": {
+      "coach": {
+       "accion": "señalar",
+       "mira": "leo"
+      }
+     },
+     "cara": {
+      "coach": "furia"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "duracion": 1.3,
+     "camara": {
+      "plano": "cuerpo",
+      "de": "leo",
+      "angulo": 20,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "levantar_fuerte"
+      }
+     },
+     "cara": {
+      "leo": "furia"
+     },
+     "icono": {
+      "leo": "sudor"
+     },
+     "sfx": "whoosh"
+    },
+    {
+     "texto": "A la primera repetición... ##crack.##",
+     "camara": {
+      "plano": "amplio",
+      "de": "leo",
+      "dist": 0.85
+     },
+     "hacer": {
+      "leo": {
+       "accion": "caer"
+      }
+     },
+     "cara": {
+      "leo": "mareado",
+      "coach": "shock"
+     },
+     "fx": [
+      "rojo",
+      "temblor"
+     ],
+     "sfx": "golpe"
+    }
+   ]
+  },
+  {
+   "lugar": "hospital",
+   "hora": "dia",
+   "actores": {
+    "leo": {
+     "pos": [
+      -3.3,
+      -1.9
+     ],
+     "mira": 0,
+     "accion": "dormir",
+     "altura": 0.85,
+     "cara": "llanto"
+    },
+    "doctora": {
+     "pos": [
+      -1.6,
+      -1.6
+     ],
+     "mira": -60,
+     "accion": "quieto",
+     "cara": "pensativo"
+    },
+    "coach": {
+     "pos": [
+      2.6,
+      1.8
+     ],
+     "mira": -90,
+     "accion": "quieto",
+     "cara": "presumido"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "texto": "Desperté en el **hospital.**",
+     "camara": {
+      "plano": "picado",
+      "de": "leo",
+      "angulo": 20,
+      "dist": 1.2
+     },
+     "cara": {
+      "leo": "llanto"
+     },
+     "sfx": "latido"
+    },
+    {
+     "quien": "doctora",
+     "texto": "Tienes una pierna rota, un brazo rota... y el ++orgullo++ también.",
+     "camara": {
+      "plano": "medio",
+      "de": "doctora",
+      "angulo": 20
+     },
+     "cara": {
+      "doctora": "incomodo",
+      "leo": "llanto"
+     },
+     "icono": {
+      "doctora": "..."
+     }
+    },
+    {
+     "quien": "coach",
+     "texto": "Muy bien, campeón. Mañana... **doscientas.**",
+     "camara": {
+      "plano": "medio",
+      "de": "coach",
+      "angulo": 15
+     },
+     "hacer": {
+      "coach": {
+       "accion": "caminar",
+       "a": [
+        -0.2,
+        -0.6
+       ],
+       "despues": "brazos_cruzados",
+       "mira": "leo"
+      }
+     },
+     "cara": {
+      "coach": "travieso",
+      "leo": "terror",
+      "doctora": "shock"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "nadie",
+     "texto": "",
+     "duracion": 1.0,
+     "camara": {
+      "plano": "picado",
+      "de": "leo",
+      "angulo": 20,
+      "dist": 1.3
+     },
+     "cara": {
+      "leo": "terror"
+     },
+     "fx": "temblor",
+     "sfx": "boom",
+     "icono": {
+      "leo": "!!"
+     }
+    }
+   ]
+  },
+  {
+   "lugar": "playa",
+   "hora": "dia",
+   "actores": {
+    "leo": {
+     "pos": [
+      -0.8,
+      0.6
+     ],
+     "mira": 15,
+     "accion": "celebrar",
+     "cara": "orgulloso",
+     "objeto": "trofeo"
+    },
+    "coach": {
+     "pos": [
+      1.4,
+      0.9
+     ],
+     "mira": -30,
+     "accion": "quieto",
+     "cara": "hambre",
+     "objeto": "hamburguesa"
+    }
+   },
+   "props": [],
+   "lineas": [
+    {
+     "texto": "Tres meses después... gané el **campeonato.**",
+     "camara": {
+      "plano": "cuerpo",
+      "de": "leo",
+      "angulo": 15
+     },
+     "rotulo": "3 MESES DESPUÉS...",
+     "cara": {
+      "leo": "emocionado"
+     },
+     "sfx": "ding"
+    },
+    {
+     "texto": "Pero entonces vi algo **imperdonable.**",
+     "camara": {
+      "plano": "medio",
+      "de": "coach",
+      "angulo": -20,
+      "mov": "acercar"
+     },
+     "hacer": {
+      "coach": {
+       "accion": "comer"
+      }
+     },
+     "cara": {
+      "coach": "hambre",
+      "leo": "sospecha"
+     },
+     "sfx": "suspenso"
+    },
+    {
+     "quien": "leo",
+     "texto": "Coach... ¿eso es una **ensalada redonda?**",
+     "camara": {
+      "plano": "dos",
+      "de": "leo",
+      "a": "coach"
+     },
+     "hacer": {
+      "leo": {
+       "accion": "señalar",
+       "mira": "coach"
+      }
+     },
+     "cara": {
+      "leo": "travieso",
+      "coach": "verguenza"
+     },
+     "icono": {
+      "coach": "sudor"
+     }
+    },
+    {
+     "quien": "coach",
+     "texto": "¡Ha sido el ##viento##!",
+     "camara": {
+      "plano": "cara",
+      "de": "coach",
+      "angulo": -15
+     },
+     "hacer": {
+      "coach": {
+       "accion": "panico"
+      }
+     },
+     "cara": {
+      "coach": "terror"
+     },
+     "fx": "zoom",
+     "sfx": "boom"
+    },
+    {
+     "quien": "leo",
+     "texto": "Al gimnasio, coach. **Ahora.**",
+     "camara": {
+      "plano": "cara",
+      "de": "leo",
+      "angulo": 15,
+      "mov": "acercar"
+     },
+     "cara": {
+      "leo": "decidido",
+      "coach": "llanto"
+     },
+     "sfx": "golpe"
+    },
+    {
+     "texto": "Sígueme para la **parte 2.**",
+     "camara": {
+      "plano": "amplio",
+      "de": "leo",
+      "angulo": 10,
+      "mov": "alejar"
+     },
+     "hacer": {
+      "coach": {
+       "accion": "correr_asustado",
+       "a": [
+        12,
+        3
+       ],
+       "mira": 70
+      }
+     },
+     "cara": {
+      "leo": "carcajada"
+     },
+     "musica": "parar"
+    }
+   ]
+  }
+ ]
+}
